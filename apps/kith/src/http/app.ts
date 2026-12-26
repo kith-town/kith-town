@@ -5,7 +5,7 @@ import { legacyRedirect } from './legacy-host.ts'
 import { connectServer, readConnectState, serverOfCode } from '../circles/connect.ts'
 import { noteSeen } from '../circles/visits.ts'
 import { circleToRun } from '../api/v1/circle-routes.ts'
-import { bringOnto, SIGN_IN_BUDGET_MS, uncover } from '../backport.ts'
+import { bringOnto, SIGN_IN_BUDGET_MS, uncover } from '../sites/backport.ts'
 import type { Env } from '../env.ts'
 import { handleInteraction } from '../discord/interactions.ts'
 import type { Interaction } from '../discord/types.ts'
@@ -25,13 +25,10 @@ import {
 import { authorizeUrl, exchangeCode, identify } from '../console/oauth.ts'
 import {
   ATTACH_COOKIE,
-  MERGE_COOKIE,
   attachCookie,
   attachDiscord,
   freshCookie,
-  join,
   mergeCookie,
-  readMergeCookie,
   signedInJustNow,
   standInAccountOf
 } from '../console/attach.ts'
@@ -59,7 +56,7 @@ import {
 import { accountRoutes, backOn, onAgain, passingThrough } from './account-routes.ts'
 import { attachRoutes } from './attach-routes.ts'
 import { executionOf } from './execution.ts'
-import { getUser, rememberUser, personOfDiscord } from '../db/users.ts'
+import { getUser, rememberUser } from '../db/users.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
 import { track } from '../obs/funnel.ts'
 import { isOff } from '../privacy/switch-off.ts'
@@ -71,7 +68,7 @@ import { mediaRoutes } from './media-routes.ts'
 import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
 import { embedCard } from './embed.ts'
 import { health } from './health.ts'
-import { siteAccounts } from '../sites.ts'
+import { siteAccounts } from '../sites/index.ts'
 
 /** A same-origin path with one query parameter set. */
 function withQuery(path: string, key: string, value: string): string {
@@ -84,7 +81,7 @@ const LEGACY_DIRECTORY = '/api/hub/campaigns'
 
 /**
  * Their campaigns brought onto Kith from the game sites, linked there now they
- * have signed in (`src/backport.ts`). After the answer: never in the sign-in's way.
+ * have signed in (`src/sites/backport.ts`). After the answer: never in the sign-in's way.
  */
 async function afterSignIn(
   c: { env: Env; executionCtx: unknown },
@@ -225,11 +222,7 @@ export function createApp() {
   app.get('/ics/:feedToken/game/:file', async c => {
     const file = c.req.param('file')
     if (!file.endsWith('.ics')) return c.body(null, 404)
-    const feed = await retiredGameFeedFor(
-      c.env,
-      c.req.param('feedToken'),
-      file.slice(0, -'.ics'.length)
-    )
+    const feed = await retiredGameFeedFor(c.env, c.req.param('feedToken'))
     if (!feed) return c.body(null, 404)
     const { body, headers } = await icsResponse(c.env, feed, Math.floor(Date.now() / 1000))
     return c.text(body, 200, headers)

@@ -1,6 +1,6 @@
 /**
- * Runs after `changeset version` (`bun run version:packages`). Every package is
- * in one fixed group, so each release bumps all of them, and a package with no
+ * Runs after `changeset version` (`bun run version:packages`). `kithtown` and
+ * `create-kithtown` are one fixed group, so each release bumps both, and one with no
  * change of its own gets a section saying nothing: "No changes in this release."
  * or "Updated dependencies []". This drops those sections, so a changelog lists
  * only releases that changed its package, and names the package as published

@@ -1,5 +1,5 @@
 import type { Env } from '../env.ts'
-import { MEDIA_KEY } from './client.ts'
+import { MEDIA_KEY } from './media.ts'
 
 /**
  * The sizes Kith cuts an uploaded image to: a game's link preview card and its

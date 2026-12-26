@@ -4,7 +4,7 @@ import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
 import { createApp } from '../src/http/app.ts'
-import { siteAccounts } from '../src/sites.ts'
+import { siteAccounts } from '../src/sites/index.ts'
 import { signedIn } from './sign-in.ts'
 import { bothIds } from './rows.ts'
 

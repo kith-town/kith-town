@@ -23,11 +23,11 @@ const sources = import.meta.glob('../src/**/*.ts', {
   eager: true
 }) as Record<string, string>
 
-const OWNED = ['campaigns', 'games', 'gameDays', 'datePolls', 'words']
+const OWNED = ['campaigns', 'datePolls', 'words']
 const INSERT = new RegExp(`\\.insert\\(\\s*schema\\.(${OWNED.join('|')})\\s*\\)`, 'g')
 /** A raw insert's table and its column list, up to `VALUES` or `SELECT`. */
 const RAW_INSERT =
-  /INSERT\s+(?:OR\s+\w+\s+)?INTO\s+`?(campaigns|games|game_days|date_polls|words)`?\s*\(([\s\S]*?)\b(?:VALUES|SELECT)\b/gi
+  /INSERT\s+(?:OR\s+\w+\s+)?INTO\s+`?(campaigns|date_polls|words)`?\s*\(([\s\S]*?)\b(?:VALUES|SELECT)\b/gi
 
 /** The text of the `.values(...)` call after an insert, brackets balanced. */
 function valuesAfter(source: string, from: number): string {
@@ -73,7 +73,7 @@ describe('inserts of circle-owned rows', () => {
   )
 
   it('finds the inserts it is guarding', () => {
-    // Campaigns, the catalog's games and date polls (the CMS sync's two went with EmDash).
+    // Campaigns, date polls and a campaign's words.
     expect(found.length).toBeGreaterThanOrEqual(3)
   })
 
@@ -88,7 +88,6 @@ describe('inserts of circle-owned rows', () => {
     const raw = Object.entries(sources).flatMap(([path, source]) =>
       [...source.matchAll(RAW_INSERT)].map(m => ({ path, table: m[1], columns: m[2] ?? '' }))
     )
-    expect(raw.length).toBeGreaterThanOrEqual(1)
     const missing = raw
       .filter(r => !/\bcircle_id\b/.test(r.columns))
       .map(r => `${r.path} (${r.table})`)

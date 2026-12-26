@@ -53,8 +53,6 @@ export interface OpenPoll {
   required: number | null
   closesAt: number | null
   targetSessionId: string | null
-  gameId: string | null
-  gameDayKind: 'single' | 'multi' | null
   /** The post, assembled from ids. Null for a poll with no Discord to be posted in. */
   postUrl: string | null
   rosterSize: number
@@ -159,8 +157,6 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
         required: decision.required,
         closesAt: poll.closesAt,
         targetSessionId: poll.targetSessionId,
-        gameId: poll.gameId,
-        gameDayKind: poll.gameDayKind,
         postUrl:
           guildId && poll.discordChannelId && poll.discordMessageId
             ? `https://discord.com/channels/${guildId}/${poll.discordChannelId}/${poll.discordMessageId}`

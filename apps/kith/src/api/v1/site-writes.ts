@@ -1,9 +1,7 @@
 import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
-import { eq } from 'drizzle-orm'
 import type { Context } from 'hono'
-import { HOME_CIRCLE, circleOf, circleOfCampaign } from '../../circles/index.ts'
-import { db, schema } from '../../db/index.ts'
+import { circleOfCampaign } from '../../circles/index.ts'
 import { InvalidCharacter, characterFrom, putOwnCharacter } from '../../hub/characters.ts'
 import { type GameRef, gameFor, gameNamed, pressStopSign } from '../../hub/safety.ts'
 import { hasPressUp, holdsRole } from '../../hub/role-holder.ts'
@@ -23,8 +21,8 @@ import {
   writeGuard,
   type V1Env
 } from './http.ts'
-import { NOBODY, changedOn, charactersOn, notLoaded } from '../../site-characters.ts'
-import { SITES, SITE_IDS } from '../../sites.ts'
+import { NOBODY, changedOn, charactersOn, notLoaded } from '../../sites/characters.ts'
+import { SITES, SITE_IDS } from '../../sites/index.ts'
 import { ASK_MESSAGE_MAX } from '../../campaigns/ask-message.ts'
 import { Listing, orNull } from './schemas.ts'
 import { freshViewerIn, viewerIn } from './viewer.ts'
@@ -271,8 +269,7 @@ const characterRoute = createRoute({
 })
 
 /**
- * A writer's viewer in the circle of the home base at `slug` (a campaign's,
- * else a board game's), asked afresh. The stop sign takes the cached answer:
+ * A writer's viewer in the circle of the campaign at `slug`, asked afresh. The stop sign takes the cached answer:
  * it is a safety tool, so a Discord outage must not hide a game from the
  * organiser pressing it, and pressing it grants nothing.
  */
@@ -282,21 +279,7 @@ async function writerAt(
   slug: string,
   ask: 'fresh' | 'cached' = 'fresh'
 ) {
-  const d = db(env)
-  const campaign = await d
-    .select({ circleId: schema.campaigns.circleId })
-    .from(schema.campaigns)
-    .where(eq(schema.campaigns.id, slug))
-    .get()
-  const game = campaign
-    ? undefined
-    : await d
-        .select({ circleId: schema.games.circleId })
-        .from(schema.games)
-        .where(eq(schema.games.id, slug))
-        .get()
-  const row = campaign ?? game
-  const circleId = row ? circleOf(row) : HOME_CIRCLE
+  const circleId = await circleOfCampaign(env, slug)
   return ask === 'fresh' ? freshViewerIn(env, userId, circleId) : viewerIn(env, userId, circleId)
 }
 
@@ -353,8 +336,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     to: 'press' | 'see or lift'
   ): Promise<GameRef | 'unsure' | undefined> => {
     const game = await gameFor(c.env, slug, await writerAt(c.env, person, slug, 'cached'))
-    const seen = game?.kind === 'campaign'
-    if (seen && (c.get('via').startsWith('gateway:') || (await isIn(c.env, game, person))))
+    if (game && (c.get('via').startsWith('gateway:') || (await isIn(c.env, game, person))))
       return game
     // Its page may be for its roster alone: the role is enough for this. And their
     // own press stays theirs to take down, whatever became of the role.
@@ -362,13 +344,12 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     const holds =
       (!press && (await hasPressUp(c.env, slug, person))) ||
       (await holdsRole(c.env, slug, person, { press }))
-    if (holds) return seen ? game : { ...(await gameNamed(c.env, 'campaign', slug)), id: slug }
+    if (holds) return game ?? { ...(await gameNamed(c.env, slug)), id: slug }
     // Nobody is told no for want of an answer from Discord: a button that says so
     // when pressed, to a stranger too, beats one missing from whoever needs it.
     // A campaign that isn't theirs to see stays unsaid, known limit: somebody with the
     // role alone, who can open none of its pages, may be told no until Discord answers.
-    if (seen && holds === undefined) return 'unsure'
-    return seen ? undefined : game
+    return game && holds === undefined ? 'unsure' : undefined
   }
   /** Every site is told, after the answer where the request can outlive it. */
   const onSites = async (c: Context<V1Env>, game: GameRef) => {
@@ -414,7 +395,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     if (!(await liftStopSign(c.env, game, actor.person, c.req.valid('json').ids))) {
       // Taken down all the same where the site knows them for its GM: asked, it says so.
       if (c.get('via').startsWith('gateway:')) {
-        await Promise.all(oweSites(c.env, game))
+        await oweSites(c.env, game)
         await onSites(c, game)
       }
       return refuse(c, 'forbidden', 'Only its GM, or whoever pressed it, can take it down.')

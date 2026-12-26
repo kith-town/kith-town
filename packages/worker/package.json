@@ -2,6 +2,7 @@
   "name": "@kithtown/worker",
   "description": "The server half of an SRD site on Cloudflare Workers: Discord sign-in, D1 helpers and a test harness, backups and share links, live tables, error reporting",
   "version": "5.5.0",
+  "private": true,
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -108,10 +109,6 @@
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup",
     "test": "bun test",
     "typecheck": "bun check --no-script -p ."
-  },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
   },
   "dependencies": {
     "@kithtown/client": "workspace:^",

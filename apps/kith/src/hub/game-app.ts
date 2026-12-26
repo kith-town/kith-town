@@ -1,8 +1,6 @@
 import type { Env } from '../env.ts'
-import { MEDIA_KEY } from '../cms/client.ts'
+import { MEDIA_KEY } from '../cms/media.ts'
 import type { IconSize } from '../cms/media-cuts.ts'
-import { catalogWords } from '../cms/content.ts'
-import { catalog } from './catalog.ts'
 import { listingFor } from './listings.ts'
 import type { Viewer } from './visibility.ts'
 
@@ -23,8 +21,8 @@ import type { Viewer } from './visibility.ts'
  * (public/game-sw.js) only acts on its exact game, so all that can happen is a
  * link between the two staying inside the app.
  *
- * Visibility is decided where it always is, in `listingFor` and `catalog`. A
- * test game (staging) or a members-only one has no manifest for anyone who
+ * Visibility is decided where it always is, in `listingFor`. A
+ * members-only one has no manifest for anyone who
  * cannot see it, and the answer is the same 404 as a game that is not there.
  */
 export interface GameApp {
@@ -46,27 +44,20 @@ export function scopeOf(slug: string): string {
   return `/games/${encodeURIComponent(slug)}`
 }
 
-/** The same two kinds of game that have a home base (src/hub/home-base.ts), and only as the viewer may see them. */
+/** Only for a game the viewer may see. */
 export async function gameApp(
   env: Env,
   slug: string,
   viewer: Viewer
 ): Promise<GameApp | undefined> {
   const campaign = await listingFor(env, 'campaign', slug, viewer)
-  if (campaign) {
-    return {
-      slug,
-      name: campaign.name,
-      description: campaign.tagline,
-      iconKey: mediaKeyOf(campaign.heroUrl)
-    }
+  if (!campaign) return undefined
+  return {
+    slug,
+    name: campaign.name,
+    description: campaign.tagline,
+    iconKey: mediaKeyOf(campaign.heroUrl)
   }
-  const game = (await catalog(env, viewer)).find(g => g.id === slug && g.category === 'board')
-  if (game) {
-    const hero = (await catalogWords(env, slug))?.heroUrl
-    return { slug, name: game.name, description: game.summary, iconKey: mediaKeyOf(hero) }
-  }
-  return undefined
 }
 
 /** `/media/<key>` back to its key; anything else (an outside URL) has none. */

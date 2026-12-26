@@ -8,7 +8,7 @@
  * with a number, takes one with a higher number than it has and lets any other go.
  */
 import { type OpenAPIHono, z } from '@hono/zod-openapi'
-import { SITE_CAMPAIGN_ID_LIMIT, SITE_NAME_LIMIT } from '../../site-limits.ts'
+import { SITE_CAMPAIGN_ID_LIMIT, SITE_NAME_LIMIT } from '../../sites/hosts.ts'
 import { body, json, refusal, type V1Env } from './http.ts'
 
 /** A Kith campaign id the sites take, and who a site may name somebody as. */

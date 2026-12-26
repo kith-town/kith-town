@@ -18,7 +18,6 @@ import { kebab } from './internal/attributes'
 import './box'
 import './page'
 import './offline'
-import './band'
 import './button'
 import './field'
 import './select'
@@ -53,7 +52,6 @@ import './split'
 import './first-steps'
 import './edit-name'
 import './share'
-import './data-table'
 import './month'
 import './account-menu'
 import './install-prompt'
@@ -72,7 +70,7 @@ import './backup-tools'
 function assertDefined(tag: string): void {
   if (customElements.get(tag) === undefined)
     throw new Error(
-      `<${tag}> is not defined here, so it cannot be server-rendered. Kith.town's own elements render through @kithtown/ui/kith/ssr (kithtown/kith/ui/ssr).`
+      `<${tag}> is not defined here, so it cannot be server-rendered. Kith.town's own elements render through kithtown/kith/ui/ssr (kithtown/kith/ui/ssr).`
     )
 }
 

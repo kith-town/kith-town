@@ -1,7 +1,7 @@
 # Kith's words
 
-Every word people write about their own tables on kith.town (a game's name,
-tagline, pitch and art, characters and links) is kept in
+What people write about a campaign on kith.town (its
+tagline, pitch and art) is kept in
 D1's `words` table, and every file those words name is kept in the R2 bucket
 `kith-emdash-media`, bound to the Worker as `MEDIA` and served at
 `/media/<key>`.
@@ -13,48 +13,28 @@ from this repo.
 
 ## The shape
 
-One row per entry: its `collection` (`games`, `characters`, `links`), its `slug`, its circle, its `position` in the
-collection, and its fields in `data`, kept as EmDash shaped them, so
-`src/cms/content.ts` reads them as it always did. Media fields still name
-EmDash's paths (`/_emdash/api/media/file/<key>`); `mediaUrl` turns them into
-`/media/<key>`.
+One row per campaign: `collection` is `games`, `slug` is the campaign's id, and `data` holds what its
+page says about it, each a plain string: `tagline`, `system`, `pitch` (Markdown), `hero`, `cover` (its
+crest) and `sound` (each `/media/<key>` or an https link). A field missing, null or empty says nothing.
+`src/cms/game-words.ts` is the only reader and the only writer. Migration 0086 turned the last imported
+entries into this shape.
 
-| `words` (words)                                  | The rest of D1 (state)                             |
-| ------------------------------------------------ | -------------------------------------------------- |
-| Games: name, category, system, tagline, summary, pitch, hero, cover, sound | Campaigns as things that are scheduled: cadence, quorum, capacity, Discord channel and role |
-| Characters: name, sheet link, game, player       | Rosters: who is on a table, and as what role        |
-| Links, with who may see them                     | Sessions, attendance, signups, polls               |
-|                                                  | Users, feeds, settings, the audit log, jobs        |
-
-The rule of thumb: if a rule reads it (attendance, quorum, who sees a table),
-it is a state table. If a person writes it about their table, it is `words`.
+The rule of thumb: if a rule reads it (attendance, quorum, who sees a table), it is a state table. If a
+person writes it about their campaign, it is `words`. A campaign's links are in `links`
+(`src/hub/knowledge.ts`).
 
 **The site's own copy is neither.** The front page's and the games hub's
-words are code, in `src/site-copy.ts` (served at `/api/v1/copy` and imported
-by the site). A change to them is a pull request. They were `sections` entries imported from
+words are code, in `src/site-copy.ts`. A change to them is a pull request. They were `sections` entries imported from
 EmDash until 13 December 2026, when they moved into the code word for word;
 the old `sections` rows are still in D1, and nothing reads them.
 
 **A table's words are written in the dashboard.** A new campaign gets its D1
 row when it is created, and no `words` entry: its page shows D1's name until somebody saves them in its Settings.
 
-**A character belongs to a game and a player.** `game` is the game's slug and
-`player` is the player's Discord username or user id. A player can write
-their own character on the game's home base; that is kept on their roster row
-(`campaign_members.character_*`) and wins over a `words` entry for the same
-player (`src/hub/characters.ts`). In a campaign linked to a game site, that site
-is asked whom each player plays every time one is shown (`src/site-characters.ts`);
-its answer wins over both, and Kith keeps it only once the campaign is over.
-
-**Where Kith reads it** (`src/cms/`): a campaign's tagline, pitch, hero,
-sound, system and logo (`src/hub/listings.ts`); a game's summary and cover
-(`src/hub/catalog.ts`); characters and sheet links on rosters
-(`src/hub/home-base.ts`); a campaign's links (`src/hub/knowledge.ts`);
-media at `/media/<key>`. A campaign's links kept in the older
-`links` table are listed after the ones in `words`. A session's
-episode name stays on the session row (`sessions.title`).
-Reads are cached for 30 seconds per isolate (`CMS_TTL_MS`), so a change made
-in D1 by hand shows within that.
+**A character belongs to a seat.** A player writes their own on the campaign's page; it is kept on
+their roster row (`campaign_members.character_*`, `src/hub/characters.ts`). In a campaign linked to a
+game site, that site is asked whom each player plays every time one is shown
+(`src/sites/characters.ts`); its answer wins, and Kith keeps it only once the campaign is over.
 
 **Codes of conduct are the people's.** There is no site-wide one (Jrvs, 23
 December 2026). A person's own is in `person_conduct`, written on Account (`/account#conduct`) and shown
@@ -77,29 +57,14 @@ so one opens for anybody who has its address.
 
 A table's page (its tagline, the game it plays, its pitch, image, crest and
 sound) is edited in its Settings, `/games/<id>/settings`, by whoever
-may act on the campaign (`canAct`: its GMs and whoever runs its circle). It
-writes the `games` entry whose slug is the campaign's id
-(`src/cms/game-words.ts`): the pitch as Markdown (an imported entry's Portable
-Text is read as Markdown), and each file as `/media/<key>` or an https link.
-Until a table's first save, its page reads the
-entry field by field, with D1's older columns (`campaigns.tagline`, `pitch`,
-`hero_url`, `sound_url`) filling whatever it doesn't say, as it always has.
-The first save writes what was showing into the entry and marks it
-(`kith: "table"`); a marked entry is read alone, so clearing a field sticks.
-The columns are left in D1, for recovery. A marked entry is never a catalog
-game's card or art, though a game's id may be the same slug, and the tab
-refuses to write over an entry marked `category: "board_game"`. Uploads go to the `MEDIA` bucket
-under a fresh key, through `POST /api/v1/campaigns/<id>/media`. Every save is
-in the audit log as `campaign.words`. A save sets only the fields it changes (the
-take-over happens once, and only while the entry is unmarked), so two people
-saving different fields at once both stand.
-Uploads are audited as `campaign.media`. Other
-isolates show it within the 30-second cache. An upload that is never saved, or
-an image replaced later, stays in the bucket: keys are never reused, and
-nothing sweeps them yet.
+may act on the campaign (`canAct`: its GMs and whoever runs its circle). It writes the entry above.
+Uploads go to the `MEDIA` bucket under a fresh key, through `POST /api/v1/campaigns/<id>/media`. Every
+save is in the audit log as `campaign.words`, every upload as `campaign.media`. A save sets only the
+fields it changes, so two people saving different fields at once both stand. An upload that is never
+saved, or an image replaced later, stays in the bucket: keys are never reused, and nothing sweeps them
+yet.
 
-Imported characters and links have no editor yet; an urgent
-fix to one is an UPDATE on `words` (keep `data`'s shape).
+`campaigns.tagline`, `pitch`, `hero_url` and `sound_url` are older columns nothing reads.
 
 ## kith-cms is gone
 

@@ -4,20 +4,19 @@ import type { Env } from '../env.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob } from '../jobs/place.ts'
 import type { PersonId } from '../people.ts'
-import type { Site } from '../sites.ts'
-import { toldOnSites } from './claims.ts'
+import type { Site } from '../sites/index.ts'
+import { isAtTable } from './claims.ts'
 import { forgetPlace, leaveForming } from './forming-signup.ts'
 import { giveUpSignup, LastGm, removeMember } from './roster-write.ts'
 import { comesOff, keptOff, takenOff } from './seat-record.ts'
 import { dropLostAnswers, settleUpcoming } from './starting.ts'
 
 /**
- * `left`; `unqueued` for one whose place never counted (queued or Interested), so no
- * game site is told; `not-there` when they held no place; `runs` for whoever runs the
+ * `left`; `not-there` when they held no place; `runs` for whoever runs the
  * table, who hands it on or ends it instead; `ended` for one that is over,
  * whose roster is its record.
  */
-export type Left = 'left' | 'unqueued' | 'not-there' | 'runs' | 'ended'
+export type Left = 'left' | 'not-there' | 'runs' | 'ended'
 
 /**
  * Take a player off a table: its roster, and its signups. By themselves
@@ -68,7 +67,7 @@ export async function leaveTable(
   if (campaign.state === 'CONCLUDED') return 'ended'
   // Interest withdrawn is no leaving (`leaveForming`).
   const comesOffIt = claim?.state !== 'interested' || actor !== userId
-  const told = seat !== undefined || (comesOffIt && (await toldOnSites(env, campaignId, userId)))
+  const told = seat !== undefined || (comesOffIt && (await isAtTable(env, campaignId, userId)))
   // The signup before the seat, so `removeMember` finds them without a place and drops their
   // answers. Started already, nobody queues for it, so it is only given up; and if that was a
   // moment ago the start may have seated them, so `removeMember` looks for itself.
@@ -84,7 +83,7 @@ export async function leaveTable(
         ? []
         : await comesOff(env, d, campaignId, userId, { actor, via }, { signup: claim.state })),
       ...dropLostAnswers(env, campaignId, userId, { ahead: true }),
-      ...(told && !seat ? [rearmStatement(d, [placeJob(userId, campaignId, 'gaveUp')])] : [])
+      ...(told && !seat ? [rearmStatement(d, [placeJob(userId, campaignId)])] : [])
     ])
     if (!seat) await settleUpcoming(env, campaignId, 'leave')
   }
@@ -95,5 +94,5 @@ export async function leaveTable(
     if (error instanceof LastGm) return 'runs'
     throw error
   }
-  return told ? 'left' : 'unqueued'
+  return 'left'
 }

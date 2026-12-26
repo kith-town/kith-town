@@ -3,7 +3,7 @@ import type { StatusTone } from '@kithtown/ui/react/status'
 import { type InboxItem, useAskAnswer, usePlaceSeen } from '../inbox.ts'
 import { DeclineAsk } from './DeclineAsk.tsx'
 import { type EntryProps, refused } from './InboxEntry.tsx'
-import { ToTable } from './To.tsx'
+import { ToCampaign } from './To.tsx'
 import { SendButton } from './SendButton.tsx'
 
 /** What an ask came to, or a seat off the waitlist. */
@@ -89,9 +89,9 @@ export function Place({ item, shell, onDone }: EntryProps<'place'>) {
     <>
       {item.table && (item.place === 'in' || item.place === 'waitlisted') ? (
         <span slot="actions">
-          <ToTable kind="campaign" id={item.table.id} className="btn">
+          <ToCampaign id={item.table.id} className="btn">
             Open the campaign
-          </ToTable>
+          </ToCampaign>
         </span>
       ) : null}
       <SendButton

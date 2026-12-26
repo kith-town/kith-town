@@ -29,7 +29,6 @@ beforeEach(async () => {
     'signups',
     'campaign_members',
     'campaigns',
-    'games',
     'sign_in_sessions',
     'sign_in_accounts',
     'users',
@@ -53,12 +52,6 @@ beforeEach(async () => {
       .insert(schema.users)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
-  await db(env)
-    .insert(schema.games)
-    .values([
-      { id: 'mothership', name: 'Mothership', circleId: FIRST_CIRCLE_ID },
-      { id: 'theirs', name: 'Theirs', circleId: 'second' }
-    ])
   await db(env)
     .insert(schema.campaigns)
     .values([
@@ -204,53 +197,24 @@ describe("a circle's Discord ids", () => {
         })
       ).status
     ).toBe(200)
-    for (const key of [
-      S,
-      SETTING_KEYS.stagingChannelId,
-      SETTING_KEYS.approvalsChannelId,
-      SETTING_KEYS.inviteChannelId
-    ]) {
+    for (const key of [S, SETTING_KEYS.approvalsChannelId, SETTING_KEYS.inviteChannelId]) {
       const res = await api('PUT', `/circles/second/settings/${key}`, await as('owner-2'), {
         value: theirs
       })
       expect(res.status, key).toBe(400)
     }
-    expect(await getSetting(env, SETTING_KEYS.stagingChannelId, 'second')).toBeUndefined()
+    expect(await getSetting(env, SETTING_KEYS.approvalsChannelId, 'second')).toBeUndefined()
     // Its own server's channel is fine.
     expect(
       (
         await api(
           'PUT',
-          `/circles/second/settings/${SETTING_KEYS.stagingChannelId}`,
+          `/circles/second/settings/${SETTING_KEYS.approvalsChannelId}`,
           await as('owner-2'),
           { value: '222222222222222222' }
         )
       ).status
     ).toBe(200)
-  })
-
-  it('keep Staging and scheduling apart', async () => {
-    const cookie = await as('owner-1')
-    expect(
-      (
-        await api(
-          'PUT',
-          `/circles/${FIRST_CIRCLE_ID}/settings/${SETTING_KEYS.schedulingChannelId}`,
-          cookie,
-          { value: '444444444444444444' }
-        )
-      ).status
-    ).toBe(200)
-    expect(
-      (
-        await api(
-          'PUT',
-          `/circles/${FIRST_CIRCLE_ID}/settings/${SETTING_KEYS.stagingChannelId}`,
-          cookie,
-          { value: '444444444444444444' }
-        )
-      ).status
-    ).toBe(400)
   })
 
   it("can't be another circle's campaign's channel either", async () => {
@@ -273,8 +237,6 @@ describe("a circle's changes", () => {
       `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail, created_at) VALUES
         ('a1', 'gm-1', 'campaign.update', 'campaign', 'hollowmere', '{"before":"a","after":"b"}', 100),
         ('a2', 'owner-2', 'campaign.update', 'campaign', 'elsewhere', '{}', 101),
-        ('a3', 'owner-1', 'game.update', 'game', 'mothership', '{}', 102),
-        ('a4', 'owner-2', 'game.update', 'game', 'theirs', '{}', 103),
         ('a5', 'owner-1', 'setting.update', 'setting', 'timezone', '{"before":null,"after":"Europe/London"}', 104),
         ('a6', 'owner-2', 'setting.update', 'setting', 'timezone', '{"after":"UTC","circleId":"second"}', 105),
         ('a7', 'owner-2', 'organiser.add', 'circle', 'second', '{"userId":"p-1"}', 106),
@@ -287,20 +249,20 @@ describe("a circle's changes", () => {
     const first = (await (
       await api('GET', `/circles/${FIRST_CIRCLE_ID}/changes`, await as('owner-1'))
     ).json()) as Changes
-    expect(first.rows.map(r => r.targetId)).toEqual(['p-1', 'timezone', 'mothership', 'hollowmere'])
+    expect(first.rows.map(r => r.targetId)).toEqual(['p-1', 'timezone', 'hollowmere'])
     expect(first.rows.at(-1)?.line).toMatch(/ changed the settings of .+\.$/)
     const second = (await (
       await api('GET', '/circles/second/changes', await as('owner-2'))
     ).json()) as Changes
-    expect(second.rows.map(r => r.targetId)).toEqual(['second', 'timezone', 'theirs', 'elsewhere'])
+    expect(second.rows.map(r => r.targetId)).toEqual(['second', 'timezone', 'elsewhere'])
     const paged = (await (
-      await api('GET', '/circles/second/changes?limit=3', await as('owner-2'))
+      await api('GET', '/circles/second/changes?limit=2', await as('owner-2'))
     ).json()) as Changes
-    expect(paged.rows).toHaveLength(3)
+    expect(paged.rows).toHaveLength(2)
     const rest = (await (
       await api(
         'GET',
-        `/circles/second/changes?limit=3&cursor=${encodeURIComponent(paged.cursor!)}`,
+        `/circles/second/changes?limit=2&cursor=${encodeURIComponent(paged.cursor!)}`,
         await as('owner-2')
       )
     ).json()) as Changes

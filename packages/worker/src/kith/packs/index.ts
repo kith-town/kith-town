@@ -17,7 +17,7 @@
  */
 
 import type { ReportRefusal } from '@kithtown/core'
-import { REPORT_REASON_MAX, reportReason } from '@kithtown/core'
+import { reportReason } from '@kithtown/core'
 import type { D1Like, D1Statement } from '../../d1/sql'
 import { parseJson } from '../../d1/sql'
 
@@ -40,8 +40,6 @@ export interface PackShelfOptions {
   group?: string
   /** The most packs one `listed` read returns, newest first. Default 500. */
   limit?: number
-  /** A report's longest reason. Default {@link REPORT_REASON_MAX}. */
-  reasonMax?: number
 }
 
 /** One listed pack as a reader gets it. */
@@ -229,7 +227,6 @@ function moderatedOf(row: ModeratedColumns): ModeratedPack {
 export function packShelf(db: D1Like, options: PackShelfOptions = {}): PackShelf {
   const { listings, reports, moderation, key, group } = layoutOf(options)
   const limit = options.limit ?? PACK_SHELF_DEFAULTS.limit
-  const reasonMax = options.reasonMax ?? REPORT_REASON_MAX
   const moderated = `select p.${key} as id, p.name, p.made_by, m.hidden_at,
       (select count(*) from ${reports} r where r.${key} = p.${key}) as report_count,
       (select json_group_array(reason) from (select reason from ${reports} r
@@ -293,7 +290,7 @@ export function packShelf(db: D1Like, options: PackShelfOptions = {}): PackShelf
         .first<{ owner_id: string }>()
       if (owner === null) return 'not-listed'
       if (owner.owner_id === report.reporterId) return 'own'
-      const checked = reportReason(report.reason, reasonMax)
+      const checked = reportReason(report.reason)
       if ('refusal' in checked) return checked.refusal
       await db
         .prepare(

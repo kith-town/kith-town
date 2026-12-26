@@ -6,7 +6,7 @@ For every coding agent. Instructions only: history is in git.
 
 Names: **The Kith Framework** is this kit (the `@kithtown/*` packages, `kithtown`, dev.kith.town); **Kith.town** is the site, the campaign hub at kith.town (`apps/kith`). Never call the framework Kith.town in anything a person reads.
 
-A Bun workspace that publishes the Kith Framework (the kit) as `@kithtown/*` npm packages, one per folder in `packages/`, all on one version (changesets `fixed` group), plus `kithtown` (`packages/kithtown`), the framework package that re-exports every one of them as a subpath. Its exports are generated: after changing a package's exports, run `bun --filter kithtown exports`.
+A Bun workspace that publishes the Kith Framework (the kit) as one npm package, `kithtown` (`packages/kithtown`), with `create-kithtown` beside it on the same version (changesets `fixed`). The other folders in `packages/` are its parts: private `@kithtown/*` packages, each exported as a subpath. After changing a part's exports or dependencies, run `bun --filter kithtown exports`.
 
 It also holds the apps built on the kit here: dev.kith.town (`apps/site`, its showcase) and Kith (`apps/kith`, the campaign hub at kith.town, with its own Worker, D1, domain and deploy). Kith's rules are in `apps/kith/AGENTS.md`; it is not published and keeps vitest; Biome covers it like the rest. Packages never import an app.
 
@@ -34,7 +34,7 @@ bun run check --fast # the gates that need no build
 bun run check build typecheck  # just those gates by id (--list names them, with their fixes)
 bun --filter <package> test  # one package's tests, once `bun run build` has run
 bun run check        # every gate, browser specs included: CI's job, not a local step
-bun run changeset  # every change to a published package needs one
+bun run changeset  # every change under packages/ needs one, naming `kithtown`
 ```
 
 A new gate goes in `gates.config.ts`, which `check` and CI both read, never in a workflow.
@@ -48,7 +48,7 @@ A new gate goes in `gates.config.ts`, which `check` and CI both read, never in a
 - A new game site starts from `packages/create-kithtown` (`bun create kithtown <domain>`); its `template/` is what every new site gets, so a family-wide rule (top sections, footer, gates) changes there too. In it, a leading `_` becomes `.` and `.tmpl` is dropped.
 - A new kit piece (a subpath or a UI element) lands with its first use in a site: in the same PR for an app here, in the site's next PR for one in another repo. `bun scripts/kit-usage.ts` lists the pieces no site uses; a weekly run keeps them in one `kit-usage` issue.
 - Every UI element has a specimen of each of its states in `packages/ui/e2e/specimens/`, which the `ui-e2e` gate scans with axe; a new element without one fails it.
-- A new package: copy `packages/core`'s `package.json`, `tsconfig.json`, `bunup.config.ts`, then add it to the README table.
+- A new package: copy `packages/core`'s `package.json`, `tsconfig.json`, `bunup.config.ts`, then add it to the README table. It stays `private`.
 
 ## Before you push
 

@@ -8,10 +8,8 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   type BaselineChanges,
-  type CspOptions,
   inlineScriptsOf,
   MAX_HEADER_RULES,
-  MAX_INLINE_SCRIPTS,
   ruleCount,
   scriptHash,
   siteWideHeaders,
@@ -62,8 +60,7 @@ const trim = (route: string): string => route.replace(/^\/+|\/+$/g, '')
  */
 export async function writeScriptHashes(
   out: string,
-  rendered: readonly string[],
-  csp: CspOptions
+  rendered: readonly string[]
 ): Promise<HeadersResult & { count: number }> {
   const path = join(out, '_headers')
   const headers = await readFile(path, 'utf8').catch(() => '')
@@ -71,7 +68,7 @@ export async function writeScriptHashes(
   const html = (await readBuild(out)).pages
     .filter(page => routes.has(trim(page.route)))
     .map(page => page.html)
-  const { scripts, problems } = inlineScriptsOf(html, csp.maxInlineScripts ?? MAX_INLINE_SCRIPTS)
+  const { scripts, problems } = inlineScriptsOf(html)
   try {
     const hashed = withScriptHashes(headers, scripts.map(scriptHash))
     // Cloudflare reads a _headers line of at most 2,000 characters.

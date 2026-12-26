@@ -2,7 +2,6 @@ import type { PersonId } from '../people.ts'
 import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { feedShows } from './feed.ts'
 
 /**
  * The holder's own feed URLs, and the rotate.
@@ -48,12 +47,10 @@ export async function feedsPanel(
     .get()
   if (!holder) return undefined
 
-  const onRosters = await db(env)
+  const campaigns = await db(env)
     .select({
       id: schema.campaigns.id,
-      name: schema.campaigns.name,
-      role: schema.campaignMembers.role,
-      staging: schema.campaigns.staging
+      name: schema.campaigns.name
     })
     .from(schema.campaignMembers)
     .innerJoin(schema.campaigns, eq(schema.campaignMembers.campaignId, schema.campaigns.id))
@@ -67,8 +64,6 @@ export async function feedsPanel(
     )
     .orderBy(asc(schema.campaigns.name))
     .all()
-  // The same tables the feeds themselves carry: a test table only for its GMs.
-  const campaigns = onRosters.filter(feedShows)
 
   // Built from the request's own origin. A hardcoded host is a URL that is wrong
   // on every environment but one, and the person copying it has no way to tell.

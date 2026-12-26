@@ -166,10 +166,7 @@ export interface AskFacts {
   ask: Ask
   person: Person
   handle: string | null
-  campaign: Pick<
-    typeof schema.campaigns.$inferSelect,
-    'id' | 'name' | 'state' | 'staging' | 'circleId'
-  >
+  campaign: Pick<typeof schema.campaigns.$inferSelect, 'id' | 'name' | 'state' | 'circleId'>
 }
 
 async function readAsks(env: Env, by: { id: string } | { pendingAt?: string[] }) {
@@ -182,7 +179,6 @@ async function readAsks(env: Env, by: { id: string } | { pendingAt?: string[] })
         id: campaigns.id,
         name: campaigns.name,
         state: campaigns.state,
-        staging: campaigns.staging,
         circleId: campaigns.circleId
       }
     })

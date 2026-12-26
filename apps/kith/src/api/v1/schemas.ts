@@ -61,10 +61,6 @@ export const Circle = z
     timezone: z.string().openapi({ description: 'An IANA zone, the circle’s clock.' }),
     timezoneSet: z.boolean().openapi({ description: 'False: nobody chose it, it is the default.' }),
     role: CircleRole,
-    staging: z.boolean().openapi({
-      description:
-        'A test circle: everything made in it is a test, kept off the site, Google and the real server.'
-    }),
     connected: z.boolean().openapi({
       description: 'Whether its Discord server is connected (Kith.town’s bot added there).'
     })
@@ -96,9 +92,6 @@ export const Listing = z
     open: z
       .boolean()
       .openapi({ description: 'Accepting signups: people may ask to join it from its page.' }),
-    game: z
-      .object({ id: z.string(), name: z.string(), category: z.enum(['ttrpg', 'board']) })
-      .nullable(),
     tagline: z.string().nullable(),
     pitch: z.string().nullable().openapi({ description: 'Markdown.' }),
     heroUrl: z.string().nullable(),
@@ -282,7 +275,6 @@ export const Poll = z
     id: z.string(),
     circleId: z.string(),
     campaignId: z.string().nullable(),
-    gameId: z.string().nullable(),
     status: z.enum(['open', 'closed']),
     closesAt: z.number().int().nullable(),
     dates: z.array(PollDate)
@@ -296,44 +288,6 @@ export type Poll = z.infer<typeof Poll>
  * shapes those pages already render, so moving the site onto `/v1` changes
  * nothing anybody sees.
  */
-
-export const CatalogEntry = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    category: z.enum(['ttrpg', 'board']),
-    summary: z.string().nullable(),
-    coverUrl: z.string().nullable(),
-    minPlayers: z.number().int().nullable(),
-    maxPlayers: z.number().int().nullable(),
-    defaultDurationMinutes: z.number().int().nullable(),
-    circleId: z.string().openapi({ description: 'The circle that keeps it.' })
-  })
-  .openapi('CatalogEntry')
-
-export const Page = PageSummary.extend({
-  body: z.string().openapi({ description: 'Markdown.' }),
-  updatedBy: orNull(Person),
-  source: z.enum(['cms', 'kith'])
-}).openapi('Page')
-
-export const TableView = z
-  .object({
-    listing: Listing,
-    member: z.boolean(),
-    canEdit: z.boolean(),
-    links: z.array(TableLink),
-    pages: z.array(PageSummary)
-  })
-  .openapi('TableView')
-
-export const Copy = z
-  .object({
-    title: z.string().nullable(),
-    kicker: z.string().nullable(),
-    body: z.string().nullable()
-  })
-  .openapi('Copy')
 
 const CampaignHome = z
   .object({
@@ -464,7 +418,7 @@ export const CampaignPlan = z
       description: 'People may ask to join from its page. An invite link works either way.'
     }),
     publicFeed: z.string().nullable().openapi({
-      description: 'Its public calendar feed, for a public campaign that is not a test.'
+      description: 'Its public calendar feed, for a public campaign.'
     }),
     locationType: z.enum(['external', 'voice']),
     colour: z.number().int().nullable(),
@@ -472,13 +426,9 @@ export const CampaignPlan = z
     discordRoleId: z.string().nullable(),
     discordVoiceChannelId: z.string().nullable(),
     channelUrl: z.string().nullable(),
-    staging: z
-      .boolean()
-      .openapi({ description: 'A test campaign: it posts only to the Staging channels.' }),
     ...makeOn,
     runsCircle: z.boolean().openapi({
-      description:
-        'Whether you run its circle, and so may change its Discord channels, role and test flag.'
+      description: 'Whether you run its circle, and so may change its Discord channels and role.'
     }),
     ...comingUp
   })

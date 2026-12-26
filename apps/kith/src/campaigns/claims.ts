@@ -3,7 +3,6 @@ import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
-import { seatedOnSites } from './seat-asks.ts'
 
 /**
  * Who has a place at a table that hasn't started: everybody signed up In, in its
@@ -60,7 +59,6 @@ function formingPlaces(env: Env, which: SQL) {
   return db(env)
     .select({
       campaignId: schema.campaigns.id,
-      staging: schema.campaigns.staging,
       userId: schema.signups.userId,
       botDms: schema.users.botDms,
       dmState: schema.users.dmState,
@@ -99,13 +97,6 @@ export async function isAtTable(env: Env, campaignId: string, userId: PersonId):
   if (await isOnRoster(env, campaignId, userId)) return true
   return (await placesOf(env, userId)).some(place => place.campaignId === campaignId)
 }
-
-/**
- * Whether its linked game sites may seat them because of their place here: they are at
- * the table, or were asked to while they were.
- */
-export const toldOnSites = async (env: Env, campaignId: string, userId: PersonId) =>
-  (await isAtTable(env, campaignId, userId)) || (await seatedOnSites(env, campaignId, userId))
 
 /**
  * Whether the table is still forming and they have no place at it. Its posts

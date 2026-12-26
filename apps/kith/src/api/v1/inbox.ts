@@ -1,14 +1,12 @@
 import type { PersonId } from '../../people.ts'
 import { and, eq, gte, inArray, isNull, not, lte, max, or } from 'drizzle-orm'
 import { dayOfClock } from '../../attendance/day-of.ts'
-import { circleIsStaging } from '../../projection/staging.ts'
 import type { z } from '@hono/zod-openapi'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { circleOf } from '../../circles/index.ts'
 import { askedForCircle, circlesAskedOf } from '../../discord/admin-dm.ts'
 import { recapWaived } from '../../logs/no-recap.ts'
-import { RESCHEDULE_JOB } from '../../polls/reschedule.ts'
 import { isFull } from '../../campaigns/forming-signup.ts'
 import { mayAnswer, newPlaces, waitingAsks } from '../../campaigns/join-requests.ts'
 import { gmOf, isGm } from '../../campaigns/roster.ts'
@@ -22,12 +20,11 @@ import { waitingInvites } from '../../hub/server-invite.ts'
 import { alertPlace } from '../../hub/alert-place.ts'
 import { isLineNote } from '../../hub/line-note.ts'
 import { hasLines } from '../../hub/lines.ts'
-import type { GameKind } from '../../hub/safety.ts'
 import { gmsOf } from '../../hub/stop-now.ts'
 import { markSuggestion } from '../../hub/suggestions.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { personFrom } from '../../hub/people.ts'
-import { goneFromSites } from '../../site-gone.ts'
+import { goneFromSites } from '../../sites/gone.ts'
 import { surveysWaitingOn } from '../../surveys/index.ts'
 import type { Inbox, InboxItem } from './inbox-schemas.ts'
 import { accountsOff } from './inbox-account-off.ts'
@@ -66,7 +63,7 @@ export const STOP_SIGN_DAYS = 14
  * - **News**: a session still ahead that moved or is off, until they say Got it
  *   (`./inbox-news.ts`). A campaign with no Discord says it only here.
  * - **Site gone**: a campaign deleted on its game site, for whoever runs it
- *   (`src/site-gone.ts`), until they conclude or keep it.
+ *   (`src/sites/gone.ts`), until they conclude or keep it.
  * - **Account off**: a player of theirs deleted their account (`./inbox-account-off.ts`).
  * - **Stop sign** and **suggestion**: for whoever may act on that game
  *   (`canAct`). A suggestion leaves once it is marked read; a stop sign after
@@ -361,21 +358,10 @@ async function unanswered(env: Env, userId: PersonId, seconds: number): Promise<
     )
     .all()
 
-  const staged = new Map<string, Promise<boolean>>()
-  const stagingCircle = (circleId: string) => {
-    let answer = staged.get(circleId)
-    if (!answer) {
-      answer = circleIsStaging(env, circleId)
-      staged.set(circleId, answer)
-    }
-    return answer
-  }
   const items: Item[] = []
   for (const night of nights) {
     const target = night as ProjectionTarget
     const circleId = circleOf(night.campaign)
-    // A test table stays organisers-only, here as on the site.
-    if (night.campaign.staging === 1 || (await stagingCircle(circleId))) continue
     const clock = await dayOfClock(env, night.campaign)
     const from = clock(night.session.startsAt)
     if (seconds < from) continue
@@ -454,62 +440,20 @@ async function recapsDue(env: Env, userId: PersonId, seconds: number): Promise<I
 }
 
 /** Which circle and table a stop sign or suggestion belongs to, by its game. */
-async function gamesOf(env: Env, refs: { gameKind: GameKind; gameId: string }[]) {
-  const d = db(env)
-  const out = new Map<
-    string,
-    {
-      circleId: string
-      campaignId: string | null
-      name: string
-      channelId: string | null
-      staging: boolean
-    }
-  >()
-  const campaignIds = [...new Set(refs.filter(r => r.gameKind === 'campaign').map(r => r.gameId))]
-  const gameIds = [...new Set(refs.filter(r => r.gameKind === 'board').map(r => r.gameId))]
-  if (campaignIds.length) {
-    for (const row of await d
-      .select({
-        id: schema.campaigns.id,
-        name: schema.campaigns.name,
-        circleId: schema.campaigns.circleId,
-        channelId: schema.campaigns.discordChannelId,
-        staging: schema.campaigns.staging
-      })
-      .from(schema.campaigns)
-      .where(inArray(schema.campaigns.id, campaignIds))
-      .all()) {
-      out.set(`campaign:${row.id}`, {
-        circleId: circleOf(row),
-        campaignId: row.id,
-        name: row.name,
-        channelId: row.channelId,
-        staging: row.staging === 1
-      })
-    }
-  }
-  if (gameIds.length) {
-    for (const row of await d
-      .select({
-        id: schema.games.id,
-        name: schema.games.name,
-        circleId: schema.games.circleId,
-        staging: schema.games.staging
-      })
-      .from(schema.games)
-      .where(inArray(schema.games.id, gameIds))
-      .all()) {
-      out.set(`board:${row.id}`, {
-        circleId: circleOf(row),
-        campaignId: null,
-        name: row.name,
-        channelId: null,
-        staging: row.staging === 1
-      })
-    }
-  }
-  return out
+async function gamesOf(env: Env, refs: { gameId: string }[]) {
+  const ids = [...new Set(refs.map(ref => ref.gameId))]
+  if (ids.length === 0) return new Map()
+  const rows = await db(env)
+    .select({
+      id: schema.campaigns.id,
+      name: schema.campaigns.name,
+      circleId: schema.campaigns.circleId,
+      channelId: schema.campaigns.discordChannelId
+    })
+    .from(schema.campaigns)
+    .where(inArray(schema.campaigns.id, ids))
+    .all()
+  return new Map(rows.map(row => [row.id, { ...row, circleId: circleOf(row), campaignId: row.id }]))
 }
 
 async function safety(
@@ -544,21 +488,21 @@ async function safety(
   for (const { sign, user } of signs) {
     // Whoever pressed it is never alerted to their own stop sign.
     if (sign.userId === userId) continue
-    const game = games.get(`${sign.gameKind}:${sign.gameId}`)
+    const game = games.get(sign.gameId)
     if (!game || !(await hearsAbout(env, userId, game, acts))) continue
     out.push({
       kind: 'stop-sign',
       id: `stop-sign:${sign.id}`,
       at: sign.createdAt,
       circleId: game.circleId,
-      table: game.campaignId ? { id: game.campaignId, name: game.name } : null,
+      table: { id: game.campaignId, name: game.name },
       game: game.name,
       // Only the campaign's GM learns who, and only of presses made while they
       // were: never the circle's GM, its admin, or somebody made GM since.
       person:
         user && sign.gmUserId === userId && gmOfIds.has(sign.gameId) ? personFrom(user) : null,
       delivery: {
-        channel: (await alertPlace(env, { ...game, kind: sign.gameKind })) !== undefined,
+        channel: (await alertPlace(env, game)) !== undefined,
         posted: sign.discordMessageId !== null,
         unconfirmed: sign.discordMessageId === null && sign.channelId !== null,
         emailed: sign.emailedAt !== null,
@@ -568,7 +512,7 @@ async function safety(
   }
   const read: Note[] = []
   for (const { note, user } of notes) {
-    const game = games.get(`${note.gameKind}:${note.gameId}`)
+    const game = games.get(note.gameId)
     if (!game || !(await hearsAbout(env, userId, game, acts))) continue
     // The list is for the people in the campaign: nobody else can open it, nor clears its news.
     if (
@@ -589,12 +533,12 @@ export async function markSuggestionFor(
   userId: PersonId
 ): Promise<boolean> {
   const row = await db(env)
-    .select({ gameKind: schema.suggestions.gameKind, gameId: schema.suggestions.gameId })
+    .select({ gameId: schema.suggestions.gameId })
     .from(schema.suggestions)
     .where(eq(schema.suggestions.id, id))
     .get()
   if (!row) return false
-  const game = (await gamesOf(env, [row])).get(`${row.gameKind}:${row.gameId}`)
+  const game = (await gamesOf(env, [row])).get(row.gameId)
   if (!game || !(await hearsAbout(env, userId, game, actsMemo(env, userId)))) return false
   return markSuggestion(env, id, read, userId)
 }

@@ -23,9 +23,9 @@ import {
   recordFailure,
   release
 } from '../projection/publications.ts'
-import { copiedOn } from '../site-links.ts'
-import { siteNamesOf } from '../site-names.ts'
-import { lacksMethod, KITH_ID, SITE_IDS, SITES, type Site, withTimeout } from '../sites.ts'
+import { copiedOn } from '../sites/links.ts'
+import { siteNamesOf } from '../sites/names.ts'
+import { SITES, type Site, withTimeout } from '../sites/index.ts'
 import { isPlayingIn } from './membership.ts'
 import { personFrom } from './people.ts'
 import type { GameRef } from './safety.ts'
@@ -58,9 +58,8 @@ const pressesUp = (env: Env, game: Game) =>
     .orderBy(asc(schema.stopSigns.createdAt))
     .all()
 
-/** A campaign's GMs who can be told: accounts on, no bots, first to join first. A board game has none. */
+/** A campaign's GMs who can be told: accounts on, no bots, first to join first. */
 export async function gmsOf(env: Env, game: Game): Promise<PersonId[]> {
-  if (game.kind !== 'campaign') return []
   const rows = await db(env)
     .select({ userId: schema.campaignMembers.userId, bot: schema.users.bot })
     .from(schema.campaignMembers)
@@ -150,7 +149,7 @@ async function takeDown(env: Env, game: Game, ids: readonly string[]): Promise<v
       .set({ liftedAt: Math.floor(Date.now() / 1000) })
       .where(theirs)
       .returning(ALERTED),
-    ...oweSites(env, game),
+    oweSites(env, game),
     ...resumed
   ])
   // The alert went up between the two.
@@ -194,25 +193,12 @@ export function resumedLater(env: Env, game: Game, down: readonly Alerted[]) {
   ]
 }
 
-/** How long an alert waits to hear what the campaign's site calls it. */
-const NAMING_MS = 2_000
-
-/** Whether a site has the campaign: Kith's to say where it keeps a copy, else the site's. */
-async function linkedOn(env: Env, site: Site, id: string, ms?: number): Promise<boolean> {
-  if ((await copiedOn(env, id)).has(site)) return true
-  const linked = await withTimeout(SITES[site].binding(env)!.linked({ kithCampaignId: id }), ms)
-  return linked === true
-}
-
 /**
  * What the campaign's Discord calls the sign: on Duality.town it is the X-Card
  * (Jrvs, 2026-12-22), so a campaign played there reads that name in its channel.
  */
 export async function namingOf(env: Env, { kind, id }: Game): Promise<{ xCard: boolean }> {
-  const binding = SITES['duality-town'].binding(env)
-  if (kind !== 'campaign' || binding === undefined || !KITH_ID.test(id)) return { xCard: false }
-  const xCard = await linkedOn(env, 'duality-town', id, NAMING_MS).catch(() => false)
-  return { xCard }
+  return { xCard: kind === 'campaign' && (await copiedOn(env, id)).has('duality-town') }
 }
 
 /** The job: say in the channel that heard the alert that play is on again, once, and only while it is. */
@@ -250,12 +236,11 @@ export async function sayResumed(env: Env, payload: unknown): Promise<void> {
   }
 }
 
-async function named(env: Env, { kind, id }: Game): Promise<{ name: string; circleId: string }> {
-  const table = kind === 'campaign' ? schema.campaigns : schema.games
+async function named(env: Env, { id }: Game): Promise<{ name: string; circleId: string }> {
   const row = await db(env)
-    .select({ name: table.name, circleId: table.circleId })
-    .from(table)
-    .where(eq(table.id, id))
+    .select({ name: schema.campaigns.name, circleId: schema.campaigns.circleId })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, id))
     .get()
   return { name: row?.name ?? id, circleId: circleOf({ circleId: row?.circleId ?? null }) }
 }
@@ -269,43 +254,39 @@ const RETRY_SECONDS = 50
 const BATCH = 20
 /** How often the sites are told again of a sign that is up, in minutes. */
 const RECHECK_MINUTES = 2
-/** How long a pause is still told to a site that has no such campaign. */
-const UNLINKED_SECONDS = 3600
 
-/** The campaign's sign changed: every game site is told now, and by the cron until it answers. */
+/** The campaign's sign changed: every site linked to it is told now, and by the cron until it answers. */
 export async function tellSites(env: Env, game: Game): Promise<void> {
-  await Promise.all(sitesOf(env, game).map(site => tellStop(env, site, game.id))).catch(
-    (error: unknown) => console.error('Stop Sign: sites not told', game.id, error)
-  )
+  try {
+    const sites = await copiedOn(env, game.id)
+    await Promise.all([...sites].map(site => tellStop(env, site, game.id)))
+  } catch (error) {
+    console.error('Stop Sign: sites not told', game.id, error)
+  }
 }
-
-const sitesOf = (env: Env, { kind, id }: Game): Site[] =>
-  kind === 'campaign' && KITH_ID.test(id)
-    ? SITE_IDS.filter(site => SITES[site].binding(env) !== undefined)
-    : []
 
 /** The change owed to each site, in the same batch as the change: whatever happens next, the cron tells them. */
-export function oweSites(env: Env, game: Game) {
-  const triedAt = Math.floor(Date.now() / 1000)
-  return sitesOf(env, game).map(site =>
-    db(env)
-      .insert(schema.siteStops)
-      .values({ campaignId: game.id, site, triedAt, asks: 1 })
-      .onConflictDoUpdate({
-        target: [schema.siteStops.campaignId, schema.siteStops.site],
-        set: { triedAt, asks: sql`${schema.siteStops.asks} + 1` }
-      })
-  )
-}
+export const oweSites = (env: Env, game: Game) =>
+  owed(env, game, Math.floor(Date.now() / 1000)).onConflictDoUpdate({
+    target: [schema.siteStops.campaignId, schema.siteStops.site],
+    set: { triedAt: sql`excluded.tried_at`, asks: sql`${schema.siteStops.asks} + 1` }
+  })
 
-/** Each site to be told at the next turn; one already owed keeps its place. */
-const recheckSites = (env: Env, game: Game, triedAt: number) =>
-  sitesOf(env, game).map(site =>
-    db(env)
-      .insert(schema.siteStops)
-      .values({ campaignId: game.id, site, triedAt, asks: 1 })
-      .onConflictDoNothing()
-  )
+/** A row for each site the campaign is linked to. */
+const owed = (env: Env, game: Game, triedAt: number) =>
+  db(env)
+    .insert(schema.siteStops)
+    .select(
+      db(env)
+        .select({
+          campaignId: schema.siteLinks.campaignId,
+          site: schema.siteLinks.site,
+          triedAt: sql<number>`${triedAt}`.as('tried_at'),
+          asks: sql<number>`1`.as('asks')
+        })
+        .from(schema.siteLinks)
+        .where(eq(schema.siteLinks.campaignId, game.id))
+    )
 
 /** Each site still to be told of a sign, asked again. */
 export async function tellStops(env: Env, now: Date): Promise<void> {
@@ -323,7 +304,10 @@ export async function tellStops(env: Env, now: Date): Promise<void> {
         )
       )
       .all()
-    const [first, ...rest] = live.flatMap(game => recheckSites(env, game, seconds - RETRY_SECONDS))
+    // One already owed keeps its place.
+    const [first, ...rest] = live.map(game =>
+      owed(env, game, seconds - RETRY_SECONDS).onConflictDoNothing()
+    )
     if (first) await db(env).batch([first, ...rest])
   }
   const { results } = await env.DB.prepare(
@@ -335,9 +319,6 @@ export async function tellStops(env: Env, now: Date): Promise<void> {
     .all<{ campaign_id: string; site: Site }>()
   await Promise.all(results.map(row => tellStop(env, row.site, row.campaign_id)))
 }
-
-/** A site whose Worker is from before it had a stop sign of Kith's to show: there is nothing to tell it. */
-const takesNoStops = lacksMethod
 
 async function tellStop(env: Env, site: Site, id: string): Promise<void> {
   const binding = SITES[site].binding(env)
@@ -352,13 +333,8 @@ async function tellStop(env: Env, site: Site, id: string): Promise<void> {
   const game: Game = { kind: 'campaign', id }
   try {
     const signs = await pressesUp(env, game)
-    // Who pressed is for a site the campaign is linked to, and no other.
-    if (signs.length > 0 && !(await linkedOn(env, site, id))) {
-      // Asked again while the pause is young, so a link made meanwhile shows it.
-      const youngest = Math.max(...signs.map(({ sign }) => sign.createdAt))
-      if (rev / 1000 - youngest >= UNLINKED_SECONDS) await told(env, site, id, asks)
-      return
-    }
+    // Who pressed is for a site the campaign is linked to, and no other: unlinked since, it is told nothing.
+    if (!(await copiedOn(env, id)).has(site)) return void (await told(env, site, id, asks))
     // Each name is for the GM it was pressed under, while they still are one.
     const gms = await gmsOf(env, game)
     const up = await Promise.all(
@@ -384,8 +360,7 @@ async function tellStop(env: Env, site: Site, id: string): Promise<void> {
     }
     await told(env, site, id, asks)
   } catch (error) {
-    if (takesNoStops(error)) await told(env, site, id, asks)
-    else console.error(`${site} not told of a Stop Sign`, id, error)
+    console.error(`${site} not told of a Stop Sign`, id, error)
   }
 }
 

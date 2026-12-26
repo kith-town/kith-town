@@ -36,7 +36,6 @@ beforeEach(async () => {
     'signups',
     'campaign_members',
     'campaigns',
-    'games',
     'sign_in_sessions',
     'sign_in_accounts',
     'users',
@@ -60,12 +59,6 @@ beforeEach(async () => {
       .insert(schema.users)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
-  await db(env)
-    .insert(schema.games)
-    .values([
-      { id: 'mothership', name: 'Mothership', circleId: FIRST_CIRCLE_ID },
-      { id: 'theirs', name: 'Theirs', circleId: 'second' }
-    ])
   await db(env)
     .insert(schema.campaigns)
     .values([

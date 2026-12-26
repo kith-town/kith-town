@@ -1,6 +1,6 @@
 /*
  * @kithtown/ui prose: long-form text (rules, articles, notes) inside <st-prose>.
- * The element adopts this sheet itself; link it too (`@kithtown/ui/prose.css`)
+ * The element adopts this sheet itself; link it too (`kithtown/ui/prose.css`)
  * so server-rendered pages are styled before any script runs. Every selector
  * is wrapped in :where(), so a site's own rules win without a fight. Reads the
  * same --st-* role tokens as the elements.

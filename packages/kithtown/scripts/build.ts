@@ -1,18 +1,18 @@
 // Builds `kithtown`, the whole Kith Framework in one install, out of the
-// @kithtown/* packages beside it. Each block's export becomes a subpath here
+// @kithtown/* packages beside it, which npm never has on their own. Each block's build
+// is copied to dist/<block>/, and each of its exports becomes a subpath here
 // (`@kithtown/ui/button` is `kithtown/ui/button`; `@kithtown/core` is `kithtown`,
 // and its subpaths `kithtown/core/<name>`). What a block keeps under ./kith is Kith.town's
 // own, and every block's lands in one opt-in area (`@kithtown/ui/kith/campaign` is
-// `kithtown/kith/ui/campaign`; `@kithtown/worker/kith` is `kithtown/kith/worker`),
-// whose module re-exports the block's, so a site that also installs a block
-// directly still gets one copy of it. Files a block serves as they are (.astro,
-// .css, .json) are copied, with an Astro wrapper's `../dist/x.js` pointed at the
-// block's own `x` export.
+// `kithtown/kith/ui/campaign`; `@kithtown/worker/kith` is `kithtown/kith/worker`).
+// A block that imports another reads its copy here, so there is one of each. Files a
+// block serves as they are (.astro, .css, .json) go to files/, with an Astro wrapper's
+// `../dist/x.js` pointed at `kithtown`'s own subpath.
 //
 //   bun scripts/build.ts           # write dist/ and files/; fail if package.json's exports are stale
 //   bun scripts/build.ts --exports # also rewrite package.json's exports and dependencies
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 
 type Target = string | { readonly import: { readonly types: string; readonly default: string } }
 type Exports = Record<string, Target>
@@ -23,6 +23,7 @@ interface Block {
   readonly dir: string
   readonly version: string
   readonly exports: Exports
+  readonly dependencies?: Readonly<Record<string, string>>
   readonly peerDependencies?: Readonly<Record<string, string>>
 }
 
@@ -35,8 +36,8 @@ async function readBlocks(): Promise<Block[]> {
   for (const entry of readdirSync(PACKAGES, { withFileTypes: true })) {
     const file = join(PACKAGES, entry.name, 'package.json')
     if (!(entry.isDirectory() && existsSync(file))) continue
-    const pkg = (await Bun.file(file).json()) as Omit<Block, 'area' | 'dir'> & { private?: boolean }
-    if (pkg.private || !pkg.name.startsWith('@kithtown/')) continue
+    const pkg = (await Bun.file(file).json()) as Omit<Block, 'area' | 'dir'>
+    if (!pkg.name.startsWith('@kithtown/')) continue
     blocks.push({
       ...pkg,
       area: pkg.name.slice('@kithtown/'.length),
@@ -56,18 +57,26 @@ function subpathOf(block: Block, key: string): string {
   return key === '.' ? `./${block.area}` : `./${block.area}/${key.slice(2)}`
 }
 
-/** The block's specifier for an export key: `@kithtown/ui/button`. */
-function specifierOf(block: Block, key: string): string {
-  return key === '.' ? block.name : `${block.name}/${key.slice(2)}`
+/** A block's copied build here: its `./dist/x.js` is `dist/<area>/x.js`. */
+const copied = (block: Block, file: string): string =>
+  `./dist/${block.area}/${file.slice('./dist/'.length)}`
+
+/** Every import of another block in a copied build, pointed at that block's own copy. */
+function relink(source: string, from: string): string {
+  return source.replace(
+    /(\bfrom\s*|\bimport\s*\(?\s*)(['"])@kithtown\/([\w-]+)((?:\/[\w./-]+)?)\2/g,
+    (_match, before: string, quote: string, area: string, key: string) => {
+      const target = blocks.find(block => block.area === area)?.exports[key ? `.${key}` : '.']
+      if (target === undefined || typeof target === 'string')
+        throw new Error(`${from}: @kithtown/${area}${key} is no module of that block's`)
+      const to = join('dist', area, target.import.default.slice('./dist/'.length))
+      const path = relative(dirname(from), to)
+      return `${before}${quote}${path.startsWith('.') ? path : `./${path}`}${quote}`
+    }
+  )
 }
 
-/** Whether a declaration file exports a default, ignoring comments (a JSDoc example may show one). */
-const hasDefault = (dts: string): boolean =>
-  /\bexport default\b|\bas default\b/.test(
-    dts.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-  )
-
-/** An Astro wrapper imports its block's build as `../dist/x.js` (`../../dist/kith/x.js`); point it at the block's export. */
+/** An Astro wrapper imports its block's build as `../dist/x.js` (`../../dist/kith/x.js`); point it at that export's subpath here. */
 function rewriteAstro(block: Block, source: string, file: string): string {
   return source.replace(
     /(['"])(?:\.\.\/)+dist\/([\w/.-]+)\.js\1/g,
@@ -77,7 +86,7 @@ function rewriteAstro(block: Block, source: string, file: string): string {
       )?.[0]
       if (key === undefined)
         throw new Error(`${file}: ../dist/${path}.js is not one of ${block.name}'s exports`)
-      return `${quote}${specifierOf(block, key)}${quote}`
+      return `${quote}kithtown${subpathOf(block, key).slice(1)}${quote}`
     }
   )
 }
@@ -88,6 +97,12 @@ rmSync(join(ROOT, 'files'), { recursive: true, force: true })
 
 const exports: Record<string, Target> = {}
 for (const block of blocks) {
+  const built = join(block.dir, 'dist')
+  if (!existsSync(built)) throw new Error(`${block.name} is not built; build the blocks first`)
+  for (const file of new Bun.Glob('**/*.{js,d.ts}').scanSync(built)) {
+    const to = join('dist', block.area, file)
+    await Bun.write(join(ROOT, to), relink(await Bun.file(join(built, file)).text(), to))
+  }
   for (const [key, target] of Object.entries(block.exports)) {
     if (key === './package.json') continue
     const subpath = subpathOf(block, key)
@@ -117,26 +132,29 @@ for (const block of blocks) {
       exports[subpath] = to
       continue
     }
-    const dts = join(block.dir, target.import.types)
-    if (!existsSync(dts))
-      throw new Error(`${block.name}: ${target.import.types} is missing; build the blocks first`)
-    const specifier = specifierOf(block, key)
-    const base = subpath === '.' ? 'index' : `${subpath.slice(2)}/index`
-    const lines = [`export * from '${specifier}'`]
-    if (hasDefault(await Bun.file(dts).text())) lines.push(`export { default } from '${specifier}'`)
-    const body = `${lines.join('\n')}\n`
-    await Bun.write(join(ROOT, 'dist', `${base}.js`), body)
-    await Bun.write(join(ROOT, 'dist', `${base}.d.ts`), body)
-    exports[subpath] = { import: { types: `./dist/${base}.d.ts`, default: `./dist/${base}.js` } }
+    const { types, default: module } = target.import
+    exports[subpath] = { import: { types: copied(block, types), default: copied(block, module) } }
   }
 }
 exports['./package.json'] = './package.json'
 
 const pkgFile = join(ROOT, 'package.json')
 const pkg = (await Bun.file(pkgFile).json()) as Record<string, unknown>
-// `workspace:^` publishes as `^<version>`, so a site that also installs a block on
-// its own resolves both to one copy.
-const dependencies = Object.fromEntries(blocks.map(block => [block.name, 'workspace:^']))
+// The blocks are in the tarball, so what they need from npm is this package's to depend on. They
+// stay devDependencies, which is how Bun knows to build them first.
+const devDependencies = Object.fromEntries(blocks.map(block => [block.name, 'workspace:*']))
+const needed: Record<string, string> = {}
+for (const block of blocks) {
+  for (const [name, range] of Object.entries(block.dependencies ?? {})) {
+    if (name.startsWith('@kithtown/')) continue
+    if (needed[name] !== undefined && needed[name] !== range)
+      throw new Error(`${block.name}: ${name}@${range}, but another block wants ${needed[name]}`)
+    needed[name] = range
+  }
+}
+const dependencies = Object.fromEntries(
+  Object.entries(needed).sort(([a], [b]) => a.localeCompare(b))
+)
 // A peer two blocks share must satisfy both: semver reads `^7.4.0 >=5` as both
 // ranges. That only holds for plain comparator sets, so an `||` or hyphen range
 // shared by two blocks stops the build rather than being merged wrongly.
@@ -162,7 +180,13 @@ const peerDependencies = Object.fromEntries(
 const peerDependenciesMeta = Object.fromEntries(
   Object.keys(peerDependencies).map(name => [name, { optional: true }])
 )
-const wanted = { exports, dependencies, peerDependencies, peerDependenciesMeta }
+const wanted = {
+  exports,
+  dependencies,
+  devDependencies,
+  peerDependencies,
+  peerDependenciesMeta
+}
 
 if (writeExports) {
   writeFileSync(pkgFile, `${JSON.stringify({ ...pkg, ...wanted }, null, 2)}\n`)

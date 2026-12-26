@@ -3,6 +3,9 @@ import type { Config } from 'drizzle-kit'
 export default {
   schema: [
     './src/db/schema.ts',
+    './src/db/circle-table.ts',
+    './src/db/retired-games.ts',
+    './src/db/retired-tables.ts',
     './src/db/line-table.ts',
     './src/db/conduct-tables.ts',
     './src/db/availability-table.ts',

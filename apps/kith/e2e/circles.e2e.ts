@@ -9,7 +9,6 @@ const circle = (id: string, name: string) => ({
   role: 'owner',
   timezone: 'America/New_York',
   timezoneSet: true,
-  staging: false,
   connected: true
 })
 const table = (id: string, circleId: string, name: string, state = 'RUNNING') => ({

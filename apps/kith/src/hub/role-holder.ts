@@ -6,8 +6,7 @@ import { asDiscordFailure } from '../discord/rest.ts'
 import { memberOf } from '../discord/to-person.ts'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
-import { siteVisibility } from '../projection/staging.ts'
-import { withTimeout } from '../sites.ts'
+import { withTimeout } from '../sites/index.ts'
 
 /** How long a yes stands: an open page asks every few seconds. */
 const YES_MS = 60_000
@@ -52,15 +51,12 @@ async function openCampaign(env: Env, id: string) {
     .select({
       roleId: campaigns.discordRoleId,
       circleId: campaigns.circleId,
-      visibility: campaigns.visibility,
-      staging: campaigns.staging
+      visibility: campaigns.visibility
     })
     .from(campaigns)
     .where(and(eq(campaigns.id, id), isNull(campaigns.offAt)))
     .get()
-  return campaign && siteVisibility(campaign.visibility, campaign.staging) !== 'organisers'
-    ? campaign
-    : undefined
+  return campaign?.visibility === 'organisers' ? undefined : campaign
 }
 
 /**

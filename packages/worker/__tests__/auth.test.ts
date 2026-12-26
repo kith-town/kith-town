@@ -444,59 +444,6 @@ describe('exporting an account', () => {
   })
 })
 
-describe('preview builds (callbackOrigin, previewSuffix)', () => {
-  const PREVIEW = 'abc123-site.workers.dev'
-  const previews = { callbackOrigin: ORIGIN, previewSuffix: '-site.workers.dev' }
-
-  test('a preview sends Discord to the listed callback, naming itself in the state', async () => {
-    const res = await createAuth(config(previews)).handle(
-      new Request(`https://${PREVIEW}${AUTH_PATHS.signIn}`)
-    )
-    const to = new URL(res?.headers.get('location') ?? '')
-    expect(to.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/auth/callback/`)
-    expect(to.searchParams.get('state')).toStartWith(`${PREVIEW}~`)
-  })
-
-  test('the listed callback hands the round trip on to the preview, query unchanged', async () => {
-    const query = `?code=abc&state=${PREVIEW}~xyz`
-    const res = await answer(get(`${AUTH_PATHS.callback}${query}`), config(previews))
-    expect(res.headers.get('location')).toBe(`https://${PREVIEW}/auth/callback/${query}`)
-  })
-
-  test('a host the site does not list is never handed a code', async () => {
-    const query = '?code=abc&state=evil.example~xyz'
-    const res = await answer(get(`${AUTH_PATHS.callback}${query}`), config(previews))
-    expect(res.headers.get('location')).toBe('/app/')
-  })
-
-  test.each([
-    'evil.example%23x-site.workers.dev',
-    'x.attacker-site.workers.dev',
-    'evil.example',
-    '-site.workers.dev'
-  ])('never hands a round trip on to %s', async host => {
-    const res = await answer(
-      get(`${AUTH_PATHS.callback}?code=abc&state=${host}~xyz`),
-      config(previews)
-    )
-    expect(res.headers.get('location')).toBe('/app/')
-  })
-
-  test('the state is marked wherever the callback is elsewhere: its own suffix decides', async () => {
-    const res = await createAuth(config({ callbackOrigin: ORIGIN })).handle(
-      new Request(`https://${PREVIEW}${AUTH_PATHS.signIn}`)
-    )
-    expect(new URL(res?.headers.get('location') ?? '').searchParams.get('state')).toStartWith(
-      `${PREVIEW}~`
-    )
-  })
-
-  test('without callbackOrigin, the state is plain and nothing is handed on', async () => {
-    const res = await answer(get(AUTH_PATHS.signIn), config())
-    expect(new URL(res.headers.get('location') ?? '').searchParams.get('state')).not.toContain('~')
-  })
-})
-
 describe('the test seam (testSignIn)', () => {
   const seam = () =>
     config({ testSignIn: true, sql: testDatabase({ sql: [SIGN_IN_SQL, TEST_SIGN_IN_SQL] }) })

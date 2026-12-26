@@ -114,7 +114,6 @@ beforeEach(async () => {
     'sign_in_sessions',
     'sign_in_accounts',
     'sessions',
-    'game_days',
     'campaigns',
     'users',
     'settings',

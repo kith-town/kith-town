@@ -41,7 +41,6 @@ const circle = (id: string) => ({
   slug: id,
   timezone: 'Europe/London',
   role: 'owner',
-  staging: false,
   connected: true
 })
 
@@ -503,7 +502,6 @@ test('I can’t make it changes the button’s words and moves nothing', async (
       state: 'RUNNING',
       visibility: 'public',
       open: false,
-      game: null,
       tagline: null,
       pitch: null,
       heroUrl: null,

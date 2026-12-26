@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
@@ -85,7 +85,7 @@ export async function addSession(
   const d = db(env)
   const circleId = circleOf(campaign)
   const sessionId = (await openSlot(env, campaign, startsAt)) ?? mintId()
-  const endsAt = startsAt + (input.durationMinutes ?? (await usualMinutes(env, campaign))) * 60
+  const endsAt = startsAt + (input.durationMinutes ?? usualMinutes(campaign)) * 60
   const place = placeFor(campaign, input)
 
   // One batch: a session without its jobs is one nobody is ever told about.
@@ -213,17 +213,6 @@ export function unlessOverlapping(campaignId: string, startsAt: number, endsAt: 
 export const isTaken = (error: unknown): boolean =>
   refusedOn(error, 'sessions.ends_at', 'sessions.id')
 
-/** How long its regular sessions run, or its game usually does, or four hours. */
-export async function usualMinutes(
-  env: Env,
-  campaign: { gameId: string | null; durationMinutes: number | null }
-): Promise<number> {
-  if (campaign.durationMinutes !== null) return campaign.durationMinutes
-  if (!campaign.gameId) return DEFAULT_DURATION_MINUTES
-  const game = await db(env)
-    .select({ minutes: schema.games.defaultDurationMinutes })
-    .from(schema.games)
-    .where(eq(schema.games.id, campaign.gameId))
-    .get()
-  return game?.minutes ?? DEFAULT_DURATION_MINUTES
-}
+/** How long its regular sessions run, or four hours. */
+export const usualMinutes = (campaign: { durationMinutes: number | null }): number =>
+  campaign.durationMinutes ?? DEFAULT_DURATION_MINUTES

@@ -149,8 +149,7 @@ export function SettingsForm({
     setSaved(false)
     setDraft(d => {
       const now = { ...d, discordRoleId }
-      // A test's events go only where somebody points them, never to a role's real channel.
-      const voice = d.staging ? '' : roleVoice(discordRoleId)
+      const voice = roleVoice(discordRoleId)
       // A channel somebody picked stays; one that only came with the old role goes with it.
       if (d.discordVoiceChannelId && d.discordVoiceChannelId !== roleVoice(d.discordRoleId))
         return now
@@ -168,20 +167,10 @@ export function SettingsForm({
       locationType,
       ...(locationType === 'voice'
         ? {
-            discordVoiceChannelId:
-              d.discordVoiceChannelId || (d.staging ? '' : roleVoice(d.discordRoleId))
+            discordVoiceChannelId: d.discordVoiceChannelId || roleVoice(d.discordRoleId)
           }
         : {})
     }))
-  }
-
-  const setStaging = (staging: boolean) => {
-    setSaved(false)
-    setDraft(d =>
-      staging && d.discordVoiceChannelId && d.discordVoiceChannelId === roleVoice(d.discordRoleId)
-        ? { ...d, staging, discordVoiceChannelId: '', locationType: 'external' }
-        : { ...d, staging }
-    )
   }
 
   const field = (
@@ -412,21 +401,6 @@ export function SettingsForm({
                 onRole={setRole}
               />
             ) : null}
-            <div className="whole">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={draft.staging}
-                  aria-describedby="cs-staging-hint"
-                  onChange={e => setStaging(e.target.checked)}
-                />{' '}
-                This is a test campaign
-              </label>
-              <p className="hint" id="cs-staging-hint">
-                Only you see it, and it posts only to the test channel. This can change until it has
-                sessions or polls.
-              </p>
-            </div>
           </div>
         </section>
       ) : null}

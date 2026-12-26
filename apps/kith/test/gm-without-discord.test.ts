@@ -1380,8 +1380,14 @@ describe('a GM without Discord', () => {
   it('hears it called the X-Card where the campaign is played on Duality.town', async () => {
     const { gm, player, id } = await runningCampaign()
     await start(id, gm.cookie)
+    await env.DB.prepare(
+      `INSERT INTO site_links (id, campaign_id, site, site_campaign_id, gm_user_id, number)
+       SELECT 'd', campaign_id, 'duality-town', 'd1', user_id, 1 FROM campaign_members
+       WHERE campaign_id = ? AND role = 'gm'`
+    )
+      .bind(id)
+      .run()
     duality = {
-      linked: async () => true,
       stopped: async () => ({ ok: true, lifted: [] })
     } as unknown as Env['DUALITY_TOWN']
     try {

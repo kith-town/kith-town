@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
-import { MEDIA_KEY } from '../cms/client.ts'
+import { MEDIA_KEY } from '../cms/media.ts'
 import { db, schema } from '../db/index.ts'
 import { wikiEdits, wikiPages } from '../db/wiki-tables.ts'
 import type { Env } from '../env.ts'

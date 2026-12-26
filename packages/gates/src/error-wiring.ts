@@ -96,11 +96,6 @@ export const WEB_ANALYTICS_SOURCES: readonly (readonly [string, string])[] = [
   ['connect-src', 'https://cloudflareinsights.com']
 ]
 
-export interface CspOptions {
-  /** Also require Cloudflare Web Analytics' origins. Default `true`. */
-  webAnalytics?: boolean | undefined
-}
-
 /** CSP directive names, for telling a comma that joins two policies from one inside a source. */
 const DIRECTIVES =
   'base-uri|block-all-mixed-content|child-src|connect-src|default-src|fenced-frame-src|font-src|form-action|frame-ancestors|frame-src|img-src|manifest-src|media-src|navigate-to|object-src|prefetch-src|report-sha256|report-to|report-uri|require-trusted-types-for|sandbox|script-src|script-src-attr|script-src-elem|style-src|style-src-attr|style-src-elem|trusted-types|upgrade-insecure-requests|webrtc|worker-src'
@@ -113,7 +108,7 @@ const DIRECTIVES =
  *
  * - a policy that restricts `connect-src` must name `'self'`, where reports post
  *   (the check asks for the keyword itself), and one that restricts where the
- *   Web Analytics beacon loads or posts must admit it, unless turned off (the
+ *   Web Analytics beacon loads or posts must admit it (the
  *   edge injects it, so nothing in the source names it);
  * - some policy must restrict `connect-src`, or reports are unguarded: the
  *   site-wide `/*` block's, which reaches every path, or else each listed
@@ -125,7 +120,7 @@ const DIRECTIVES =
  * Path lines start in the first column and header lines are indented, as
  * Cloudflare reads them; sources are matched exactly, so name the origins.
  */
-export function cspProblems(path: string, headers: string, options: CspOptions = {}): string[] {
+export function cspProblems(path: string, headers: string): string[] {
   // Path → its policies. Header lines before any path line (a bare policy, as
   // a test writes one) form the '' block.
   const blocks = new Map<string, string[]>()
@@ -162,14 +157,12 @@ export function cspProblems(path: string, headers: string, options: CspOptions =
     const connectSrc = sourcesOf(policy, 'connect-src')
     if (connectSrc !== null && !connectSrc.includes("'self'"))
       problems.add(`${path}: CSP connect-src does not allow 'self', so error reports are blocked`)
-    if (options.webAnalytics ?? true) {
-      for (const [name, source] of WEB_ANALYTICS_SOURCES) {
-        const sources = sourcesOf(policy, name)
-        if (sources !== null && !sources.includes(source))
-          problems.add(
-            `${path}: CSP ${name} does not allow ${source}, so Web Analytics records nothing`
-          )
-      }
+    for (const [name, source] of WEB_ANALYTICS_SOURCES) {
+      const sources = sourcesOf(policy, name)
+      if (sources !== null && !sources.includes(source))
+        problems.add(
+          `${path}: CSP ${name} does not allow ${source}, so Web Analytics records nothing`
+        )
     }
   }
   const siteWide = guards('/*')
@@ -192,14 +185,6 @@ export interface WiringSources {
   entries: readonly { path: string; code: string | null }[]
   /** The Worker module that routes requests. */
   worker: { path: string; code: string | null }
-  /** The call each entry must make. Default `initBrowserObservability`. */
-  initCall?: string | undefined
-}
-
-/** Whether `code` calls `name(`, the name matched literally. */
-function calls(code: string, name: string): boolean {
-  const literal = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(^|[^\\w$])${literal}\\(`).test(code)
 }
 
 /**
@@ -209,14 +194,14 @@ function calls(code: string, name: string): boolean {
  */
 export function wiringProblems(sources: WiringSources): string[] {
   const problems: string[] = []
-  const init = sources.initCall ?? 'initBrowserObservability'
   const { module, worker } = sources
   if (module.code === null) problems.push(`observability module missing at ${module.path}`)
   else if (!/\bERROR_REPORT_PATH\b/.test(module.code) && !module.code.includes(ERROR_REPORT_PATH))
     problems.push(`${module.path} does not post to ERROR_REPORT_PATH`)
   for (const entry of sources.entries) {
     if (entry.code === null) problems.push(`entry missing at ${entry.path}`)
-    else if (!calls(entry.code, init)) problems.push(`${entry.path} never calls ${init}()`)
+    else if (!/(^|[^\w$])initBrowserObservability\(/.test(entry.code))
+      problems.push(`${entry.path} never calls initBrowserObservability()`)
   }
   if (worker.code === null) problems.push(`no Worker routes at ${worker.path}`)
   else if (!/\bhandleErrorReport\(/.test(worker.code))

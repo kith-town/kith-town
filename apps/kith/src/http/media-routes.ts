@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import type { Env } from '../env.ts'
-import { media } from '../cms/client.ts'
+import { media } from '../cms/media.ts'
 import { squareIcon } from './game-apps.ts'
 import { cardImage } from './social-card.ts'
 

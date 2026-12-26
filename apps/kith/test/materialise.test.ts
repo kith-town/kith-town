@@ -43,7 +43,6 @@ beforeEach(async () => {
     'attendance',
     'sessions',
     'campaigns',
-    'games',
     'settings',
     'circle_settings'
   ]) {
@@ -192,20 +191,6 @@ describe('materialising the horizon', () => {
       .get()
     // Nothing terminal is entered by a cron job on a Tuesday morning.
     expect(state?.state).toBe('RUNNING')
-  })
-
-  it("takes its length from the campaign's game when it has one", async () => {
-    await db(env)
-      .insert(schema.games)
-      .values({ id: 'mork-borg', name: 'Mörk Borg', defaultDurationMinutes: 180 })
-    await db(env)
-      .insert(schema.campaigns)
-      .values({ ...campaign, gameId: 'mork-borg' })
-
-    const rows = await sessions()
-      .then(() => materialiseHorizon(env, NOW))
-      .then(() => sessions())
-    expect(rows[0]!.endsAt - rows[0]!.startsAt).toBe(180 * 60)
   })
 })
 

@@ -14,8 +14,7 @@ import {
   makeCircle
 } from '../../circles/connect.ts'
 import { circleFor } from './me.ts'
-import { CircleStagingRefused, setCircleStaging } from '../../projection/staging.ts'
-import { Circle, CircleOrganisers, CirclePeople } from './schemas.ts'
+import { Circle, CirclePeople } from './schemas.ts'
 
 /**
  * The dashboard's Circle page: a circle's GM and its people. Only its GM
@@ -32,74 +31,6 @@ const peopleRoute = createRoute({
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
     404: refusal('Not a circle you run')
-  }
-})
-
-/** Kept for old clients: Kith has only GM and player now, so nobody is added or taken off. */
-const OrganiserParams = z.object({
-  id: z.string().min(1).max(80),
-  userId: z.string().min(1).max(80)
-})
-
-const organisersRoute = createRoute({
-  method: 'get',
-  path: '/circles/{id}/organisers',
-  deprecated: true,
-  summary: 'Deprecated: read /circles/{id}/people. Its GM, with nobody beside them',
-  request: { params: Id },
-  responses: {
-    200: json(CircleOrganisers, 'Its GM, an empty organiser list, and its people as candidates'),
-    400: refusal('A malformed id'),
-    401: refusal('Not signed in'),
-    404: refusal('Not a circle you run')
-  }
-})
-
-const organiserChangeResponses = {
-  400: refusal('A malformed id'),
-  401: refusal('Not signed in'),
-  403: refusal('Not sent from Kith.town'),
-  404: refusal('Not a circle you run'),
-  409: refusal('Kith.town has only GM and player, so there is nobody to add or take off')
-} as const
-
-const addRoute = createRoute({
-  method: 'put',
-  path: '/circles/{id}/organisers/{userId}',
-  middleware: [writeGuard] as const,
-  deprecated: true,
-  summary: 'Deprecated: always refused, since a circle is run by its GM alone',
-  request: { params: OrganiserParams },
-  responses: organiserChangeResponses
-})
-
-const removeRoute = createRoute({
-  method: 'delete',
-  path: '/circles/{id}/organisers/{userId}',
-  middleware: [writeGuard] as const,
-  deprecated: true,
-  summary: 'Deprecated: always refused, since a circle is run by its GM alone',
-  request: { params: OrganiserParams },
-  responses: organiserChangeResponses
-})
-
-const ONE_GM = 'Kith.town has only GM and player: a circle is run by its GM.'
-
-const stagingRoute = createRoute({
-  method: 'put',
-  path: '/circles/{id}/staging',
-  middleware: [writeGuard] as const,
-  summary:
-    'Make a circle you run a test circle, or a real one again, before any of its campaigns has anything scheduled',
-  request: { params: Id, ...body(z.object({ staging: z.boolean() }).strict()) },
-  responses: {
-    200: json(z.object({ staging: z.boolean() }), 'What it is now'),
-    400: refusal('Not an answer, or a malformed id'),
-    401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith.town'),
-    404: refusal('Not a circle you run'),
-    409: refusal('Kith.town’s own circle, or one whose campaigns already have something scheduled'),
-    415: refusal('Not JSON')
   }
 })
 
@@ -204,37 +135,5 @@ export function circleRoutes(v1: OpenAPIHono<V1Env>) {
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     return c.json(await circlePeople(c.env, circleId), 200)
-  })
-
-  v1.openapi(organisersRoute, async c => {
-    const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
-    if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
-    const { owner, people } = await circlePeople(c.env, circleId)
-    return c.json({ owner, organisers: [], candidates: people, role: false }, 200)
-  })
-
-  for (const route of [addRoute, removeRoute]) {
-    v1.openapi(route, async c => {
-      const userId = c.get('userId')!
-      const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
-      if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
-      return refuse(c, 'conflict', ONE_GM)
-    })
-  }
-
-  v1.openapi(stagingRoute, async c => {
-    const userId = c.get('userId')!
-    const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
-    if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
-    const { staging } = c.req.valid('json')
-    try {
-      await setCircleStaging(c.env, circleId, staging, userId)
-    } catch (error) {
-      if (error instanceof CircleStagingRefused) return refuse(c, 'conflict', error.message)
-      throw error
-    }
-    return c.json({ staging }, 200)
   })
 }

@@ -3,7 +3,7 @@
     "module": "account-menu",
     "name": "AccountMenu",
     "tag": "st-account-menu",
-    "astro": "custom",
+    "wrappers": ["react"],
     "props": [
       {
         "name": "name",
@@ -15,33 +15,27 @@
       },
       {
         "name": "signInHref",
-        "type": "string",
-        "attribute": "sign-in-href"
+        "type": "string"
       },
       {
         "name": "signInLabel",
-        "type": "string",
-        "attribute": "sign-in-label"
+        "type": "string"
       },
       {
         "name": "signUpHref",
-        "type": "string",
-        "attribute": "sign-up-href"
+        "type": "string"
       },
       {
         "name": "signUpLabel",
-        "type": "string",
-        "attribute": "sign-up-label"
+        "type": "string"
       },
       {
         "name": "signOutHref",
-        "type": "string",
-        "attribute": "sign-out-href"
+        "type": "string"
       },
       {
         "name": "signOutLabel",
-        "type": "string",
-        "attribute": "sign-out-label"
+        "type": "string"
       },
       {
         "name": "unavailable",
@@ -49,8 +43,7 @@
       },
       {
         "name": "unavailableLabel",
-        "type": "string",
-        "attribute": "unavailable-label"
+        "type": "string"
       },
       {
         "name": "open",
@@ -86,6 +79,7 @@
     "module": "backup-tools",
     "name": "BackupTools",
     "tag": "st-backup-tools",
+    "wrappers": ["react"],
     "types": {
       "backup-tools": ["BackupImporter", "StImportErrorEvent"]
     },
@@ -164,6 +158,7 @@
     "module": "button",
     "name": "Button",
     "tag": "st-button",
+    "wrappers": ["react", "astro"],
     "types": {
       "button": ["ButtonVariant"]
     },
@@ -236,7 +231,7 @@
     "module": "kith/campaign-card",
     "name": "CampaignCard",
     "tag": "st-campaign-card",
-    "astro": "custom",
+    "wrappers": ["react"],
     "types": {
       "kith/campaign-card": [
         "CampaignCardAnswer",
@@ -275,168 +270,135 @@
       },
       {
         "name": "timeZone",
-        "type": "string",
-        "attribute": "time-zone"
+        "type": "string"
       },
       {
         "name": "openLabel",
-        "type": "string",
-        "attribute": "open-label"
+        "type": "string"
       },
       {
         "name": "runningLabel",
-        "type": "string",
-        "attribute": "running-label"
+        "type": "string"
       },
       {
         "name": "formingLabel",
-        "type": "string",
-        "attribute": "forming-label"
+        "type": "string"
       },
       {
         "name": "breakLabel",
-        "type": "string",
-        "attribute": "break-label"
+        "type": "string"
       },
       {
         "name": "endedLabel",
-        "type": "string",
-        "attribute": "ended-label"
+        "type": "string"
       },
       {
         "name": "nextLabel",
-        "type": "string",
-        "attribute": "next-label"
+        "type": "string"
       },
       {
         "name": "seatLabel",
-        "type": "string",
-        "attribute": "seat-label"
+        "type": "string"
       },
       {
         "name": "seatsLabel",
-        "type": "string",
-        "attribute": "seats-label"
+        "type": "string"
       },
       {
         "name": "fullLabel",
-        "type": "string",
-        "attribute": "full-label"
+        "type": "string"
       },
       {
         "name": "byLabel",
-        "type": "string",
-        "attribute": "by-label"
+        "type": "string"
       },
       {
         "name": "mineLabel",
-        "type": "string",
-        "attribute": "mine-label"
+        "type": "string"
       },
       {
         "name": "askedLabel",
-        "type": "string",
-        "attribute": "asked-label"
+        "type": "string"
       },
       {
         "name": "gmLabel",
-        "type": "string",
-        "attribute": "gm-label"
+        "type": "string"
       },
       {
         "name": "playerLabel",
-        "type": "string",
-        "attribute": "player-label"
+        "type": "string"
       },
       {
         "name": "playersLabel",
-        "type": "string",
-        "attribute": "players-label"
+        "type": "string"
       },
       {
         "name": "sessionLabel",
-        "type": "string",
-        "attribute": "session-label"
+        "type": "string"
       },
       {
         "name": "nothingLabel",
-        "type": "string",
-        "attribute": "nothing-label"
+        "type": "string"
       },
       {
         "name": "concludedLabel",
-        "type": "string",
-        "attribute": "concluded-label"
+        "type": "string"
       },
       {
         "name": "setUpLabel",
-        "type": "string",
-        "attribute": "set-up-label"
+        "type": "string"
       },
       {
         "name": "whoLabel",
-        "type": "string",
-        "attribute": "who-label"
+        "type": "string"
       },
       {
         "name": "answerLabel",
-        "type": "string",
-        "attribute": "answer-label"
+        "type": "string"
       },
       {
         "name": "inLabel",
-        "type": "string",
-        "attribute": "in-label"
+        "type": "string"
       },
       {
         "name": "maybeLabel",
-        "type": "string",
-        "attribute": "maybe-label"
+        "type": "string"
       },
       {
         "name": "outLabel",
-        "type": "string",
-        "attribute": "out-label"
+        "type": "string"
       },
       {
         "name": "channelLabel",
-        "type": "string",
-        "attribute": "channel-label"
+        "type": "string"
       },
       {
         "name": "channelOpenLabel",
-        "type": "string",
-        "attribute": "channel-open-label"
+        "type": "string"
       },
       {
         "name": "channelNameLabel",
-        "type": "string",
-        "attribute": "channel-name-label"
+        "type": "string"
       },
       {
         "name": "noChannelLabel",
-        "type": "string",
-        "attribute": "no-channel-label"
+        "type": "string"
       },
       {
         "name": "comingLabel",
-        "type": "string",
-        "attribute": "coming-label"
+        "type": "string"
       },
       {
         "name": "recapLabel",
-        "type": "string",
-        "attribute": "recap-label"
+        "type": "string"
       },
       {
         "name": "kithLabel",
-        "type": "string",
-        "attribute": "kith-label"
+        "type": "string"
       },
       {
         "name": "scheduleLabel",
-        "type": "string",
-        "attribute": "schedule-label"
+        "type": "string"
       },
       {
         "name": "waiting",
@@ -444,78 +406,63 @@
       },
       {
         "name": "nowLabel",
-        "type": "string",
-        "attribute": "now-label"
+        "type": "string"
       },
       {
         "name": "lockedLabel",
-        "type": "string",
-        "attribute": "locked-label"
+        "type": "string"
       },
       {
         "name": "holdLabel",
-        "type": "string",
-        "attribute": "hold-label"
+        "type": "string"
       },
       {
         "name": "holdGmLabel",
-        "type": "string",
-        "attribute": "hold-gm-label"
+        "type": "string"
       },
       {
         "name": "needsLabel",
-        "type": "string",
-        "attribute": "needs-label"
+        "type": "string"
       },
       {
         "name": "countedInLabel",
-        "type": "string",
-        "attribute": "counted-in-label"
+        "type": "string"
       },
       {
         "name": "calledOffLabel",
-        "type": "string",
-        "attribute": "called-off-label"
+        "type": "string"
       },
       {
         "name": "setUpQuietLabel",
-        "type": "string",
-        "attribute": "set-up-quiet-label"
+        "type": "string"
       },
       {
         "name": "remindersLabel",
-        "type": "string",
-        "attribute": "reminders-label"
+        "type": "string"
       },
       {
         "name": "loadingLabel",
-        "type": "string",
-        "attribute": "loading-label"
+        "type": "string"
       },
       {
         "name": "pendingLabel",
-        "type": "string",
-        "attribute": "pending-label"
+        "type": "string"
       },
       {
         "name": "awayLabel",
-        "type": "string",
-        "attribute": "away-label"
+        "type": "string"
       },
       {
         "name": "unseatedLabel",
-        "type": "string",
-        "attribute": "unseated-label"
+        "type": "string"
       },
       {
         "name": "headingLevel",
-        "type": "number",
-        "attribute": "heading-level"
+        "type": "number"
       },
       {
         "name": "remindersHref",
-        "type": "string",
-        "attribute": "reminders-href"
+        "type": "string"
       }
     ],
     "events": [
@@ -536,6 +483,7 @@
     "module": "kith/campaign-row",
     "name": "CampaignRow",
     "tag": "st-campaign-row",
+    "wrappers": ["react"],
     "types": {
       "kith/campaign-card": ["CampaignCardData"]
     },
@@ -550,53 +498,43 @@
       },
       {
         "name": "timeZone",
-        "type": "string",
-        "attribute": "time-zone"
+        "type": "string"
       },
       {
         "name": "runningLabel",
-        "type": "string",
-        "attribute": "running-label"
+        "type": "string"
       },
       {
         "name": "formingLabel",
-        "type": "string",
-        "attribute": "forming-label"
+        "type": "string"
       },
       {
         "name": "breakLabel",
-        "type": "string",
-        "attribute": "break-label"
+        "type": "string"
       },
       {
         "name": "endedLabel",
-        "type": "string",
-        "attribute": "ended-label"
+        "type": "string"
       },
       {
         "name": "seatLabel",
-        "type": "string",
-        "attribute": "seat-label"
+        "type": "string"
       },
       {
         "name": "seatsLabel",
-        "type": "string",
-        "attribute": "seats-label"
+        "type": "string"
       },
       {
         "name": "fullLabel",
-        "type": "string",
-        "attribute": "full-label"
+        "type": "string"
       },
       {
         "name": "gmLabel",
-        "type": "string",
-        "attribute": "gm-label"
+        "type": "string"
       },
       {
         "name": "headingLevel",
-        "type": "number",
-        "attribute": "heading-level"
+        "type": "number"
       }
     ],
     "events": [
@@ -611,12 +549,10 @@
     "module": "kith/campaign",
     "name": "Campaign",
     "tag": "st-campaign",
-    "astro": "custom",
     "props": [
       {
         "name": "railLabel",
-        "type": "string",
-        "attribute": "rail-label"
+        "type": "string"
       },
       {
         "name": "halves",
@@ -677,6 +613,7 @@
     "module": "citation",
     "name": "Citation",
     "tag": "st-citation",
+    "wrappers": ["astro"],
     "astro": "custom",
     "props": [
       {
@@ -706,6 +643,7 @@
     "module": "confirm",
     "name": "Confirm",
     "tag": "st-confirm",
+    "wrappers": ["react"],
     "props": [
       {
         "name": "open",
@@ -731,13 +669,11 @@
       },
       {
         "name": "confirmLabel",
-        "type": "string",
-        "attribute": "confirm-label"
+        "type": "string"
       },
       {
         "name": "cancelLabel",
-        "type": "string",
-        "attribute": "cancel-label"
+        "type": "string"
       },
       {
         "name": "danger",
@@ -768,28 +704,10 @@
     "reexportTypes": true
   },
   {
-    "module": "data-table",
-    "name": "DataTable",
-    "tag": "st-data-table",
-    "props": [
-      {
-        "name": "label",
-        "type": "string",
-        "doc": "The table for a screen reader; without one its caption names it."
-      },
-      {
-        "name": "cards",
-        "type": "boolean",
-        "doc": "On a phone, a card for each row."
-      }
-    ],
-    "events": []
-  },
-  {
     "module": "dialog",
     "name": "Dialog",
     "tag": "st-dialog",
-    "astro": "custom",
+    "wrappers": ["react"],
     "types": {
       "dialog": ["StCloseEvent", "StBackEvent"]
     },
@@ -819,8 +737,7 @@
       },
       {
         "name": "closeLabel",
-        "type": "string",
-        "attribute": "close-label"
+        "type": "string"
       },
       {
         "name": "native",
@@ -867,6 +784,7 @@
     "module": "discord-reply",
     "name": "DiscordReply",
     "tag": "st-discord-reply",
+    "wrappers": ["astro"],
     "types": {
       "discord-reply": ["DiscordReplySample"]
     },
@@ -972,6 +890,7 @@
     "module": "footer",
     "name": "Footer",
     "tag": "st-footer",
+    "wrappers": ["react", "astro"],
     "astro": "custom",
     "types": {
       "jrvs-works-stamp": ["StampVariant"]
@@ -988,8 +907,7 @@
       },
       {
         "name": "stampTarget",
-        "type": "string",
-        "attribute": "stamp-target"
+        "type": "string"
       }
     ],
     "events": []
@@ -998,6 +916,7 @@
     "module": "inbox-item",
     "name": "InboxItem",
     "tag": "st-inbox-item",
+    "wrappers": ["react"],
     "props": [
       {
         "name": "heading",
@@ -1023,6 +942,7 @@
     "module": "save-bar",
     "name": "SaveBar",
     "tag": "st-save-bar",
+    "wrappers": ["react"],
     "types": {
       "save-bar": ["SaveState"]
     },
@@ -1044,6 +964,7 @@
     "module": "install-prompt",
     "name": "InstallPrompt",
     "tag": "st-install-prompt",
+    "wrappers": ["astro"],
     "types": {
       "install-prompt": ["StInstallEvent"]
     },
@@ -1067,6 +988,7 @@
     "module": "jrvs-works-stamp",
     "name": "JrvsWorksStamp",
     "tag": "st-jrvs-works-stamp",
+    "wrappers": ["react", "astro"],
     "types": {
       "jrvs-works-stamp": ["StampVariant"]
     },
@@ -1091,6 +1013,7 @@
     "module": "kithtown-stamp",
     "name": "KithTownStamp",
     "tag": "st-kithtown-stamp",
+    "wrappers": ["react", "astro"],
     "props": [
       {
         "name": "href",
@@ -1102,8 +1025,7 @@
       },
       {
         "name": "markOnly",
-        "type": "boolean",
-        "attribute": "mark-only"
+        "type": "boolean"
       }
     ],
     "events": []
@@ -1112,6 +1034,7 @@
     "module": "kith/safety",
     "name": "Safety",
     "tag": "st-safety",
+    "wrappers": ["react"],
     "types": {
       "kith/safety": ["SafetySend"]
     },
@@ -1125,8 +1048,7 @@
       },
       {
         "name": "xCard",
-        "type": "boolean",
-        "attribute": "x-card"
+        "type": "boolean"
       },
       {
         "name": "runner",
@@ -1143,6 +1065,7 @@
     "module": "kith/wiki",
     "name": "Wiki",
     "tag": "st-wiki",
+    "wrappers": ["react"],
     "types": {
       "kith/wiki": ["WikiDoor", "WikiGo", "WikiView"]
     },
@@ -1189,6 +1112,7 @@
     "module": "kith/tab",
     "name": "KithTab",
     "tag": "st-kith-tab",
+    "wrappers": ["react"],
     "types": {
       "kith/side": ["KithSideReader"]
     },
@@ -1209,38 +1133,31 @@
       },
       {
         "name": "setupLabel",
-        "type": "string",
-        "attribute": "setup-label"
+        "type": "string"
       },
       {
         "name": "awayLabel",
-        "type": "string",
-        "attribute": "away-label"
+        "type": "string"
       },
       {
         "name": "unseatedLabel",
-        "type": "string",
-        "attribute": "unseated-label"
+        "type": "string"
       },
       {
         "name": "playsOnLabel",
-        "type": "string",
-        "attribute": "plays-on-label"
+        "type": "string"
       },
       {
         "name": "shownLabel",
-        "type": "string",
-        "attribute": "shown-label"
+        "type": "string"
       },
       {
         "name": "hiddenLabel",
-        "type": "string",
-        "attribute": "hidden-label"
+        "type": "string"
       },
       {
         "name": "againLabel",
-        "type": "string",
-        "attribute": "again-label"
+        "type": "string"
       }
     ],
     "events": []
@@ -1249,6 +1166,7 @@
     "module": "kith/people",
     "name": "CampaignPeople",
     "tag": "st-campaign-people",
+    "wrappers": ["react"],
     "types": {
       "kith/people": ["CampaignPersonShown"]
     },
@@ -1260,23 +1178,19 @@
       },
       {
         "name": "runsLabel",
-        "type": "string",
-        "attribute": "runs-label"
+        "type": "string"
       },
       {
         "name": "playersLabel",
-        "type": "string",
-        "attribute": "players-label"
+        "type": "string"
       },
       {
         "name": "emptyLabel",
-        "type": "string",
-        "attribute": "empty-label"
+        "type": "string"
       },
       {
         "name": "noCharacterLabel",
-        "type": "string",
-        "attribute": "no-character-label"
+        "type": "string"
       }
     ],
     "events": []
@@ -1285,6 +1199,7 @@
     "module": "kith/link-dialog",
     "name": "LinkDialog",
     "tag": "st-link-dialog",
+    "wrappers": ["react"],
     "types": {
       "kith/link-dialog": ["LinkChoice", "LinkTable"]
     },
@@ -1308,8 +1223,7 @@
       },
       {
         "name": "signedOut",
-        "type": "boolean",
-        "attribute": "signed-out"
+        "type": "boolean"
       },
       {
         "name": "linked",
@@ -1351,29 +1265,10 @@
     ]
   },
   {
-    "module": "kith/managed-by",
-    "name": "ManagedBy",
-    "tag": "st-managed-by",
-    "props": [
-      {
-        "name": "name",
-        "type": "string"
-      },
-      {
-        "name": "href",
-        "type": "string"
-      },
-      {
-        "name": "target",
-        "type": "string"
-      }
-    ],
-    "events": []
-  },
-  {
     "module": "month",
     "name": "Month",
     "tag": "st-month",
+    "wrappers": ["react"],
     "props": [
       {
         "name": "month",
@@ -1385,8 +1280,7 @@
       },
       {
         "name": "weekStart",
-        "type": "0 | 1",
-        "attribute": "week-start"
+        "type": "0 | 1"
       },
       {
         "name": "locale",
@@ -1403,13 +1297,11 @@
       },
       {
         "name": "itemLabel",
-        "type": "string",
-        "attribute": "item-label"
+        "type": "string"
       },
       {
         "name": "itemsLabel",
-        "type": "string",
-        "attribute": "items-label"
+        "type": "string"
       }
     ],
     "events": [
@@ -1429,6 +1321,7 @@
     "module": "note",
     "name": "Note",
     "tag": "st-note",
+    "wrappers": ["astro"],
     "types": {
       "note": ["NoteTone"]
     },
@@ -1457,6 +1350,7 @@
     "module": "offline",
     "name": "Offline",
     "tag": "st-offline",
+    "wrappers": ["react"],
     "props": [
       {
         "name": "offline",
@@ -1474,25 +1368,10 @@
     ]
   },
   {
-    "module": "band",
-    "name": "Band",
-    "tag": "st-band",
-    "types": {
-      "band": ["BandTone"]
-    },
-    "reexportTypes": true,
-    "props": [
-      {
-        "name": "tone",
-        "type": "BandTone"
-      }
-    ],
-    "events": []
-  },
-  {
     "module": "page",
     "name": "Page",
     "tag": "st-page",
+    "wrappers": ["astro"],
     "astro": "custom",
     "types": {
       "page": ["PageWidth"]
@@ -1514,7 +1393,6 @@
     "module": "popover",
     "name": "Popover",
     "tag": "st-popover",
-    "astro": "custom",
     "types": {
       "popover": ["StToggleEvent"]
     },
@@ -1561,6 +1439,7 @@
     "module": "menu",
     "name": "Menu",
     "tag": "st-menu",
+    "wrappers": ["react"],
     "props": [
       {
         "name": "open",
@@ -1583,6 +1462,7 @@
     "module": "prose",
     "name": "Prose",
     "tag": "st-prose",
+    "wrappers": ["astro"],
     "props": [],
     "events": []
   },
@@ -1614,6 +1494,7 @@
     "module": "search",
     "name": "Search",
     "tag": "st-search",
+    "wrappers": ["react"],
     "types": {
       "search": ["SearchResult", "StOptionEvent", "StSearchEvent", "StSelectEvent", "StSubmitEvent"]
     },
@@ -1643,7 +1524,6 @@
       {
         "name": "startersLabel",
         "type": "string",
-        "attribute": "starters-label",
         "doc": "Over the starters."
       },
       {
@@ -1665,8 +1545,7 @@
       },
       {
         "name": "emptyLabel",
-        "type": "string",
-        "attribute": "empty-label"
+        "type": "string"
       }
     ],
     "events": [
@@ -1696,6 +1575,7 @@
     "module": "segmented",
     "name": "Segmented",
     "tag": "st-segmented",
+    "wrappers": ["react", "astro"],
     "types": {
       "segmented": ["SegmentedOption"]
     },
@@ -1808,7 +1688,7 @@
     "module": "share",
     "name": "Share",
     "tag": "st-share",
-    "astro": "custom",
+    "wrappers": ["react"],
     "types": {
       "share": ["ShareChoice", "ShareVisibility", "StShareChangeEvent"]
     },
@@ -1836,8 +1716,7 @@
       },
       {
         "name": "linkValue",
-        "type": "ShareVisibility",
-        "attribute": "link-value"
+        "type": "ShareVisibility"
       },
       {
         "name": "legend",
@@ -1845,28 +1724,23 @@
       },
       {
         "name": "urlLabel",
-        "type": "string",
-        "attribute": "url-label"
+        "type": "string"
       },
       {
         "name": "copyLabel",
-        "type": "string",
-        "attribute": "copy-label"
+        "type": "string"
       },
       {
         "name": "copyText",
-        "type": "string",
-        "attribute": "copy-text"
+        "type": "string"
       },
       {
         "name": "copiedText",
-        "type": "string",
-        "attribute": "copied-text"
+        "type": "string"
       },
       {
         "name": "copyFailed",
-        "type": "string",
-        "attribute": "copy-failed"
+        "type": "string"
       },
       {
         "name": "writeText",
@@ -1886,12 +1760,10 @@
     "module": "sheet",
     "name": "Sheet",
     "tag": "st-sheet",
-    "astro": "custom",
     "props": [
       {
         "name": "railLabel",
-        "type": "string",
-        "attribute": "rail-label"
+        "type": "string"
       },
       {
         "name": "halves",
@@ -1904,17 +1776,15 @@
     "module": "split",
     "name": "Split",
     "tag": "st-split",
-    "astro": "custom",
+    "wrappers": ["react"],
     "props": [
       {
         "name": "sideLabel",
-        "type": "string",
-        "attribute": "side-label"
+        "type": "string"
       },
       {
         "name": "sideWaits",
-        "type": "boolean",
-        "attribute": "side-waits"
+        "type": "boolean"
       }
     ],
     "events": []
@@ -1923,6 +1793,7 @@
     "module": "first-steps",
     "name": "FirstSteps",
     "tag": "st-first-steps",
+    "wrappers": ["react"],
     "types": {
       "first-steps": ["FirstStep", "StStepEvent"]
     },
@@ -1938,8 +1809,7 @@
       },
       {
         "name": "doneLabel",
-        "type": "string",
-        "attribute": "done-label"
+        "type": "string"
       }
     ],
     "events": [
@@ -1955,6 +1825,7 @@
     "module": "edit-name",
     "name": "EditName",
     "tag": "st-edit-name",
+    "wrappers": ["react"],
     "types": {
       "edit-name": ["StRenameEvent"]
     },
@@ -1970,8 +1841,7 @@
       },
       {
         "name": "editLabel",
-        "type": "string",
-        "attribute": "edit-label"
+        "type": "string"
       },
       {
         "name": "placeholder",
@@ -1979,8 +1849,7 @@
       },
       {
         "name": "maxLength",
-        "type": "number",
-        "attribute": "max-length"
+        "type": "number"
       },
       {
         "name": "editable",
@@ -2008,7 +1877,7 @@
     "module": "kith/sign-in",
     "name": "SignIn",
     "tag": "st-sign-in",
-    "astro": "custom",
+    "wrappers": ["react"],
     "types": {
       "kith/sign-in": ["SignInPaths", "SignInView"]
     },
@@ -2057,23 +1926,19 @@
       },
       {
         "name": "signInHref",
-        "type": "string",
-        "attribute": "sign-in-href"
+        "type": "string"
       },
       {
         "name": "signUpHref",
-        "type": "string",
-        "attribute": "sign-up-href"
+        "type": "string"
       },
       {
         "name": "forgotHref",
-        "type": "string",
-        "attribute": "forgot-href"
+        "type": "string"
       },
       {
         "name": "cookiePrefix",
-        "type": "string",
-        "attribute": "cookie-prefix"
+        "type": "string"
       },
       {
         "name": "paths",
@@ -2094,6 +1959,7 @@
     "module": "state",
     "name": "State",
     "tag": "st-state",
+    "wrappers": ["astro"],
     "astro": "custom",
     "types": {
       "state": ["StateKind"]
@@ -2129,6 +1995,7 @@
     "module": "ghost",
     "name": "Ghost",
     "tag": "st-ghost",
+    "wrappers": ["react"],
     "props": [
       {
         "name": "lines",
@@ -2157,6 +2024,7 @@
     "module": "status",
     "name": "Status",
     "tag": "st-status",
+    "wrappers": ["react"],
     "types": {
       "status": ["StatusTone"]
     },
@@ -2173,6 +2041,7 @@
     "module": "stop-notice",
     "name": "StopNotice",
     "tag": "st-stop-notice",
+    "wrappers": ["react"],
     "props": [
       {
         "name": "game",
@@ -2182,7 +2051,6 @@
       {
         "name": "xCard",
         "type": "boolean",
-        "attribute": "x-card",
         "doc": "The site calls it the X Card."
       },
       {
@@ -2192,8 +2060,7 @@
       },
       {
         "name": "mayLift",
-        "type": "boolean",
-        "attribute": "may-lift"
+        "type": "boolean"
       },
       {
         "name": "band",
@@ -2221,6 +2088,7 @@
     "module": "stop-sign",
     "name": "StopSign",
     "tag": "st-stop-sign",
+    "wrappers": ["react"],
     "types": {
       "stop-sign": ["StopSignGame", "StStopEvent"]
     },
@@ -2233,7 +2101,6 @@
       {
         "name": "xCard",
         "type": "boolean",
-        "attribute": "x-card",
         "doc": "The site calls it the X Card, and it is drawn as one."
       },
       {
@@ -2279,6 +2146,7 @@
     "module": "switch",
     "name": "Switch",
     "tag": "st-switch",
+    "wrappers": ["react"],
     "props": [
       {
         "name": "checked",
@@ -2309,7 +2177,6 @@
     "module": "tab-list",
     "name": "TabList",
     "tag": "st-tab-list",
-    "astro": "custom",
     "props": [
       {
         "name": "label",
@@ -2338,7 +2205,6 @@
     "module": "tab",
     "name": "Tab",
     "tag": "st-tab",
-    "astro": "custom",
     "props": [
       {
         "name": "selected",
@@ -2377,6 +2243,7 @@
     "module": "theme-toggle",
     "name": "ThemeToggle",
     "tag": "st-theme-toggle",
+    "wrappers": ["react", "astro"],
     "types": {
       "theme-toggle": ["ThemeChoice", "StThemeEvent"]
     },
@@ -2384,8 +2251,7 @@
     "props": [
       {
         "name": "storageKey",
-        "type": "string",
-        "attribute": "storage-key"
+        "type": "string"
       },
       {
         "name": "fallback",
@@ -2393,13 +2259,11 @@
       },
       {
         "name": "lightColor",
-        "type": "string",
-        "attribute": "light-color"
+        "type": "string"
       },
       {
         "name": "darkColor",
-        "type": "string",
-        "attribute": "dark-color"
+        "type": "string"
       }
     ],
     "events": [
@@ -2414,7 +2278,6 @@
     "module": "tip-jar",
     "name": "TipJar",
     "tag": "st-tip-jar",
-    "astro": "custom",
     "props": [
       {
         "name": "href",
@@ -2444,8 +2307,7 @@
     "props": [
       {
         "name": "closeLabel",
-        "type": "string",
-        "attribute": "close-label"
+        "type": "string"
       },
       {
         "name": "position",

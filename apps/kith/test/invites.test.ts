@@ -4,11 +4,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
-import { gatewayAllows } from '../src/gateway/index.ts'
-import { otherDoorAllows } from '../src/api/doors.ts'
+import { gatewayRefusal } from '../src/gateway/index.ts'
+import { otherDoorRefusal } from '../src/api/doors.ts'
 import { ROLE_JOB } from '../src/hub/game-role.ts'
 import { resetSettings } from './reset-settings.ts'
-import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { NO_SITES, as, caller, testEnv } from './helpers.ts'
 import { bothIds } from './rows.ts'
 
@@ -53,7 +52,6 @@ beforeEach(async () => {
     'signups',
     'campaign_members',
     'campaigns',
-    'games',
     'sign_in_sessions',
     'sign_in_accounts',
     'users',
@@ -142,13 +140,9 @@ describe("a campaign's invite link", () => {
       }
     const set = (values: Partial<typeof schema.campaigns.$inferInsert>) =>
       db(env).update(schema.campaigns).set(values).where(eq(schema.campaigns.id, 'hollowmere'))
-    await db(env)
-      .insert(schema.games)
-      .values({ id: 'lamplighters', name: 'Lamplighters', circleId: FIRST_CIRCLE_ID })
-      .onConflictDoNothing()
     // Half a regular time is none.
-    await set({ gameId: 'lamplighters', capacity: 2, recurrenceAnchor: 2_000_000_000 })
-    expect(await facts()).toMatchObject({ game: 'Lamplighters', when: null })
+    await set({ capacity: 2, recurrenceAnchor: 2_000_000_000 })
+    expect(await facts()).toMatchObject({ when: null })
     await set({ intervalWeeks: 1 })
     const open = await facts()
     // One player; a ghost and the GM take no seat.
@@ -255,18 +249,6 @@ describe("a campaign's invite link", () => {
     expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(200)
   })
 
-  it('has none in a test campaign', async () => {
-    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
-    expect((await api('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
-  })
-
-  it('hides a link once its campaign becomes a test', async () => {
-    const { code } = await linkFor('gm-1')
-    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
-    expect((await api('GET', `/invites/${code}`)).status).toBe(404)
-    expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(404)
-  })
-
   it('stops the old link when a new one is made, and keeps everybody seated', async () => {
     const old = await linkFor('gm-1')
     await api('POST', `/invites/${old.code}`, await as('new-1'), {})
@@ -333,9 +315,9 @@ describe("a campaign's invite link", () => {
   })
 
   it('is only on kith.town’s own door', () => {
-    expect(gatewayAllows('POST', '/invites/abcdefghijklmnopqrstuv')).toBe(false)
-    expect(gatewayAllows('GET', '/campaigns/hollowmere/invite')).toBe(false)
-    expect(otherDoorAllows('POST', '/campaigns/hollowmere/invite')).toBe(false)
-    expect(otherDoorAllows('GET', '/campaigns/hollowmere/invite')).toBe(false)
+    expect(gatewayRefusal('POST', '/invites/abcdefghijklmnopqrstuv')).not.toBeUndefined()
+    expect(gatewayRefusal('GET', '/campaigns/hollowmere/invite')).not.toBeUndefined()
+    expect(otherDoorRefusal('POST', '/campaigns/hollowmere/invite')).not.toBeUndefined()
+    expect(otherDoorRefusal('GET', '/campaigns/hollowmere/invite')).not.toBeUndefined()
   })
 })

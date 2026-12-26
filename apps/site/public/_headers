@@ -1,6 +1,0 @@
-# dev.kith.town's own response headers. The build puts the Kith.town baseline
-# (@kithtown/astro/headers) in front of these, under /*.
-
-# The front page frames Storybook, so Storybook may be framed by this site.
-/storybook/*
-  X-Frame-Options: SAMEORIGIN

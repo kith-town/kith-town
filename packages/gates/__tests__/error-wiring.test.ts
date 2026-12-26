@@ -85,13 +85,12 @@ describe('cspProblems', () => {
     ])
   })
 
-  test('Web Analytics can be left out', () => {
+  test('Web Analytics must get through', () => {
     const headers = "Content-Security-Policy: connect-src 'self'"
     // script-src is unrestricted, so only connect-src's missing beacon origin is a problem.
     expect(cspProblems('public/_headers', headers)).toEqual([
       'public/_headers: CSP connect-src does not allow https://cloudflareinsights.com, so Web Analytics records nothing'
     ])
-    expect(cspProblems('public/_headers', headers, { webAnalytics: false })).toEqual([])
   })
 
   test('a policy that restricts only frame-ancestors leaves the other in charge', () => {
@@ -184,19 +183,5 @@ describe('wiringProblems', () => {
       'src/main.ts never calls initBrowserObservability()',
       'src/worker.ts never calls handleErrorReport(), so browser errors reach nothing'
     ])
-  })
-
-  test('an init name is matched literally', () => {
-    const entries = [{ path: 'src/main.ts', code: 'observabilityXinit()' }]
-    expect(wiringProblems({ ...sources, entries, initCall: 'observability.init' })).toHaveLength(1)
-    const dotted = [{ path: 'src/main.ts', code: 'observability.init()' }]
-    expect(wiringProblems({ ...sources, entries: dotted, initCall: 'observability.init' })).toEqual(
-      []
-    )
-  })
-
-  test('a site can name its own init', () => {
-    const entries = [{ path: 'src/main.ts', code: 'startReporting()' }]
-    expect(wiringProblems({ ...sources, entries, initCall: 'startReporting' })).toEqual([])
   })
 })

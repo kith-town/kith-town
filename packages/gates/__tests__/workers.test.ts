@@ -135,20 +135,17 @@ describe('workers', () => {
 
   test('a cloudflare.config.ts setting compares under its wrangler.jsonc name', () => {
     const cf = `export default { worker: { entrypoint: 'src/worker/index.ts', workersDev: false,
-      compatibilityDate: '2026-12-01', logpush: true, limits: { cpuMs: 50 },
+      compatibilityDate: '2026-12-01',
       observability: { enabled: true, headSamplingRate: 0.5, issues: { enabled: true } } } }`
     const jsonc = WRANGLER.replace(
       '"observability": { "enabled": true,',
-      '"limits": { "cpu_ms": 50 }, "observability": { "enabled": true, "head_sampling_rate": 0.5,'
+      '"observability": { "enabled": true, "head_sampling_rate": 0.5,'
     )
     const files = {
       ...app('web', { 'cloudflare.config.ts': cf, 'vite.config.ts': '' }),
       ...app('bot', { 'wrangler.jsonc': jsonc })
     }
     expect(problems(files)).toEqual([])
-    expect(
-      problems(files, { ...OPTIONS, sharedKeys: ['logpush', 'limits'] } as typeof OPTIONS)
-    ).toEqual(['config "logpush" differs:\n      apps/bot: unset\n      apps/web: true'])
   })
 
   test('the types file can be named or left out', () => {

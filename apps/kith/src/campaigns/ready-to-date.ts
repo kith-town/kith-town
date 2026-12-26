@@ -28,9 +28,8 @@ export async function readyToDate(env: Env, gm: PersonId): Promise<ReadyToDate[]
        SELECT c.id, c.name, c.capacity, coalesce(c.circle_id, ?2) AS circle_id
        FROM campaign_members g JOIN campaigns c ON c.id = g.campaign_id
        WHERE g.user_id = ?1 AND g.role = 'gm' AND g.ghost = 0
-         AND c.state = 'FORMING' AND c.off_at IS NULL AND c.staging = 0
+         AND c.state = 'FORMING' AND c.off_at IS NULL
          AND (c.recurrence_anchor IS NULL OR c.interval_weeks IS NULL)
-         AND NOT EXISTS (SELECT 1 FROM circles o WHERE o.id = c.circle_id AND o.staging = 1)
          AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.campaign_id = c.id)
          AND NOT EXISTS (SELECT 1 FROM date_polls p WHERE p.campaign_id = c.id)
          AND NOT EXISTS (SELECT 1 FROM audit_log a WHERE a.target_type = 'campaign'

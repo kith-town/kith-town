@@ -162,8 +162,6 @@ export interface DropPhotosOptions {
    * `owner`; a site with older files written under another name lists it too.
    */
   ownerFields?: readonly string[] | undefined
-  /** Which keys may be dropped at all (default `PHOTO_KEY`). */
-  isKey?: ((key: string) => boolean) | undefined
 }
 
 /**
@@ -174,10 +172,9 @@ export interface DropPhotosOptions {
 export async function dropPhotos(options: DropPhotosOptions): Promise<void> {
   const { bucket, owner } = options
   if (bucket === undefined) return
-  const isKey = options.isKey ?? ((key: string): boolean => PHOTO_KEY.test(key))
   const fields = options.ownerFields ?? ['owner']
   for (const key of new Set(options.keys)) {
-    if (!isKey(key)) continue
+    if (!PHOTO_KEY.test(key)) continue
     try {
       if (await options.held(key)) continue
       const file = await bucket.head(key)

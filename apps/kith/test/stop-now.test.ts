@@ -26,13 +26,11 @@ const discord = await fakeDiscord()
 let posts: { channel: string; content: string }[] = []
 let su: ReturnType<typeof vi.fn>
 let dt: ReturnType<typeof vi.fn>
-let suLinked: () => Promise<boolean>
-let dtLinked: () => Promise<boolean>
 const bindings = () =>
   ({
     ...discord.env(testEnv({})),
-    SALVAGEUNION: { stopped: su, linked: suLinked },
-    DUALITY_TOWN: { stopped: dt, linked: () => dtLinked() }
+    SALVAGEUNION: { stopped: su },
+    DUALITY_TOWN: { stopped: dt }
   }) as unknown as Env
 
 /** Kith as Duality.town reaches it for one person, through the kit's own client. */
@@ -47,6 +45,15 @@ function as(viewer: string) {
   }
   return kithGateway(binding, viewer)
 }
+const linkTo = (site: string) =>
+  env.DB.prepare(
+    `INSERT INTO site_links (id, campaign_id, site, site_campaign_id, gm_user_id, number)
+     VALUES (?1, 'umbra', ?1, 'x1', ?2, 1)`
+  )
+    .bind(site, GM)
+    .run()
+const unlink = (site: string) =>
+  env.DB.prepare('DELETE FROM site_links WHERE site = ?').bind(site).run()
 const lastTold = (site: typeof su) => site.mock.lastCall?.[0] as StoppedInput | undefined
 const waiting = async () =>
   (await env.DB.prepare('SELECT site FROM site_stops ORDER BY site').all<{ site: string }>())
@@ -55,8 +62,6 @@ const later = () => tellStops(bindings(), new Date(Date.now() + 120_000))
 
 beforeEach(async () => {
   posts = []
-  suLinked = async () => true
-  dtLinked = async () => true
   su = vi.fn(async () => ({ ok: true, lifted: [] }))
   dt = vi.fn(async () => ({ ok: true, lifted: [] }))
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -68,6 +73,7 @@ beforeEach(async () => {
   }) as typeof fetch
   for (const table of [
     'site_stops',
+    'site_links',
     'stop_signs',
     'signups',
     'publications',
@@ -90,6 +96,8 @@ beforeEach(async () => {
   await addMember('umbra', GM, { role: 'gm' })
   await addMember('umbra', ADA)
   await addMember('umbra', BO)
+  await linkTo('salvageunion')
+  await linkTo('duality-town')
 })
 
 const alerts = () => posts.filter(p => p.channel === 'umbra-chan').map(p => p.content)
@@ -130,35 +138,16 @@ describe('the Stop Sign, shared by every site', () => {
 
   it('is the X-Card in the channel of a campaign played on Duality.town', async () => {
     await as(ADA).stop('umbra')
-    // Its end is said by the same name, though the site can't be asked again.
-    dtLinked = async () => {
-      throw new Error('down')
-    }
     await as(ADA).resume('umbra')
     await drainJobs(bindings())
     expect(alerts()[0]).toContain('pressed the X-Card.')
     expect(alerts().at(-1)).toContain('The X-Card is down.')
   })
 
-  it('says nothing of a press taken down while its name was being asked', async () => {
-    dtLinked = async () => {
-      await env.DB.prepare('UPDATE stop_signs SET lifted_at = 1').run()
-      return true
-    }
-    await as(ADA).stop('umbra')
-    expect(alerts()).toEqual([])
-  })
-
-  it('is the Stop Sign for any other campaign, and when Duality.town can’t say', async () => {
-    dtLinked = async () => false
+  it('is the Stop Sign for any other campaign', async () => {
+    await unlink('duality-town')
     await as(ADA).stop('umbra')
     expect(alerts()[0]).toContain('pressed the Stop Sign.')
-    await as(ADA).resume('umbra')
-    dtLinked = async () => {
-      throw new Error('down')
-    }
-    await as(BO).stop('umbra')
-    expect(alerts().at(-1)).toContain('pressed the Stop Sign.')
   })
 
   it('leaves up a press made since the one taken down', async () => {
@@ -289,15 +278,10 @@ describe('the Stop Sign, shared by every site', () => {
     expect(await waiting()).toEqual([])
   })
 
-  it('a site with no such campaign yet is told again, for a link made meanwhile', async () => {
-    suLinked = async () => false
+  it('a site the campaign isn’t linked to is told nothing', async () => {
+    await unlink('salvageunion')
     await as(ADA).stop('umbra')
-    // It hears nothing of who pressed until it is linked.
     expect(su).not.toHaveBeenCalled()
-    expect(await waiting()).toEqual([{ site: 'salvageunion' }])
-    suLinked = async () => true
-    await later()
-    expect(lastTold(su)?.up).toHaveLength(1)
     expect(await waiting()).toEqual([])
   })
 
@@ -371,12 +355,6 @@ describe('the Stop Sign, shared by every site', () => {
       .run()
     const game = await gameFor(bindings(), 'umbra', { userId: BO as PersonId, organiser: false })
     expect(await isIn(bindings(), game!, BO as PersonId)).toBe(true)
-  })
-
-  it('lets be a site that has no Stop Sign of Kith.town’s yet', async () => {
-    su.mockRejectedValue(new TypeError('The RPC receiver does not implement the method "stopped".'))
-    await as(ADA).stop('umbra')
-    expect(await waiting()).toEqual([])
   })
 
   it('takes a site’s word for what was taken down there, and tells the others', async () => {

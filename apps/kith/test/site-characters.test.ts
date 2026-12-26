@@ -13,9 +13,9 @@ import { createApp } from '../src/http/app.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import type { PersonId } from '../src/people.ts'
 import { forgetCharactersOf } from '../src/privacy/characters.ts'
-import { charactersOn, keepCharacters, takeCharactersOff } from '../src/site-characters.ts'
-import { CharactersUnsaid, siteCampaignGone } from '../src/site-gone.ts'
-import { makeLink } from '../src/site-linking.ts'
+import { charactersOn, keepCharacters, takeCharactersOff } from '../src/sites/characters.ts'
+import { CharactersUnsaid, siteCampaignGone } from '../src/sites/gone.ts'
+import { makeLink } from '../src/sites/linking.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { signedIn } from './sign-in.ts'
 import { addCampaign, addMember, addPerson, addSession } from './rows.ts'
@@ -36,8 +36,7 @@ const characters = vi.fn(async (_asked: unknown): Promise<unknown> => {
 })
 const site = {
   characters,
-  linked: async () => true,
-  seated: async () => ({ seated: false, gm: null })
+  linked: async () => true
 }
 const on = (bound: unknown = site) =>
   ({ ...env, DUALITY_TOWN: bound, SALVAGEUNION: undefined }) as unknown as Env

@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 /**
- * Publishes every public package under packages/ whose version npm does not have yet.
+ * Publishes `kithtown` and `create-kithtown`, the packages under packages/ that are not private,
+ * when npm does not have their version yet.
  *
  *   bun scripts/publish.ts            # publish (CI only: npm Trusted Publishing, no token)
  *   bun scripts/publish.ts --dry-run  # pack and check each tarball, publish nothing
@@ -24,7 +25,6 @@ interface Pkg {
   readonly name: string
   readonly version: string
   readonly private?: boolean
-  readonly dependencies?: Readonly<Record<string, string>>
 }
 
 async function readPackages(): Promise<{ pkg: Pkg; dir: string }[]> {
@@ -37,25 +37,8 @@ async function readPackages(): Promise<{ pkg: Pkg; dir: string }[]> {
     const pkg = (await file.json()) as Pkg
     if (!pkg.private) found.push({ pkg, dir })
   }
-  // Dependencies first, so each package's @kithtown deps are on npm before it.
-  const names = new Set(found.map(({ pkg }) => pkg.name))
-  const ordered: { pkg: Pkg; dir: string }[] = []
-  const visit = (item: { pkg: Pkg; dir: string }, seen: Set<string>): void => {
-    if (ordered.includes(item)) return
-    if (seen.has(item.pkg.name)) throw new Error(`Dependency cycle at ${item.pkg.name}`)
-    seen.add(item.pkg.name)
-    for (const dep of Object.keys(item.pkg.dependencies ?? {})) {
-      const target = names.has(dep) ? found.find(({ pkg }) => pkg.name === dep) : undefined
-      if (target) visit(target, seen)
-    }
-    ordered.push(item)
-  }
-  for (const item of found) visit(item, new Set())
   // Starters last: they pin `kithtown` at their own version, so it must be on npm first.
-  return [
-    ...ordered.filter(({ pkg }) => !STARTERS.has(pkg.name)),
-    ...ordered.filter(({ pkg }) => STARTERS.has(pkg.name))
-  ]
+  return found.sort((a, b) => Number(STARTERS.has(a.pkg.name)) - Number(STARTERS.has(b.pkg.name)))
 }
 
 async function onNpm(name: string, version: string): Promise<boolean> {

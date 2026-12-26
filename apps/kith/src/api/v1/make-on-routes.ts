@@ -1,9 +1,8 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { campaignToRun } from './table-routes.ts'
 import { Id, body, json, refusal, refuse, waitUntilOf, writeGuard, type V1Env } from './http.ts'
-import { SiteCampaignUnsure } from '../../site-campaigns.ts'
-import { makeOnToo } from '../../site-making.ts'
-import { SITE_IDS } from '../../sites.ts'
+import { makeOnToo } from '../../sites/making.ts'
+import { SITE_IDS } from '../../sites/index.ts'
 
 /** A campaign made on a game site too: its page there, or why it isn't made there. */
 export const AlsoMade = z.union([
@@ -46,7 +45,6 @@ export function makeOnRoutes(v1: OpenAPIHono<V1Env>): void {
     const made = await makeOnToo(c.env, site, campaign.id, userId, waitUntilOf(c))
     if (made === 'making')
       return refuse(c, 'conflict', 'It is being made on a game site already. Give it a minute.')
-    if (made === 'unsure') return refuse(c, 'conflict', new SiteCampaignUnsure().message)
     if (made === 'taken')
       return refuse(
         c,

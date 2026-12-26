@@ -112,19 +112,14 @@ describe('the ledger', () => {
     expect(await standing(env, SESSION_ID)).toHaveLength(0)
   })
 
-  it('outlives the session row, where calendar_links does not', async () => {
+  it('outlives the session row', async () => {
     await seed()
     await claim(env, messageRef)
     await record(env, messageRef, 'msg-9')
-    await db(env)
-      .insert(schema.calendarLinks)
-      .values({ sessionId: SESSION_ID, gcalEventId: 'gcal-1' })
 
     await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(SESSION_ID).run()
 
-    // The cascade took the Google link — the exact loss #73 names.
-    expect(await db(env).select().from(schema.calendarLinks).all()).toHaveLength(0)
-    // The ledger did not go with it, so a retraction still knows what is up.
+    // So a retraction still knows what is up.
     expect(await standing(env, SESSION_ID)).toMatchObject([{ remoteId: 'msg-9' }])
   })
 

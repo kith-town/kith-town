@@ -9,11 +9,10 @@ import {
   refusesChannel,
   startThreadFromMessage
 } from '../discord/rest.ts'
-import { claim, find, record, release } from '../projection/publications.ts'
+import { claim, record, release } from '../projection/publications.ts'
 import { targetZone } from '../campaigns/clock.ts'
 import { sessionTitle, targetCircle, type ProjectionTarget } from '../projection/target.ts'
 import type { MessagePayload } from './render.ts'
-import { campaignChannel, isStaging, schedulingChannel } from '../projection/staging.ts'
 
 /**
  * A thread per session.
@@ -45,7 +44,7 @@ export async function startSessionThread(
   // rides on the back of it, so this is the "post failed" case, not a race.
   if (!session.discordMessageId) return undefined
 
-  const channelId = await channelOf(env, target)
+  const channelId = channelOf(target)
   if (!channelId) return undefined
 
   const ref = { surface: 'discord', kind: 'thread', targetId: session.id } as const
@@ -111,7 +110,7 @@ export async function postToSession(
       return await post(threadId)
     } catch (error) {
       if (!refusesChannel(error)) throw error
-      const channelId = await channelOf(env, target)
+      const channelId = channelOf(target)
       if (channelId) return post(channelId)
       // A campaign with no channel of its own is on Kith.town only, so there is
       // nothing to wait for. A session of no campaign is only missing its circle's
@@ -120,7 +119,7 @@ export async function postToSession(
       throw error
     }
   }
-  const channelId = await channelOf(env, target)
+  const channelId = channelOf(target)
   return channelId ? post(channelId) : undefined
 }
 
@@ -155,7 +154,7 @@ export async function destinationFor(
   env: Env,
   target: ProjectionTarget
 ): Promise<string | undefined> {
-  return target.session.threadId ?? (await channelOf(env, target))
+  return target.session.threadId ?? channelOf(target)
 }
 
 /** Whether what happens to it is said in Discord at all: its circle has a server, and it a channel there. */
@@ -166,26 +165,14 @@ export async function tellsDiscord(env: Env, target: ProjectionTarget): Promise<
 
 /**
  * The channel a session's posts belong in: its campaign's own, and nowhere when
- * it has none (`campaignChannel`). A session of no campaign goes in its circle's
- * scheduling channel.
+ * it has none: never the one its whole server reads (Jrvs, Dec 22).
  */
-export async function channelOf(
-  env: Env,
-  target: Pick<ProjectionTarget, 'campaign'>
-): Promise<string | undefined> {
-  const { campaign } = target
-  if (!campaign) return schedulingChannel(env, false, targetCircle(target))
-  return campaignChannel(env, campaign.discordChannelId, isStaging(target), targetCircle(target))
-}
+export const channelOf = ({ campaign }: Pick<ProjectionTarget, 'campaign'>): string | undefined =>
+  campaign?.discordChannelId ?? undefined
 
 function rememberThreadId(env: Env, sessionId: string, threadId: string): Promise<unknown> {
   return db(env)
     .update(schema.sessions)
     .set({ threadId, updatedAt: sql`(unixepoch())` })
     .where(eq(schema.sessions.id, sessionId))
-}
-
-/** For the tests, and for anything that wants the id without the session row. */
-export function threadPublication(env: Env, sessionId: string) {
-  return find(env, { surface: 'discord', kind: 'thread', targetId: sessionId })
 }

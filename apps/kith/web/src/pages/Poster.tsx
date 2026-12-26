@@ -60,7 +60,7 @@ export function Poster({ listing, back }: { listing: Listing; back?: ReactNode }
 function Facts({ listing }: { listing: Listing }) {
   const open = listing.visibility === 'public'
   const when = open ? meets(listing).join(', ') : ''
-  const system = listing.system ?? listing.game?.name
+  const system = listing.system
   return (
     <ul className="poster-facts">
       {when ? <li className="num">{when}</li> : null}

@@ -1,6 +1,6 @@
 import type { PersonId } from '../people.ts'
 import { and, eq, gt, notInArray, sql } from 'drizzle-orm'
-import { keepJob } from '../site-characters.ts'
+import { keepJob } from '../sites/characters.ts'
 import { placeJob } from '../jobs/place.ts'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -57,8 +57,6 @@ export interface TransitionResult {
   changed: boolean
   /** Signups turned into roster members by this transition. */
   membersAdded: number
-  /** Who of them weren't on its roster before: their Discord ids. */
-  joined: string[]
 }
 
 /**
@@ -87,7 +85,7 @@ export async function transition(
   // Already there. A double-click is not an error, and it is not history either:
   // an audit row saying RUNNING → RUNNING is noise in the one log that has to
   // stay readable.
-  if (from === to) return { from, to, changed: false, membersAdded: 0, joined: [] }
+  if (from === to) return { from, to, changed: false, membersAdded: 0 }
 
   if (!EDGES[from].includes(to)) throw new IllegalTransition(campaignId, from, to)
 
@@ -190,9 +188,9 @@ export async function transition(
     ...(await upcomingJobs(env, campaign, to)),
     // Its sites are asked who played whom, for good.
     ...(to === 'CONCLUDED' ? [keepJob(campaignId)] : []),
-    // Its signups are its players now: on its linked game sites' campaigns too.
-    ...newcomers.map(userId => placeJob(userId, campaignId, 'counted')),
-    ...queued.map(({ userId }) => placeJob(userId, campaignId, 'counted')),
+    // Its signups are its players now.
+    ...newcomers.map(userId => placeJob(userId, campaignId)),
+    ...queued.map(({ userId }) => placeJob(userId, campaignId)),
     ...(starting || to === 'CONCLUDED' ? await unusedInvites(env, circleOf(campaign)) : [])
   ]
   const jobs = []
@@ -246,8 +244,7 @@ export async function transition(
     from,
     to,
     changed: true,
-    membersAdded: joining.length,
-    joined: newcomers
+    membersAdded: joining.length
   }
 }
 

@@ -1,7 +1,6 @@
 import type { PersonId } from '../people.ts'
-import { DurableObject } from 'cloudflare:workers'
 import { and, eq, inArray } from 'drizzle-orm'
-import type { Env } from '../env.ts'
+import { OneAtATime } from './one-at-a-time.ts'
 import { db, schema } from '../db/index.ts'
 import { type Actor, actingPerson } from '../db/users.ts'
 import { pollView } from '../polls/rows.ts'
@@ -16,20 +15,10 @@ import type { PollView } from '../polls/render.ts'
  * Keying on the session would also mean two people answering two different polls
  * about the same campaign queue behind each other for no reason.
  *
- * Like `SessionLock`, the input gate alone is not enough: it reopens across
- * non-storage I/O and every read and write here is a D1 call. So the work is
- * chained explicitly, and each method returns the state it just wrote, which is
- * what the interaction response renders.
+ * Each method returns the state it just wrote, which is what the interaction
+ * response renders.
  */
-export class PollLock extends DurableObject<Env> {
-  private chain: Promise<unknown> = Promise.resolve()
-
-  private serialise<T>(work: () => Promise<T>): Promise<T> {
-    const next = this.chain.then(work)
-    this.chain = next.catch(() => undefined)
-    return next as Promise<T>
-  }
-
+export class PollLock extends OneAtATime {
   /**
    * Apply — closing the poll and firing whatever that closes enables.
    *

@@ -3,13 +3,16 @@ import { act, cleanup, render } from '@testing-library/react'
 import type { LitElement } from 'lit'
 import { createRef } from 'react'
 import { renderToString } from 'react-dom/server'
-import { Box } from '../src/react/box'
+import '../src/box'
+import { wrap } from '../src/internal/react'
 import { Footer } from '../src/react/footer'
 import { Search } from '../src/react/search'
 import { Segmented } from '../src/react/segmented'
 import { Switch } from '../src/react/switch'
 
 afterEach(cleanup)
+
+const Box = wrap<{ label?: string; tone?: string; pad?: number; flush?: boolean }>('st-box')
 
 describe('React wrappers', () => {
   test('primitives become attributes, so server rendering writes them', () => {

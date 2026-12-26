@@ -42,7 +42,7 @@ export async function firstFreeEvening(
     intervalWeeks,
     firstSessionNumber: campaign.firstSessionNumber,
     timezone: await campaignZone(env, campaign),
-    durationMinutes: await usualMinutes(env, campaign),
+    durationMinutes: usualMinutes(campaign),
     from: Math.max(anchor, Math.floor(now.getTime() / 1000)),
     // A session can run into two evenings at most, so this reaches past them all.
     count: held.length * 2 + 1

@@ -35,7 +35,6 @@ beforeEach(async () => {
     'signups',
     'campaign_members',
     'campaigns',
-    'games',
     'sign_in_sessions',
     'sign_in_accounts',
     'users',
@@ -59,12 +58,6 @@ beforeEach(async () => {
       .insert(schema.users)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
-  await db(env)
-    .insert(schema.games)
-    .values([
-      { id: 'mothership', name: 'Mothership', circleId: FIRST_CIRCLE_ID },
-      { id: 'theirs', name: 'Theirs', circleId: 'second' }
-    ])
   await db(env)
     .insert(schema.campaigns)
     .values([
@@ -313,23 +306,6 @@ describe("a session's own actions", () => {
       .set({ startsAt: 1000, endsAt: 4600 })
       .where(eq(schema.sessions.id, 'h-next'))
     expect((await api('POST', '/sessions/h-next/restore', cookie, {})).status).toBe(409)
-  })
-
-  it("posts a test campaign's poll to Staging, never the real channel", async () => {
-    await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-real', FIRST_CIRCLE_ID)
-    await setSetting(env, SETTING_KEYS.stagingChannelId, 'chan-staging', FIRST_CIRCLE_ID)
-    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
-    const res = await api('POST', '/sessions/h-next/poll', await as('gm-1'), {
-      dates: '2027-01-09 19:00\n2027-01-16 19:00'
-    })
-    expect(res.status).toBe(201)
-    const { id } = (await res.json()) as { id: string }
-    const poll = await db(env)
-      .select()
-      .from(schema.datePolls)
-      .where(eq(schema.datePolls.id, id))
-      .get()
-    expect(poll?.discordChannelId).toBe('chan-staging')
   })
 
   it("posts a campaign's poll in its own channel, as the bot's modal does", async () => {

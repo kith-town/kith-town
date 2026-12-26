@@ -71,7 +71,6 @@ beforeEach(async () => {
     'audit_log',
     'jobs',
     'campaigns',
-    'games',
     'sign_in_sessions',
     'sign_in_accounts',
     'users',
@@ -84,7 +83,6 @@ beforeEach(async () => {
   await makeGm(env, '1003')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.schedulingChannelId, 'sched-1', FIRST_CIRCLE_ID)
-  await setSetting(env, SETTING_KEYS.stagingChannelId, 'staging-1', FIRST_CIRCLE_ID)
 
   await addPerson('1001', 'Ada')
   await addPerson('1003', 'Rowan')
@@ -94,12 +92,6 @@ beforeEach(async () => {
      VALUES ('rowan-mail', 'Rowan', '1003', 'rowan@example.com', 1, 1, 1)`
   ).run()
 
-  await db(env)
-    .insert(schema.games)
-    .values([
-      { id: 'daggerheart', name: 'Daggerheart' },
-      { id: 'arcs', name: 'Arcs', category: 'board' }
-    ])
   await db(env)
     .insert(schema.campaigns)
     .values([
@@ -111,11 +103,9 @@ beforeEach(async () => {
         visibility: 'public',
         discordChannelId: 'umbra-chan'
       },
-      { id: 'hidden', name: 'Hidden', kind: 'run', visibility: 'organisers' },
-      { id: 'test-game', name: 'Test game', kind: 'run', visibility: 'public', staging: 1 }
+      { id: 'hidden', name: 'Hidden', kind: 'run', visibility: 'organisers' }
     ])
-  for (const campaign of ['umbra', 'test-game'])
-    for (const person of ['1001', '1002']) await addMember(campaign, person)
+  for (const person of ['1001', '1002']) await addMember('umbra', person)
 })
 
 describe('the Stop Sign', () => {
@@ -155,9 +145,7 @@ describe('the Stop Sign', () => {
     expect(await at('members')).toBe(200)
     expect((await call('GET', '/api/v1/homes/umbra', await as('1007'))).status).toBe(404)
     expect(await at('organisers')).toBe(404)
-    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'umbra'").run()
-    expect(await at('public')).toBe(404)
-    await env.DB.prepare("UPDATE campaigns SET staging = 0, off_at = 1 WHERE id = 'umbra'").run()
+    await env.DB.prepare("UPDATE campaigns SET off_at = 1 WHERE id = 'umbra'").run()
     expect(await at('public')).toBe(404)
   })
 
@@ -272,25 +260,9 @@ describe('the Stop Sign', () => {
     expect(await signs()).toHaveLength(1)
   })
 
-  it("sends a test game's alert to the Staging channel", async () => {
-    // A test game is organisers-only on the site, so it's an organiser pressing.
-    const res = await call('POST', '/api/v1/homes/test-game/stop', await as('1003'), {})
-    expect(res.status).toBe(200)
-    expect(posted.map(p => p.channel)).toEqual(['staging-1'])
-  })
-
-  it("sends a board game's alert to the scheduling channel", async () => {
-    await call('POST', '/api/v1/homes/arcs/stop', await as('1001'), {})
-    expect(posted.map(p => p.channel)).toEqual(['sched-1'])
-    expect(posted[0]!.body.content).toContain('Someone in Arcs')
-  })
-
   it('needs somebody signed in, on a game they can see, sending JSON', async () => {
     expect((await call('POST', '/api/v1/homes/umbra/stop', undefined, {})).status).toBe(401)
     expect((await call('POST', '/api/v1/homes/hidden/stop', await as('1001'), {})).status).toBe(404)
-    expect((await call('POST', '/api/v1/homes/test-game/stop', await as('1001'), {})).status).toBe(
-      404
-    )
     expect((await call('POST', '/api/v1/homes/umbra/stop', await as('1001'))).status).toBe(415)
     expect(posted).toHaveLength(0)
     expect(await signs()).toHaveLength(0)
@@ -468,12 +440,12 @@ describe('the suggestion box', () => {
   })
 
   it("keeps the name when it's left with one", async () => {
-    await call('POST', '/api/v1/homes/arcs/suggestions', await as('1001'), {
+    await call('POST', '/api/v1/homes/umbra/suggestions', await as('1001'), {
       body: 'Teach the rules first.',
       anonymous: false
     })
     const [row] = await suggestions()
-    expect(row).toMatchObject({ gameKind: 'board', gameId: 'arcs', authorUserId: '1001' })
+    expect(row).toMatchObject({ gameKind: 'campaign', gameId: 'umbra', authorUserId: '1001' })
     expect(posted).toHaveLength(0)
   })
 
@@ -640,10 +612,9 @@ describe('the GM hears it by DM', () => {
     await setSetting(env, SETTING_KEYS.adminUserId, '1003', FIRST_CIRCLE_ID)
     await env.DB.prepare("DELETE FROM campaign_members WHERE role = 'gm'").run()
     await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
-    await call('POST', '/api/v1/homes/arcs/stop', await as('1001'), {})
 
     const dm = posted.filter(p => p.channel === 'dm-1003')
-    expect(dm).toHaveLength(2)
+    expect(dm).toHaveLength(1)
     for (const { body } of dm) {
       expect(body.content).toContain('Someone pressed it.')
       expect(body.content).not.toMatch(/ada\b|1001/i)
@@ -663,18 +634,6 @@ describe('the GM hears it by DM', () => {
     expect(dm[0]!.body.content).toContain('anonymously')
     expect(dm[0]!.body.content).not.toContain('Ada')
   })
-
-  it("sends a board game's suggestion to Kith's admin", async () => {
-    await setSetting(env, SETTING_KEYS.adminUserId, '1003', FIRST_CIRCLE_ID)
-    await call('POST', '/api/v1/homes/arcs/suggestions', await as('1001'), {
-      body: 'Try the campaign mode',
-      anonymous: false
-    })
-    await drainJobs(bindings())
-
-    expect(dms).toEqual(['1003'])
-    expect(posted.find(p => p.channel === 'dm-1003')?.body.content).toContain('Ada left this')
-  })
 })
 
 describe('the Stop Sign and the suggestion box under /api/v1', () => {
@@ -686,7 +645,6 @@ describe('the Stop Sign and the suggestion box under /api/v1', () => {
     expect(posted).toHaveLength(1)
     expect((await call('POST', '/api/v1/homes/umbra/stop', undefined, {})).status).toBe(401)
     expect((await call('POST', '/api/v1/homes/hidden/stop', ada, {})).status).toBe(404)
-    expect((await call('POST', '/api/v1/homes/test-game/stop', ada, {})).status).toBe(404)
     expect((await call('POST', '/api/v1/homes/umbra/stop', ada)).status).toBe(415)
 
     expect(

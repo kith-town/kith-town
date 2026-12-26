@@ -1,8 +1,7 @@
 ---
 // dev.kith.town is one page: what the Kith Framework is, a live specimen that
-// wears every family site's theme, the sites built on it, where each package
-// runs, every package (its README opens in place), and the UI kit as an
-// embedded Storybook.
+// wears every family site's theme, the sites built on it, where each part
+// runs, and every part's README, which opens in place.
 import '@fontsource/barlow/latin-400.css'
 import '@fontsource/barlow/latin-600.css'
 import '@fontsource/barlow/latin-700.css'
@@ -71,7 +70,7 @@ const keeper = [
   { label: 'Oil', value: 6 }
 ]
 
-// The framework package is every other package as a subpath: it heads the map.
+// `kithtown` is every other part as a subpath: it heads the map.
 const framework = packages.find(pkg => pkg.slug === 'kithtown')
 const kit = packages.filter(pkg => pkg.slug !== 'kithtown')
 
@@ -187,9 +186,8 @@ const map = layers.map(layer => ({
       <a class="framework" href={`#pkg-${framework.slug}`} data-open={`pkg-${framework.slug}`}>
         <span class="framework-name">{framework.name}</span>
         <span class="framework-does">
-          The whole framework in one install: every package below as a subpath
-          (<code>kithtown/ui</code>, <code>kithtown/worker</code>), on one version. A site that needs one
-          piece installs just that package.
+          The whole framework in one install: every part below is a subpath
+          (<code>kithtown/ui</code>, <code>kithtown/worker</code>), on one version.
         </span>
       </a>
     )}
@@ -224,31 +222,23 @@ const map = layers.map(layer => ({
               <span class="card-name">{pkg.name}</span>
               <span class="card-kicker">{pkg.description}</span>
             </span>
-            <span class="version">{pkg.version}</span>
+            {pkg.published && <span class="version">{pkg.version}</span>}
           </summary>
           <div class="card-body">
-            <pre class="install"><code>bun add {pkg.name}</code></pre>
+            {pkg.published && (
+              <pre class="install"><code>{pkg.slug === 'create-kithtown' ? 'bun create kithtown' : `bun add ${pkg.name}`}</code></pre>
+            )}
             <Prose>
               <Fragment set:html={html} />
             </Prose>
             <p class="row">
               <a href={pkg.source}>Source</a>
-              <a href={`https://www.npmjs.com/package/${pkg.name}`}>npm</a>
+              {pkg.published && <a href={`https://www.npmjs.com/package/${pkg.name}`}>npm</a>}
             </p>
           </div>
         </details>
       ))}
     </div>
-  </section>
-
-  <section id="ui" aria-labelledby="ui-h">
-    <h2 id="ui-h">UI</h2>
-    <iframe
-      class="storybook"
-      src="/storybook/?path=/story/reference--citation"
-      title="@kithtown/ui Storybook"
-      loading="lazy"></iframe>
-    <p><a href="/storybook/">Open Storybook</a></p>
   </section>
 </Base>
 

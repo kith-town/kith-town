@@ -19,7 +19,6 @@ import {
   discordClient,
   failed,
   freshSet,
-  handOn,
   identityFor,
   linked,
   openFresh,
@@ -35,8 +34,6 @@ import { type DiscordUser, SIGN_IN_TIMEOUT_MS, inTime } from './auth-shared'
 import type { AuthCtx } from './context'
 
 export async function callback(c: AuthCtx, request: Request, url: URL): Promise<Response> {
-  const handed = handOn(c, url)
-  if (handed !== null) return handed
   const saved = readOAuth(c, request)
   const clear = setCookie(url, c.oauthCookie, '', 0, { path: c.oauthPath })
   const to = sitePath(saved?.to, c.frontDoor)

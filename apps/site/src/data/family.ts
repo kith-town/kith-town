@@ -1,4 +1,4 @@
-// What dev.kith.town draws around the packages: where each one runs, and the sites
+// What dev.kith.town draws around the framework's parts: where each one runs, and the sites
 // that wear the kit. Themes are in styles/themes.css, keyed by `theme`.
 
 export type Layer = 'page' | 'server' | 'under'
@@ -16,8 +16,8 @@ export const layers: readonly { readonly id: Layer; readonly name: string }[] = 
 ]
 
 /**
- * Where each package sits. A package missing here lands in Core with its own
- * description. The `kithtown` package is all of them, so it heads the map instead.
+ * Where each part sits. One missing here lands in Core with its own description.
+ * `kithtown` is all of them, so it heads the map instead.
  */
 export const placements: Readonly<Record<string, Placement>> = {
   ui: { layer: 'page', does: 'Themeable web components' },
@@ -25,7 +25,7 @@ export const placements: Readonly<Record<string, Placement>> = {
   worker: { layer: 'server', does: 'Sign-in, D1, backups' },
   api: { layer: 'server', does: 'Public dataset API' },
   bot: { layer: 'server', does: 'Discord commands' },
-  kith: { layer: 'server', does: "Kith's API, typed" },
+  client: { layer: 'server', does: "Kith.town's API, typed" },
   core: { layer: 'under', does: 'Citations, slugs, licences' },
   rules: { layer: 'under', does: 'Rules text by page' },
   gates: { layer: 'under', does: 'Site checks' }
@@ -39,7 +39,7 @@ export interface FamilySite {
   readonly kind: string
   /** One sentence on what a visitor does there. */
   readonly pitch: string
-  /** The Kith Framework packages it runs on, by slug. */
+  /** The Kith Framework's parts it runs on, by slug. */
   readonly parts: readonly string[]
   /** Left off the page for now; drop the flag to show it again. */
   readonly hidden?: true
@@ -74,8 +74,7 @@ const sites: readonly FamilySite[] = [
     href: 'https://kith.town/',
     theme: 'kith',
     kind: 'Campaign hub',
-    pitch:
-      'Campaigns and game days for a group, kept in one place and shown in Discord. Its API ships as @kithtown/client.',
+    pitch: 'Campaigns for a group, kept in one place and shown in Discord.',
     parts: ['ui']
   },
   {

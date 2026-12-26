@@ -148,14 +148,6 @@ export function remainingSessions(
   return Math.max(0, campaign.maxSessions - materialised)
 }
 
-/** Whether the campaign has produced everything it was ever going to. */
-export function isExhausted(
-  campaign: { maxSessions: number | null },
-  materialised: number
-): boolean {
-  return remainingSessions(campaign, materialised) === 0
-}
-
 /**
  * Whoever is running it. The first `gm` on the roster whose account is on, or nobody — a campaign
  * can be entered without one, and a notice that invents a name is worse than one

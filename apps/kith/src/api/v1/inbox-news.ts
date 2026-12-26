@@ -8,7 +8,6 @@ import { unreadNews } from '../../db/news-table.ts'
 import type { Env } from '../../env.ts'
 import { heard } from '../../notify/heard.ts'
 import type { PersonId } from '../../people.ts'
-import { circleIsStaging } from '../../projection/staging.ts'
 import { type ProjectionTarget, isResting, sessionTitle } from '../../projection/target.ts'
 import { ownChannel } from '../../sessions/changed-news.ts'
 import { takesIntent } from '../../sessions/takes-intent.ts'
@@ -39,12 +38,7 @@ export async function sessionNews(
     .innerJoin(sessions, eq(sessions.id, unreadNews.sessionId))
     .innerJoin(campaigns, eq(sessions.campaignId, campaigns.id))
     .where(
-      and(
-        eq(unreadNews.userId, userId),
-        gte(sessions.startsAt, seconds),
-        isNull(campaigns.offAt),
-        eq(campaigns.staging, 0)
-      )
+      and(eq(unreadNews.userId, userId), gte(sessions.startsAt, seconds), isNull(campaigns.offAt))
     )
     .orderBy(sessions.startsAt)
     .all()
@@ -53,8 +47,6 @@ export async function sessionNews(
     const target: ProjectionTarget = { session, campaign }
     const what = newsOf(target, knew)
     if (!what) continue
-    // A test campaign's news stays off the site, as its reminders do.
-    if (await circleIsStaging(env, circleOf(campaign))) continue
     // Off the roster since, it isn't theirs any more.
     if (!(await heard(env, target, true)).includes(userId)) continue
     // Where it meets can be somebody's home: only for its table (`hubAgenda`).

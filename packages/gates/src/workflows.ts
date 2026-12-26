@@ -16,8 +16,6 @@ export interface AggregatorOptions {
   readonly workflow?: string
   /** Its job key (the required check's identity, not a fact of the graph). */
   readonly job: string
-  /** Jobs deliberately left out of it, each with its reason. */
-  readonly ungated?: Readonly<Record<string, string>>
   /** The branch ruleset that requires it, as declared in the repo. */
   readonly ruleset?: {
     readonly name: string
@@ -77,7 +75,6 @@ const file = (ctx: WorkflowContext, path: string): Yaml | undefined =>
 export function checkAggregator(ctx: WorkflowContext, options: AggregatorOptions): WorkflowVerdict {
   const ci = options.workflow ?? '.github/workflows/ci.yml'
   const aggregate = options.job
-  const exempt = options.ungated ?? {}
   const doc = file(ctx, ci)
   if (!doc) return { ok: '', failures: [`${ci} is missing`] }
   const jobs = isObject(doc.jobs) ? Object.keys(doc.jobs) : []
@@ -100,7 +97,7 @@ export function checkAggregator(ctx: WorkflowContext, options: AggregatorOptions
   }
   const failures: string[] = []
   for (const job of jobs) {
-    if (job === aggregate || needs.has(job) || job in exempt) continue
+    if (job === aggregate || needs.has(job)) continue
     failures.push(
       `job \`${job}\` is NOT in \`${aggregate}.needs\`: it can never fail the required check. ` +
         `Add it to ${ci} → ${aggregate} → needs.`
@@ -109,10 +106,6 @@ export function checkAggregator(ctx: WorkflowContext, options: AggregatorOptions
   for (const name of needs) {
     if (!jobs.includes(name))
       failures.push(`\`${aggregate}.needs\` lists \`${name}\`, which is not a job.`)
-  }
-  for (const job of Object.keys(exempt)) {
-    if (needs.has(job))
-      failures.push(`\`${job}\` is exempted as ungated but IS gated: drop the exemption.`)
   }
   const gate = doc.jobs[aggregate]
   const gateName = isObject(gate) && typeof gate.name === 'string' ? gate.name : aggregate

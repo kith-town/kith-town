@@ -19,8 +19,8 @@ const HOLD_MS = 7000
  * each game in turn with its own art, and a way in at the bottom.
  *
  * It shows what the hub shows a stranger, nothing more: the games are read
- * from `/api/v1/homes`, where visibility is already decided, so a test game
- * or a members-only one never reaches this page. Running games come first and
+ * from `/api/v1/homes`, where visibility is already decided, so a
+ * members-only one never reaches this page. Running games come first and
  * finished ones after, so the slideshow is both what is on now and what has
  * been played.
  */

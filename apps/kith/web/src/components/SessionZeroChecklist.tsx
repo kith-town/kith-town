@@ -99,11 +99,7 @@ export function SessionZeroChecklist({ plan, home }: { plan: CampaignPlan; home:
         <Survey id={plan.id} />
         <RegularTime plan={plan} />
       </ul>
-      <div className="panel-foot">
-        {plan.staging ? (
-          <p className="muted">A test campaign: it posts only to the test channel.</p>
-        ) : null}
-      </div>
+      <div className="panel-foot" />
     </section>
   )
 }

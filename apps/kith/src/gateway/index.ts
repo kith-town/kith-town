@@ -1,30 +1,28 @@
-import { discordOf, ensureUser } from '../db/users.ts'
+import { ensureUser } from '../db/users.ts'
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import type { Env } from '../env.ts'
 import { v1Routes } from '../api/v1/routes.ts'
 import { otherDoorRefusal, siteTabsAllow } from '../api/doors.ts'
 import { CampaignChange } from '../api/v1/site-contract.ts'
-import { bringOnto, hasSignedIn, linkedFromSite, SIGN_IN_BUDGET_MS } from '../backport.ts'
-import { copyFor, sendCopiesAfter } from '../campaign-copy.ts'
-import { AskRefused, changeLinked, linkedCopy } from '../site-asks.ts'
-import { linkBetween } from '../site-links.ts'
+import { bringOnto, hasSignedIn, linkedFromSite, SIGN_IN_BUDGET_MS } from '../sites/backport.ts'
+import { copyFor, sendCopiesAfter } from '../sites/copies.ts'
+import { AskRefused, changeLinked, linkedCopy } from '../sites/asks.ts'
+import { linkBetween } from '../sites/links.ts'
 import {
   SiteCampaignClash,
   SiteCampaignUnfit,
-  SiteCampaignUnsure,
   siteCampaign,
   siteCampaignInput,
   tablesToLink
-} from '../site-campaigns.ts'
+} from '../sites/campaigns.ts'
 import { isOff } from '../privacy/switch-off.ts'
 import { forgetCharactersOf } from '../privacy/characters.ts'
 import { InvalidCampaign } from '../campaigns/write.ts'
-import { siteCampaignChanged, siteChangeInput } from '../site-changed.ts'
-import { siteCampaignGone } from '../site-gone.ts'
-import { KITH_ID, type Site, TAKES_WITHOUT_DISCORD } from '../sites.ts'
-import { isStandIn } from '../people.ts'
-import { kithPersonOf } from '../site-names.ts'
+import { siteCampaignChanged, siteChangeInput } from '../sites/changed.ts'
+import { siteCampaignGone } from '../sites/gone.ts'
+import { KITH_ID, type Site } from '../sites/index.ts'
+import { kithPersonOf } from '../sites/names.ts'
 import { kithAuth } from '../console/hand-off.ts'
 import { AUTH_PATHS } from '@kithtown/worker/auth'
 
@@ -75,10 +73,6 @@ const PLAYER_READS: ReadonlyArray<RegExp> = [
   /^\/surveys\/[^/]+$/,
   /^\/listings$/,
   /^\/listings\/[^/]+\/[^/]+$/,
-  /^\/tables\/[^/]+\/[^/]+$/,
-  /^\/tables\/[^/]+\/[^/]+\/pages\/[^/]+$/,
-  /^\/games$/,
-  /^\/copy$/,
   /^\/homes$/,
   /^\/homes\/[^/]+$/,
   /^\/homes\/[^/]+\/(stop|conduct)$/,
@@ -106,16 +100,11 @@ export function siteOf(props: unknown): Site | undefined {
 }
 
 /**
- * May a gateway caller make this request at all, before `/v1` reads it: what
+ * Why the gateway won't carry this request, or nothing when it will, before `/v1` reads it. It takes what
  * any other door takes, and of the reads only what a player sees; and the
  * campaign's lines and veils and its wiki (`siteTabsAllow`), which no other door has.
  */
-export function gatewayAllows(method: string, path: string): boolean {
-  return gatewayRefusal(method, path) === undefined
-}
-
-/** Why the gateway won't carry this request, or nothing when it will. */
-function gatewayRefusal(method: string, path: string): string | undefined {
+export function gatewayRefusal(method: string, path: string): string | undefined {
   if (siteTabsAllow(method, path)) return undefined
   if (
     (method === 'GET' || method === 'HEAD') &&
@@ -146,9 +135,6 @@ export async function gatewayFetch(
   const named = request.headers.get(VIEWER_HEADER) ?? undefined
   if (named !== undefined && !PERSON.test(named))
     return refuse('invalid', `${VIEWER_HEADER} is a Discord id or a Kith.town account.`)
-  // Only a site that names people as Kith does says `account:<Kith's id>`; any other's is its own.
-  if (named !== undefined && isStandIn(named) && !TAKES_WITHOUT_DISCORD.has(site))
-    return refuse('invalid', `${VIEWER_HEADER} is a Discord id.`)
   // A site names somebody without Discord by their Kith sign-in account: read
   // as whoever that is now (the Discord they attached since, say). A name Kith
   // has no sign-in account for (an account born on the site alone) is nobody
@@ -169,13 +155,6 @@ export async function gatewayFetch(
       return Response.json({
         campaigns: viewer === undefined ? [] : await tablesToLink(env, viewer)
       })
-    // A table its site would refuse to link (its GM no Discord id there) is never made.
-    if (
-      known !== undefined &&
-      !TAKES_WITHOUT_DISCORD.has(site) &&
-      (await discordOf(env, known)) === null
-    )
-      return refuse('forbidden', 'This site does not take Kith.town accounts without Discord yet.')
     return siteCampaignFetch(request, env, ctx, site, viewer)
   }
 
@@ -263,19 +242,19 @@ export const FORGET_CHARACTERS = '/forget-characters'
 
 /**
  * `POST /v1/site-campaign-gone` `{ campaignId }`, as the GM who deleted the
- * site's campaign linked to it (`src/site-gone.ts`).
+ * site's campaign linked to it (`src/sites/gone.ts`).
  */
 export const SITE_CAMPAIGN_GONE = '/site-campaign-gone'
 
 /**
  * `POST /v1/site-campaign-changed` `{ siteCampaignId, campaignId?, name?, gm? }`,
- * as the GM who renamed the site's campaign or handed it on (`src/site-changed.ts`).
+ * as the GM who renamed the site's campaign or handed it on (`src/sites/changed.ts`).
  */
 export const SITE_CAMPAIGN_CHANGED = '/site-campaign-changed'
 
 /**
  * The one write a site makes as a GM: its new campaign's Kith side
- * (`src/site-campaigns.ts`). Read (`GET`), the tables they run that it may be
+ * (`src/sites/campaigns.ts`). Read (`GET`), the tables they run that it may be
  * instead, by id and name alone: `{ campaigns: [{ campaignId, name }] }` (`403` for
  * somebody who has never signed in to Kith, or a deleted account).
  */
@@ -284,8 +263,7 @@ export const SITE_CAMPAIGNS = '/site-campaigns'
 /**
  * `POST /v1/site-campaigns` `{ siteCampaignId, name, campaignId? }`, as the GM who made it
  * on the site: the table that stands for it on Kith (`201` made, `200` made
- * before, `409` another GM's, or a picked table that can't be, `503` when
- * a site can't say whether it can). `campaignId` is
+ * before, `409` another GM's, or a picked table that can't be). `campaignId` is
  * the table they picked from the `GET`; without it Kith makes one. The one exception to the gateway's reads and
  * a player's own answers (`src/api/doors.ts`): it makes only a hidden table
  * for the GM who asks, or links one they run, never runs one. A site calls it once its campaign is
@@ -307,12 +285,8 @@ async function siteCampaignFetch(
   const viewer = await ensureUser(env, named)
   const answer = await siteCampaign(env, site, viewer, input).catch((error: unknown) => {
     if (error instanceof SiteCampaignClash || error instanceof SiteCampaignUnfit) return error
-    // Over 500, so a site tries again as it does when Kith is away.
-    if (error instanceof SiteCampaignUnsure)
-      return Response.json({ error: { code: 'internal', message: error.message } }, { status: 503 })
     throw error
   })
-  if (answer instanceof Response) return answer
   if (answer instanceof Error) return refuse('conflict', answer.message)
   const { campaignId, created } = answer
   const status = created ? 201 : 200
@@ -329,7 +303,7 @@ async function siteCampaignFetch(
   return Response.json({ campaignId }, { status })
 }
 
-/** A linked campaign, by its copy's `link`: `/site-campaigns/{link}` and `/changes` (`src/site-asks.ts`). */
+/** A linked campaign, by its copy's `link`: `/site-campaigns/{link}` and `/changes` (`src/sites/asks.ts`). */
 const LINKED = /^\/site-campaigns\/([A-Za-z0-9-]{1,64})(\/changes)?$/
 
 async function linkedFetch(

@@ -16,22 +16,13 @@ export const SETTING_KEYS = {
   /** Where anything not belonging to a campaign channel is posted. */
   schedulingChannelId: 'discord.scheduling_channel_id',
   /**
-   * The Staging copy of the scheduling channel: where a test campaign's or test
-   * game's posts go instead (`src/projection/staging.ts`). Unset means a test
-   * game has nowhere to post: its post jobs fail and retry until it is set, and
-   * never fall back to the real channel.
-   */
-  stagingChannelId: 'discord.staging_channel_id',
-  /**
    * Where Kith asks an organiser to let somebody into the server: a post with
-   * Let them in / Not this time buttons. Unset uses the Staging channel, which
-   * only organisers can see.
+   * Let them in / Not this time buttons. Unset asks by DM alone.
    */
   approvalsChannelId: 'discord.approvals_channel_id',
   /**
-   * The Discord user id of whoever runs Kith. Admin asks go to a game's GM (or
-   * a day's host) by DM; this person gets the ones that have nobody else, such
-   * as a board game's suggestion box. Unset falls back to the approvals channel.
+   * The Discord user id of whoever runs Kith. Admin asks go to a campaign's GM
+   * by DM; this person gets the ones that have nobody else. Unset falls back to the approvals channel.
    */
   adminUserId: 'discord.admin_user_id',
   /**
@@ -146,8 +137,8 @@ export async function getSettings<T>(
  * `null` takes the setting away.
  *
  * The admin is only who Kith DMs. It is not the circle's owner: the owner may
- * run the circle (`canAct`), and naming somebody to get a board game's
- * suggestions must not hand them that. Migration 0027 made the admin of the
+ * run the circle (`canAct`), and naming somebody to get those asks
+ * must not hand them that. Migration 0027 made the admin of the
  * day the first circle's owner, once.
  */
 export function settingWrites(
@@ -206,16 +197,6 @@ export async function setSetting(
   circleId: string
 ): Promise<void> {
   await db(env).batch(settingWrites(env, key, value, circleId))
-}
-
-/**
- * Take a setting away, as opposed to writing an empty one.
- *
- * `value` is NOT NULL, so "no value" is an absent row rather than a null in
- * one — and absent is what every reader already treats as "not set".
- */
-export async function clearSetting(env: Env, key: SettingKey, circleId: string): Promise<void> {
-  await db(env).batch(settingWrites(env, key, null, circleId))
 }
 
 /** Reads a circle's server, or says plainly that it has not been connected yet. */

@@ -4,8 +4,8 @@ import { and, eq, isNotNull } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
 import { type DiscordId, type PersonId, discordIdIn } from '../src/people.ts'
 import { putOwnCharacter } from '../src/hub/characters.ts'
-import type { Site } from '../src/sites.ts'
-import { type CampaignSeed, type SessionSeed, seedStatements } from '../src/db/seed-sql.ts'
+import type { Site } from '../src/sites/index.ts'
+import { type CampaignSeed, type SessionSeed, seedStatements } from './seed-sql.ts'
 
 /** The usual table, for {@link seedRun}: its id is `age-of-umbra`. */
 export const AGE_OF_UMBRA = {

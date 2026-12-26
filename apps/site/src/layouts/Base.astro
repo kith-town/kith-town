@@ -33,7 +33,6 @@ const path = Astro.url.pathname
 const nav = [
   { href: '/#family', label: 'Built on it' },
   { href: '/#map', label: 'Packages' },
-  { href: '/#ui', label: 'UI' },
   { href: repo, label: 'GitHub' }
 ]
 ---
@@ -79,9 +78,8 @@ const nav = [
       <Footer slot="footer" label="Site links">
         <a href="/#family">Built on it</a>
         <a href="/#map">Packages</a>
-        <a href="/#ui">UI</a>
         <a href={repo}>Source (MIT)</a>
-        <a href="https://www.npmjs.com/org/kithtown">npm</a>
+        <a href="https://www.npmjs.com/package/kithtown">npm</a>
         <a href="/about/">About</a>
         <a href="/privacy/">Privacy</a>
         <RollsBy slot="stamps" />

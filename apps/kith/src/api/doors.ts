@@ -4,7 +4,7 @@
  * only the writes a player makes with a button, their own answers and nothing
  * that runs a table, and only what a player reads. Running a table or a circle
  * stays on kith.town behind Kith's own sign-in. One exception, outside
- * this list: the gateway's `POST /v1/site-campaigns` (`src/site-campaigns.ts`),
+ * this list: the gateway's `POST /v1/site-campaigns` (`src/sites/campaigns.ts`),
  * the Kith side of a campaign a GM just made on that site. It makes a table
  * only in that GM's own "My campaigns" circle, and the site is a first-party
  * Worker bound by service binding, trusted as it already is for who is asking.
@@ -13,10 +13,6 @@ const PLAYER_WRITES: ReadonlyArray<readonly [string, RegExp]> = [
   ['PUT', /^\/sessions\/[^/]+\/rsvp$/],
   ['PUT', /^\/polls\/[^/]+\/response$/],
   ['PUT', /^\/campaigns\/[^/]+\/signup$/],
-  // A game site's invite, followed there; the route itself refuses any door but a site's gateway.
-  ['PUT', /^\/campaigns\/[^/]+\/seat$/],
-  // Giving a seat up, there or here.
-  ['POST', /^\/campaigns\/[^/]+\/leave$/],
   ['PUT', /^\/homes\/[^/]+\/character$/],
   ['POST', /^\/homes\/[^/]+\/stop(\/lift)?$/],
   ['POST', /^\/homes\/[^/]+\/suggestions$/],
@@ -70,11 +66,6 @@ const SITE_TABS: ReadonlyArray<readonly [string, RegExp]> = [
 
 export function siteTabsAllow(method: string, path: string): boolean {
   return SITE_TABS.some(([m, pattern]) => m === method && pattern.test(path))
-}
-
-/** May another door make this request at all, before `/v1` reads it. `path` is under `/v1`. */
-export function otherDoorAllows(method: string, path: string): boolean {
-  return otherDoorRefusal(method, path) === undefined
 }
 
 /** Why another door won't carry this request, or nothing when it will. `path` is under `/v1`. */

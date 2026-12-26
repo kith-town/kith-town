@@ -252,12 +252,6 @@ function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[
            AND f.target_type = signups.target_type AND f.target_id = signups.target_id)
          AND EXISTS (SELECT 1 FROM campaigns c WHERE c.id = signups.target_id AND c.state = 'FORMING')`
     ).bind(to, from),
-    // Asked for by either: the later of the two.
-    env.DB.prepare(
-      `UPDATE seat_asks SET asked_at = max(asked_at, (SELECT asked_at FROM seat_asks f
-         WHERE f.campaign_id = seat_asks.campaign_id AND f.user_id = ?2))
-       WHERE user_id = ?1 AND campaign_id IN (SELECT campaign_id FROM seat_asks WHERE user_id = ?2)`
-    ).bind(to, from),
     // The dates either of them is away, the soonest of them if that is more than fit, and the days of the week `to` said, or else `from`.
     env.DB.prepare(
       `UPDATE person_availability SET

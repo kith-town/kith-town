@@ -10,8 +10,9 @@ import { currentPerson, ensureUser, personOfDiscord } from '../src/db/users.ts'
 import { startWatch, WATCH_JOB, watchJob } from '../src/hub/server-invite.ts'
 import { PERSON_COLUMNS } from '../src/people-move.ts'
 import { putSetting } from '../src/console/settings.ts'
-import { clearSetting, getSetting, SETTING_KEYS } from '../src/db/settings.ts'
+import { getSetting, SETTING_KEYS } from '../src/db/settings.ts'
 import { NO_SITES, testEnv, visitor } from './helpers.ts'
+import { clearSetting } from './reset-settings.ts'
 
 /**
  * Attaching Discord later (Jrvs, 16 Dec: "Offer to merge"): somebody who

@@ -96,7 +96,6 @@ beforeEach(async () => {
     'audit_log',
     'campaign_members',
     'campaigns',
-    'games',
     'settings',
     'circle_settings',
     'sign_in_sessions',
@@ -951,11 +950,9 @@ describe('where it plays', () => {
     })
   })
 
-  it('suggests its own voice channel before its role’s, and nothing at a test campaign', async () => {
+  it('suggests its own voice channel before its role’s', async () => {
     await make({ discordRoleId: ROLE, discordVoiceChannelId: OTHER })
     expect(await places('gm-1')).toMatchObject({ suggested: OTHER })
-    await db(env).update(schema.campaigns).set({ discordVoiceChannelId: null, staging: 1 })
-    expect(await places('x-1')).toEqual({ channels: [], suggested: null })
   })
 
   it('meets in the channel picked, by name everywhere and as a voice event in Discord', async () => {

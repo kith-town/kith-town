@@ -8,7 +8,6 @@ import { settingLabel } from './settings.ts'
 /** What the rows name by id, as people know them. Whatever has gone since isn't in it. */
 export interface Names {
   campaigns: ReadonlyMap<string, string>
-  games: ReadonlyMap<string, string>
   sessions: ReadonlyMap<string, { name: string | null; campaignId: string | null }>
   people: ReadonlyMap<string, string>
 }
@@ -43,7 +42,6 @@ const STATE_WORDS: Readonly<Record<string, string>> = {
 /** What each field of a campaign is called on its Settings. One not here is counted as "its settings". */
 const FIELDS: Readonly<Record<string, string>> = {
   name: 'name',
-  gameId: 'game system',
   recurrenceAnchor: 'regular time',
   intervalWeeks: 'regular time',
   durationMinutes: 'regular time',
@@ -90,7 +88,7 @@ export function changeLine(row: AuditRow, names: Names): string {
   const person = (personId && names.people.get(personId)) ?? 'somebody'
   // The actor goes with an account that is deleted; the row still says it was themselves.
   const self = (personId !== null && personId === row.actorUserId) || Boolean(detail.self)
-  const game = names.games.get(row.targetId) ?? words(before.name) ?? words(after.name) ?? 'a game'
+  const game = words(before.name) ?? words(after.name) ?? 'a game'
   const title = words(detail.title)
 
   switch (row.action) {
@@ -208,10 +206,6 @@ export function changeLine(row: AuditRow, names: Names): string {
       return `${who} started this circle.`
     case 'circle.connect':
       return `${who} connected a Discord server.`
-    case 'circle.staging':
-      return detail.after
-        ? `${who} made this a test circle.`
-        : `${who} made this circle a real one again.`
     case 'setting.update':
       return `${who} changed ${settingLabel(row.targetId)?.toLowerCase() ?? 'a setting'} in this circle’s settings.`
     case 'server.let-in':
@@ -256,22 +250,13 @@ export async function namesIn(env: Env, rows: AuditRow[]): Promise<Names> {
     ...rows.map(campaignOf).filter(id => id !== null),
     ...sessions.map(session => session.campaignId).filter(id => id !== null)
   ])
-  const [campaigns, games, people] = await Promise.all([
+  const [campaigns, people] = await Promise.all([
     Promise.all(
       chunks([...campaignIds]).map(ids =>
         d
           .select({ id: schema.campaigns.id, name: schema.campaigns.name })
           .from(schema.campaigns)
           .where(inArray(schema.campaigns.id, ids))
-          .all()
-      )
-    ),
-    Promise.all(
-      idsOf(row => (row.targetType === 'game' ? row.targetId : null)).map(ids =>
-        d
-          .select({ id: schema.games.id, name: schema.games.name })
-          .from(schema.games)
-          .where(inArray(schema.games.id, ids))
           .all()
       )
     ),
@@ -291,7 +276,6 @@ export async function namesIn(env: Env, rows: AuditRow[]): Promise<Names> {
   ])
   return {
     campaigns: new Map(campaigns.flat().map(row => [row.id, row.name])),
-    games: new Map(games.flat().map(row => [row.id, row.name])),
     sessions: new Map(
       sessions.map(row => [
         row.id,

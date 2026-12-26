@@ -1,24 +1,21 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { signedUpTo } from './claims.ts'
 import { campaignZone } from './clock.ts'
 import { nextEvening } from './recurrence.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
-import { asksForSeat, seatedOnSites } from './seat-asks.ts'
 import { joinedAnyway } from './joined-anyway.ts'
 import { takesSql } from './seats-taken.ts'
 import { byThemselves, lastSeatChange } from './seat-record.ts'
 import { placeJob } from '../jobs/place.ts'
 import { roleJob } from '../hub/game-role.ts'
-import { rearm, rearmStatement } from '../jobs/arm.ts'
+import { rearm } from '../jobs/arm.ts'
 import { campaignTarget, track } from '../obs/funnel.ts'
-import { circleIsStaging } from '../projection/staging.ts'
 import { circleOf } from '../circles/index.ts'
-import { cmsGame } from '../cms/content.ts'
-import { campaignWordsOf } from '../cms/game-words.ts'
+import { gameWordsOf } from '../cms/game-words.ts'
 import type { PersonId } from '../people.ts'
-import type { Site } from '../sites.ts'
+import type { Site } from '../sites/index.ts'
 
 /**
  * A table's invite link: `kith.town/invite/<code>`. Whoever runs the table
@@ -110,18 +107,6 @@ async function liveCode(env: Env, campaignId: string): Promise<string | undefine
   return row?.code
 }
 
-/**
- * Whether a table may have an invite link: any but a test (its own flag
- * or its circle's), since a test table is only its circle's GM's.
- */
-export async function takesInvites(
-  env: Env,
-  campaign: { staging: number; circleId: string | null }
-): Promise<boolean> {
-  if (campaign.staging === 1) return false
-  return !(await circleIsStaging(env, circleOf(campaign)))
-}
-
 /** What an invite opens onto, or why it opens onto nothing. */
 export type InviteTarget =
   | {
@@ -134,7 +119,7 @@ export type InviteTarget =
   | { ok: false; why: Refusal }
 
 /** Why an invite seats nobody: see `INVITE_REFUSALS`. */
-export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'left'
+export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed'
 
 /** The table a code seats people at, as its page shows it before anybody joins. */
 export async function inviteTarget(env: Env, code: string): Promise<InviteTarget> {
@@ -146,15 +131,13 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
       id: schema.campaigns.id,
       name: schema.campaigns.name,
       state: schema.campaigns.state,
-      staging: schema.campaigns.staging,
       circleId: schema.campaigns.circleId
     })
     .from(schema.campaignInvites)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.campaignInvites.campaignId))
     .where(and(eq(schema.campaignInvites.code, code), isNull(schema.campaigns.offAt)))
     .get()
-  // To anybody holding its link, a test table isn't there.
-  if (!row || !(await takesInvites(env, row))) return { ok: false, why: 'unknown' }
+  if (!row) return { ok: false, why: 'unknown' }
   if (row.revokedAt !== null) return { ok: false, why: 'revoked' }
   if (row.state === 'CONCLUDED') return { ok: false, why: 'ended' }
   const gm = await d
@@ -177,7 +160,7 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
 
 /** What an invite's page says before anybody joins: never who plays, or where. */
 export interface InviteFacts {
-  /** What it plays, as its page or its circle's games name it. */
+  /** What it plays, as its page names it. */
   game: string | null
   /** Its regular time, when it has one. */
   when: { startsAt: number; intervalWeeks: number } | null
@@ -194,16 +177,14 @@ export async function inviteFacts(
   campaignId: string,
   userId: PersonId | undefined
 ): Promise<InviteFacts | undefined> {
-  const { campaigns, campaignMembers, games, signups } = schema
+  const { campaigns, campaignMembers, signups } = schema
   const d = db(env)
   const row = await d
     .select({
       campaign: campaigns,
-      gameName: games.name,
       takes: sql<number | null>`${sql.raw(takesSql('campaigns.id'))}`
     })
     .from(campaigns)
-    .leftJoin(games, eq(games.id, campaigns.gameId))
     .where(eq(campaigns.id, campaignId))
     .get()
   if (!row) return undefined
@@ -238,12 +219,12 @@ export async function inviteFacts(
   const seatsLeft = takes === null ? null : Math.max(0, takes - taken)
   const claim = claims.find(one => one.userId === userId)
   const seated = userId !== undefined && seats.some(seat => seat.userId === userId)
-  const words = await campaignWordsOf(env, await cmsGame(env, campaignId), campaign)
+  const words = await gameWordsOf(env, campaign)
   // The next one, not the first: a reader's clocks may change on other days than the campaign's.
   const startsAt = nextEvening(campaign, await campaignZone(env, campaign))?.startsAt
   const { intervalWeeks } = campaign
   return {
-    game: words.system ?? row.gameName,
+    game: words.system,
     when: startsAt !== undefined && intervalWeeks ? { startsAt, intervalWeeks } : null,
     seatsLeft,
     joining: seatsLeft !== 0 ? 'seat' : forming ? 'waitlist' : 'full',
@@ -298,16 +279,14 @@ export async function redeemInvite(env: Env, code: string, userId: PersonId): Pr
 
 /**
  * Take `userId` onto a table as a player, as following its invite does (the
- * rules above), and as an ask to join does once it is let in (`answerAsk`). Also how a
- * linked game site's own invite seats its player on
- * the Kith table (the gateway's `PUT /campaigns/{id}/seat`): the site's
- * invite is its GM's say-so as Kith's link is.
+ * rules above), and as an ask to join does once it is let in (`answerAsk`). Also how somebody
+ * who follows an invite on a linked game site joins here (`src/sites/asks.ts`).
  */
 export async function joinAsPlayer(
   env: Env,
   table: { campaignId: string; state: string },
   userId: PersonId,
-  ...rest: [stillOpen?: StillOpen, from?: From]
+  ...rest: [stillOpen?: StillOpen, from?: Site]
 ): Promise<Redeemed> {
   const joined = await takeSeat(env, table, userId, ...rest)
   // In it already: whatever they are still to be told of that stands.
@@ -324,20 +303,14 @@ export async function joinAsPlayer(
 /** Asked again before a retry: why the way in no longer opens, if it doesn't. */
 type StillOpen = () => Promise<Refusal | undefined>
 
-/**
- * The game site that seats them, and whether they followed its invite just
- * now: a page opened there by somebody it still seats is no wish to be back.
- * Unset by a site that can't say yet, it is one if Kith still has to take them off it.
- */
-type From = { site: Site; invited: boolean | undefined }
-
 /** `joinAsPlayer`, leaving an ask of theirs to whoever is answering it. */
 export async function takeSeat(
   env: Env,
   table: { campaignId: string; state: string },
   userId: PersonId,
   stillOpen: StillOpen = async () => undefined,
-  from?: From
+  /** The game site they followed its invite on. */
+  from?: Site
 ): Promise<Redeemed> {
   const target = table
   const campaignId = table.campaignId
@@ -352,21 +325,15 @@ export async function takeSeat(
       )
     )
     .get()
-  const asked = !from || from.invited === true
-  // On it already, and asking again: a site they left since, unheard here, has them back.
-  const already = async (): Promise<Extract<Redeemed, { ok: true }>> => {
-    if (asked) await asksForSeat(d, campaignId, userId)
-    return { ok: true, campaignId, outcome: 'already' }
-  }
-  if (seat) return already()
+  if (seat) return { ok: true, campaignId, outcome: 'already' }
   // Taken off by somebody else stands, but for a site's own invite after its own GM did it.
   const last = await lastSeatChange(env, campaignId, userId)
-  const takenOff = last?.action === 'member.remove'
-  if (takenOff && !byThemselves(last, userId) && !(from && last.via === from.site))
+  if (
+    last?.action === 'member.remove' &&
+    !byThemselves(last, userId) &&
+    !(from && last.via === from)
+  )
     return { ok: false, why: 'removed' }
-  const opened =
-    from && (from.invited ?? !(await seatedOnSites(env, campaignId, userId, from.site))) === false
-  if (takenOff && opened) return { ok: false, why: 'left' }
   const running = target.state !== 'FORMING'
   if (running && (await full(env, campaignId))) return { ok: false, why: 'full' }
 
@@ -384,11 +351,13 @@ export async function takeSeat(
       .get()
     // Interested holds no place: following an invite is asking for one.
     if (claim?.state === 'interested') await leaveForming(env, campaignId, userId)
-    const outcome = await joinForming(env, campaignId, userId, 'seat', asked)
-    if (outcome === 'unchanged') {
-      const on = await already()
-      return claim?.state === 'waitlisted' ? { ...on, outcome: 'waitlisted' } : on
-    }
+    const outcome = await joinForming(env, campaignId, userId)
+    if (outcome === 'unchanged')
+      return {
+        ok: true,
+        campaignId,
+        outcome: claim?.state === 'waitlisted' ? 'waitlisted' : 'already'
+      }
     // Started a moment ago: it seats people on its roster now, below.
     if (outcome === 'not-forming') {
       // It moved on a moment ago: read where to, and seat as that table does now.
@@ -414,11 +383,8 @@ export async function takeSeat(
     return { ok: true, campaignId, outcome }
   }
 
-  // Armed first, so its other linked game sites hear of the seat whatever becomes of this request.
-  await d.batch([
-    rearmStatement(d, [placeJob(userId, campaignId, 'counted')]),
-    ...(asked ? [asksForSeat(d, campaignId, userId)] : [])
-  ])
+  // Armed first, so what follows from the seat does whatever becomes of this request.
+  await rearm(d, [placeJob(userId, campaignId)])
   if (!(await takeRosterSeat(env, campaignId, userId, from ? 'site' : 'invite'))) {
     const raced = await d
       .select({ role: schema.campaignMembers.role })
@@ -448,7 +414,7 @@ export async function takeRosterSeat(
   env: Env,
   campaignId: string,
   userId: PersonId,
-  /** Whose invite it was, Kith's or the game site's: kept in the audit row (`src/site-gone.ts`). */
+  /** Whose invite it was, Kith's or the game site's: kept in the audit row (`src/sites/gone.ts`). */
   via: 'invite' | 'site' = 'invite',
   /** Only while they are still signed up In: a place turned into a seat. */
   fromSignup = false
@@ -500,6 +466,5 @@ export const INVITE_REFUSALS = {
   revoked: 'That invite link was replaced. Ask the GM for the new one.',
   ended: 'That campaign has ended, so it isn’t taking players.',
   full: 'That campaign is full. Ask the GM whether a seat opens up.',
-  removed: 'You were taken off that campaign. Ask the GM if you’d like back on.',
-  left: 'You left that campaign. Follow an invite to play in it again.'
+  removed: 'You were taken off that campaign. Ask the GM if you’d like back on.'
 } as const

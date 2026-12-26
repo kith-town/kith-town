@@ -1,7 +1,6 @@
 import type { Env, OutboxMessage } from '../env.ts'
 import { projectDiscordEvent, unprojectOrphanedEvent } from '../discord/events.ts'
 import { isProjectable, loadProjectionTarget, type ProjectionTarget } from '../projection/target.ts'
-import { publishesEvent } from '../projection/staging.ts'
 import { takesEvent } from '../campaigns/event-cap.ts'
 
 /** `MAX_RETRIES` in cloudflare.config.ts: the first try and this many more. */
@@ -77,15 +76,6 @@ export async function project(body: OutboxMessage, env: Env): Promise<void> {
   if (!retracting && !isProjectable(target)) return
   // Its campaign was hidden and shows again: this take-down, late or retried, is void.
   if ('hidden' in body && isProjectable(target) && target.session.state !== 'CANCELLED') return
-  // A test game keeps off the server's event list (src/projection/staging.ts).
-  // Deletes still pass, for the same reason as above.
-  if (!retracting && !publishesEvent(target)) {
-    // It met in its voice channel and no longer does: the event it had there comes down.
-    if (target.session.discordEventId)
-      await projectDiscordEvent(env, target, 'discord.event.delete')
-    return
-  }
-
   await projectDiscordEvent(env, target, body.kind)
 
   // Put back on while its take-down was under way: whatever that took down is wanted.
@@ -104,8 +94,7 @@ async function lateDelete(
   target: ProjectionTarget
 ): Promise<'delete' | 'upsert' | 'leave'> {
   const { session } = target
-  if (session.state === 'CANCELLED' || !isProjectable(target) || !publishesEvent(target))
-    return 'delete'
+  if (session.state === 'CANCELLED' || !isProjectable(target)) return 'delete'
   const now = new Date()
   if (session.startsAt <= Math.floor(now.getTime() / 1000)) return 'leave'
   return (await takesEvent(env, session.id, now)) ? 'upsert' : 'delete'

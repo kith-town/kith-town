@@ -42,7 +42,7 @@ function Known({ overview }: { overview: boolean }) {
   if (!home) return <PlanLine id={slug} />
   const { listing, links } = home
   const where = listing.where === 'voice' ? 'Voice' : listing.where
-  const system = listing.system ?? listing.game?.name
+  const system = listing.system
   const to = { to: '/games/$slug', params: { slug } } as const
   return (
     <>
@@ -111,7 +111,7 @@ function PlanLine({ id }: { id: string }) {
 function CopyInvite({ id }: { id: string }) {
   const link = useInviteLink(id).data
   const [copied, setCopied] = useState(false)
-  // A test campaign, or one Kith.town doesn't run, has none.
+  // One Kith.town doesn't run has none.
   if (!link) return null
   const copy = async () => {
     try {

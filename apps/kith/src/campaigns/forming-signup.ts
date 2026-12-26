@@ -7,15 +7,14 @@ import { circleOf } from '../circles/index.ts'
 import { inviteJob } from '../jobs/invite.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob, placeJobsOf } from '../jobs/place.ts'
-import { toldOnSites } from './claims.ts'
-import { asksForSeat } from './seat-asks.ts'
+import { isAtTable } from './claims.ts'
 import { takesSql } from './seats-taken.ts'
 import { backOnIt, comesOff } from './seat-record.ts'
 
 /**
  * Taking a seat at a campaign that is still forming, from the site.
  *
- * The same shape as a game day's claim (`src/game-days/signups.ts`): the seat
+ * The seat
  * or the queue is decided by SQLite inside the INSERT, so two people pressing
  * for the last seat cannot both get it. A campaign with no capacity seats
  * everyone. `accepted()` in `lifecycle.ts` takes only `in` when the campaign
@@ -36,9 +35,7 @@ export async function joinForming(
   env: Env,
   campaignId: string,
   userId: PersonId,
-  prefer: 'seat' | 'waitlist' = 'seat',
-  /** Not when they only opened their page on a game site that seats them. */
-  asked = true
+  prefer: 'seat' | 'waitlist' = 'seat'
 ): Promise<FormingOutcome> {
   const campaign = await formingCampaign(env, campaignId)
   if (!campaign) return 'no-such-campaign'
@@ -76,11 +73,9 @@ export async function joinForming(
         updatedAt: sql`(unixepoch())`
       }
     })
-  // Its player from now on, if it is a seat: on its linked game sites too.
   await d.batch([
     signedUp,
-    rearmStatement(d, [placeJob(userId, campaignId, 'counted')]),
-    ...(asked ? [asksForSeat(d, campaignId, userId)] : []),
+    rearmStatement(d, [placeJob(userId, campaignId)]),
     ...(await backOnIt(env, d, campaignId, userId))
   ])
 
@@ -112,7 +107,7 @@ export async function leaveForming(
 
   // Interest they withdraw is no leaving: a place they gave up before was told of then.
   const comesOffIt = existing.state !== 'interested' || by?.actor !== userId
-  const told = comesOffIt && (await toldOnSites(env, campaignId, userId))
+  const told = comesOffIt && (await isAtTable(env, campaignId, userId))
   const d = db(env)
   const recorded =
     by !== null && comesOffIt
@@ -164,9 +159,8 @@ export async function leaveForming(
       ),
     ...recorded,
     forgetPlace(d, campaignId, userId),
-    // Off its linked game sites too, for one who had a seat.
     ...(told
-      ? [rearmStatement(d, [placeJob(userId, campaignId, 'gaveUp')])]
+      ? [rearmStatement(d, [placeJob(userId, campaignId)])]
       : // Out of the queue: an invite to the server goes if this was all they had there.
         existing.state === 'waitlisted'
         ? [rearmStatement(d, [inviteJob(userId, circleOf(campaign))])]

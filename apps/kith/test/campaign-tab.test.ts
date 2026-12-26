@@ -4,8 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
-import type { PersonId } from '../src/people.ts'
-import { moveTable } from '../src/circles/move.ts'
 import { resetSettings } from './reset-settings.ts'
 import { api, as } from './helpers.ts'
 import { bothIds } from './rows.ts'
@@ -36,7 +34,6 @@ beforeEach(async () => {
     'signups',
     'campaign_members',
     'campaigns',
-    'games',
     'sign_in_sessions',
     'sign_in_accounts',
     'users',
@@ -60,12 +57,6 @@ beforeEach(async () => {
       .insert(schema.users)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
-  await db(env)
-    .insert(schema.games)
-    .values([
-      { id: 'mothership', name: 'Mothership', circleId: FIRST_CIRCLE_ID },
-      { id: 'theirs', name: 'Theirs', circleId: 'second' }
-    ])
   await db(env)
     .insert(schema.campaigns)
     .values([
@@ -137,31 +128,10 @@ describe("a campaign's Campaign tab", () => {
     expect((await cleared.json()) as Plan).toMatchObject({ quorum: 3, system: null })
   })
 
-  it('lets go of a game picked from its circle’s old list, but not of its length', async () => {
-    await env.DB.prepare(
-      "UPDATE games SET default_duration_minutes = 200 WHERE id = 'mothership'"
-    ).run()
-    await env.DB.prepare(
-      "UPDATE campaigns SET game_id = 'mothership' WHERE id = 'hollowmere'"
-    ).run()
-    const before = await api('GET', '/campaigns/hollowmere/plan', await as('gm-1'))
-    expect((await before.json()) as Plan).toMatchObject({ system: 'Mothership' })
-    const cleared = await api('PATCH', '/campaigns/hollowmere', await as('gm-1'), { system: null })
-    expect((await cleared.json()) as Plan).toMatchObject({ system: null, usualMinutes: 200 })
-  })
-
-  it('keeps the name of that game when it moves to another circle', async () => {
-    await env.DB.prepare("UPDATE campaigns SET game_id = 'theirs' WHERE id = 'elsewhere'").run()
-    expect(await moveTable(env, 'elsewhere', FIRST_CIRCLE_ID, 'owner-2' as PersonId)).toBe('moved')
-    const plan = await api('GET', '/campaigns/elsewhere/plan', await as('owner-1'))
-    expect((await plan.json()) as Plan).toMatchObject({ system: 'Theirs' })
-  })
-
-  it('keeps its Discord channels, role and test flag for whoever runs its circle', async () => {
+  it('keeps its Discord channels and role for whoever runs its circle', async () => {
     for (const edit of [
       { discordChannelId: '123456789012345678' },
-      { discordRoleId: '123456789012345678' },
-      { staging: true }
+      { discordRoleId: '123456789012345678' }
     ]) {
       expect((await api('PATCH', '/campaigns/hollowmere', await as('gm-1'), edit)).status).toBe(403)
     }

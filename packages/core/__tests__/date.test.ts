@@ -1,13 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import {
-  localDay,
-  longDay,
-  readerDay,
-  sessionDay,
-  sessionHour,
-  sessionWhen,
-  zoneLabel
-} from '../src/index'
+import { localDay, longDay, readerDay, zoneLabel } from '../src/index'
 
 describe('longDay', () => {
   test('writes the day, the month in words and the year', () => {
@@ -40,27 +32,6 @@ test('a time zone is its city, with its offset on that day', () => {
   expect(zoneLabel('America/Indiana/Knox', winter)).toBe('Knox, Indiana (GMT-6)')
 })
 
-describe('session dates', () => {
-  const options = { locale: 'en-US', timeZone: 'America/New_York' }
-  const at = Date.UTC(2026, 11, 26, 0) / 1000
-  // Intl may put a narrow space before PM.
-  const plain = (words: string): string => words.replace(/\s/g, ' ')
-
-  test('one way each for a day, an hour and both', () => {
-    expect(sessionDay(at, options)).toBe('Fri, Dec 25')
-    expect(plain(sessionHour(at, options))).toBe('7:00 PM')
-    expect(plain(sessionWhen(at, options))).toBe('Fri, Dec 25, 7:00 PM')
-  })
-
-  test('a near day by its name, by the calendar where the reader is', () => {
-    const near = { ...options, today: 'Today', tomorrow: 'Tomorrow' }
-    const say = (now: number): string => plain(sessionWhen(at, { ...near, now: new Date(now) }))
-    expect(say(Date.UTC(2026, 11, 25, 4, 59))).toBe('Tomorrow, 7:00 PM')
-    expect(say(Date.UTC(2026, 11, 25, 5, 1))).toBe('Today, 7:00 PM')
-    expect(say(Date.UTC(2026, 11, 20))).toBe('Fri, Dec 25, 7:00 PM')
-  })
-
-  test('localDay is the day where the person is', () => {
-    expect(localDay(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05')
-  })
+test('localDay is the day where the person is', () => {
+  expect(localDay(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05')
 })

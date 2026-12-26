@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, asc, desc, eq, lt, or, sql } from 'drizzle-orm'
+import { and, desc, eq, lt, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID, HOME_CIRCLE } from '../circles/index.ts'
@@ -123,7 +123,6 @@ function ofCircle(circleId: string) {
   const a = schema.auditLog
   return sql`(
     (${a.targetType} = 'campaign' AND ${a.targetId} IN (SELECT id FROM campaigns WHERE coalesce(circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
-    OR (${a.targetType} = 'game' AND ${a.targetId} IN (SELECT id FROM games WHERE coalesce(circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
     OR (${a.targetType} = 'session' AND ${a.targetId} IN (
       SELECT sessions.id FROM sessions JOIN campaigns ON sessions.campaign_id = campaigns.id
       WHERE coalesce(campaigns.circle_id, ${FIRST_CIRCLE_ID}) = ${circleId}))
@@ -151,31 +150,4 @@ function decode(cursor: string | undefined): { createdAt: number; id: string } |
   const createdAt = Number(cursor.slice(0, dot))
   if (!Number.isInteger(createdAt)) return undefined
   return { createdAt, id: cursor.slice(dot + 1) }
-}
-
-/** Everybody who has ever appeared in the log, for the actor filter. */
-export async function auditActors(env: Env): Promise<{ userId: PersonId; name: string }[]> {
-  const rows = await db(env)
-    .selectDistinct({
-      userId: schema.auditLog.actorUserId,
-      username: schema.users.username,
-      globalName: schema.users.globalName
-    })
-    .from(schema.auditLog)
-    .leftJoin(schema.users, eq(schema.auditLog.actorUserId, schema.users.id))
-    .orderBy(asc(schema.auditLog.actorUserId))
-    .all()
-
-  return rows
-    .filter((row): row is typeof row & { userId: PersonId } => row.userId !== null)
-    .map(row => ({ userId: row.userId, name: row.globalName ?? row.username ?? row.userId }))
-}
-
-/** Exported so the route can count without paging. */
-export function auditCount(env: Env): Promise<number> {
-  return db(env)
-    .select({ n: sql<number>`count(*)` })
-    .from(schema.auditLog)
-    .get()
-    .then(row => row?.n ?? 0)
 }

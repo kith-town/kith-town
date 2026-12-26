@@ -262,12 +262,6 @@ export interface HandOffConfig {
    */
   providers?: Readonly<Partial<Record<'discord' | 'google', string>>> | undefined
   /**
-   * On the central site: the sibling's pages its relayed emails link to, given
-   * `?token=`: `signIn` confirms an address (by signing in there with it),
-   * `reset` sets a new password. Default `/sign-in/` and `/reset-password/`.
-   */
-  relayPages?: Readonly<{ signIn: string; reset: string }> | undefined
-  /**
    * On the central site: each sibling's name as its players know it, by its
    * key in `sites` (`{ su: 'SalvageUnion.io' }`). An email it asked for then
    * names it first, and this site only as the one that keeps the account.
@@ -355,17 +349,6 @@ export interface AuthConfig {
    * claimed by someone else before its owner first signs in.
    */
   claimWaiting?: boolean | undefined
-  /**
-   * Whose callback Discord returns to (`AUTH_CALLBACK_ORIGIN`), when it is not
-   * this origin's: a preview build's round trip goes through it.
-   */
-  callbackOrigin?: string | undefined
-  /**
-   * The host suffix of the site's preview builds, beginning with `-` or `.`,
-   * on a domain only the site can serve (`-su-srd.example.workers.dev`). A
-   * callback hands a round trip on only to one DNS label followed by exactly this.
-   */
-  previewSuffix?: string | undefined
   /**
    * The test seam (`paths.testSignIn`): accounts by email and password, with
    * no Discord. Needs `TEST_SIGN_IN_SQL`'s columns. Never on in production.

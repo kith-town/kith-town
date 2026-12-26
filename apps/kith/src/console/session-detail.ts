@@ -62,7 +62,6 @@ export interface SessionDetail {
   placeSaid: boolean
   voiceChannelId: string | null
   campaignId: string | null
-  gameDayId: string | null
   quorum: Quorum
   roster: RosterEntry[]
   /** A link to the thread, or nothing. Never a reason to call Discord. */
@@ -117,7 +116,6 @@ export async function sessionDetail(
     // Its place typed over on a calendar, it keeps the channel's id and no longer meets there.
     voiceChannelId: session.locationType === 'voice' ? session.discordVoiceChannelId : null,
     campaignId: session.campaignId,
-    gameDayId: session.gameDayId,
     quorum: quorumOf(target, rows),
     roster: await rosterFor(env, sessionId, rows),
     threadUrl:

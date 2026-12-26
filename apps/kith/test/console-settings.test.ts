@@ -85,10 +85,10 @@ describe('the allow-list', () => {
     const res = await put(SETTING_KEYS.guildId, 'g2')
 
     // Every id in the database belongs to the guild it names. This is a
-    // migration, and `scripts/adopt-ids.ts` owns it.
+    // migration, done by hand.
     expect(res.status).toBe(400)
     expect((await res.json()) as { error: { message: string } }).toMatchObject({
-      error: { message: expect.stringContaining('adopt-ids') }
+      error: { message: expect.stringContaining('done by hand') }
     })
     expect(await getSetting(env, SETTING_KEYS.guildId, FIRST_CIRCLE_ID)).toBe('g1')
   })

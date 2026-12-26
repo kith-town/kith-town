@@ -1,11 +1,9 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Env, OutboxMessage } from '../src/env.ts'
 import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
 import { inboxOf } from '../src/api/v1/inbox.ts'
-import { switchOff, switchOn } from '../src/privacy/switch-off.ts'
-import { answerGone, letGoAgain } from '../src/site-gone.ts'
-import { tellSites } from '../src/site-shown.ts'
+import { answerGone, letGoAgain } from '../src/sites/gone.ts'
 import { api, as } from './helpers.ts'
 import { makeGm } from './gm.ts'
 import { outboxInto } from './outbox.ts'
@@ -15,19 +13,20 @@ const GM = '111111111111111111'
 const PLAYER = '222222222222222222'
 const NOW = Math.floor(Date.now() / 1000)
 
-let shown: ReturnType<typeof vi.fn>
-let elsewhere: string | null
-let linked: () => Promise<boolean>
 const bindings = () =>
   ({
     ...env,
-    SALVAGEUNION: {
-      shown,
-      linked: () => linked(),
-      seated: async () => ({ seated: false, gm: null })
-    },
-    DUALITY_TOWN: { shown, seated: async () => ({ seated: false, gm: elsewhere }) }
+    SALVAGEUNION: {},
+    DUALITY_TOWN: {}
   }) as unknown as Env
+
+const linkTo = (site: string) =>
+  env.DB.prepare(
+    `INSERT INTO site_links (id, campaign_id, site, site_campaign_id, gm_user_id, number)
+       VALUES (?1, 'mine', ?1, 'x1', ?2, 1)`
+  )
+    .bind(site, GM)
+    .run()
 
 const state = (id = 'mine') =>
   env.DB.prepare('SELECT state FROM campaigns WHERE id = ?')
@@ -36,12 +35,9 @@ const state = (id = 'mine') =>
     .then(row => row?.state)
 
 beforeEach(async () => {
-  shown = vi.fn(async () => ({ ok: true }))
-  elsewhere = null
-  linked = async () => false
   for (const table of [
     'site_gone',
-    'site_shown',
+    'site_links',
     'jobs',
     'audit_log',
     'sessions',
@@ -107,9 +103,9 @@ describe('a campaign deleted on its game site', () => {
     await put('duality-town')
     expect(await left('keep')).toBe('Brick')
     await put('salvageunion')
-    linked = async () => true
+    await linkTo('salvageunion')
     expect(await left('keep')).toBe('Brick')
-    linked = async () => false
+    await env.DB.prepare('DELETE FROM site_links').run()
     expect(await left('keep')).toBeNull()
     // One of the other site's, deleted first, waits for the same answer; one saved since stays.
     await put('salvageunion')
@@ -143,9 +139,8 @@ describe('a campaign deleted on its game site', () => {
       "INSERT INTO links (id, target_type, target_id, label, url) VALUES ('l', 'campaign', 'mine', 'SU', 'https://salvageunion.io/')"
     ).run()
     for (const [kind, campaignId] of [
-      ['site.seat', 'mine'],
       ['campaign.place', 'mine'],
-      ['site.seat', 'another']
+      ['campaign.place', 'another']
     ])
       await env.DB.prepare(
         'INSERT INTO jobs (id, kind, payload, run_at, idempotency_key) VALUES (?1, ?2, ?3, 9999999999, ?1)'
@@ -155,7 +150,7 @@ describe('a campaign deleted on its game site', () => {
     expect(await gone()).toBe('removed')
     expect((await env.DB.prepare('SELECT * FROM links').all()).results).toEqual([])
     expect((await env.DB.prepare('SELECT id FROM jobs').all()).results).toEqual([
-      { id: 'site.seat:another' }
+      { id: 'campaign.place:another' }
     ])
   })
 
@@ -206,7 +201,7 @@ describe('a campaign deleted on its game site', () => {
 
   it('is left alone for anybody who does not run it, or while the other site plays it', async () => {
     expect(await gone(PLAYER)).toBe('kept')
-    elsewhere = GM
+    await linkTo('duality-town')
     expect(await gone()).toBe('kept')
     expect(await state()).toBe('RUNNING')
     expect((await inboxOf(env, GM, new Date())).items).toEqual([])
@@ -267,39 +262,5 @@ describe('a campaign deleted on its game site', () => {
     expect((await answer(GM, 'keep')).status).toBe(200)
     expect(await state()).toBe('RUNNING')
     expect((await inboxOf(env, GM, new Date())).items).toEqual([])
-  })
-})
-
-describe('telling the sites what is hidden', () => {
-  const later = (minutes: number) => new Date(Date.now() + minutes * 60_000)
-
-  it('hides a switched off GM’s campaign on each once, and shows it again', async () => {
-    await tellSites(bindings(), new Date())
-    expect(shown).not.toHaveBeenCalled()
-    await switchOff(env, GM, new Date())
-    await tellSites(bindings(), new Date())
-    await tellSites(bindings(), later(60))
-    expect(shown.mock.calls).toEqual(Array(2).fill([{ kithCampaignId: 'mine', shown: false }]))
-    shown.mockClear()
-    await switchOn(env, GM)
-    await tellSites(bindings(), new Date())
-    await tellSites(bindings(), later(60))
-    expect(shown.mock.calls).toEqual(Array(2).fill([{ kithCampaignId: 'mine', shown: true }]))
-  })
-
-  it('asks a site that did not answer again, and puts right one it may have missed', async () => {
-    shown.mockRejectedValue(new Error('no such method'))
-    await switchOff(env, GM, new Date())
-    await tellSites(bindings(), new Date())
-    await tellSites(bindings(), later(1))
-    expect(shown).toHaveBeenCalledTimes(2)
-    await tellSites(bindings(), later(11))
-    expect(shown).toHaveBeenCalledTimes(4)
-    // Gone from Kith while hidden there: shown again.
-    shown.mockClear()
-    shown.mockResolvedValue({ ok: true })
-    await env.DB.prepare('DELETE FROM campaigns').run()
-    await tellSites(bindings(), later(12))
-    expect(shown.mock.calls).toEqual(Array(2).fill([{ kithCampaignId: 'mine', shown: true }]))
   })
 })

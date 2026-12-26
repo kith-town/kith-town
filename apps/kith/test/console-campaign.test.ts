@@ -68,7 +68,6 @@ beforeEach(async () => {
     'signups',
     'sessions',
     'campaigns',
-    'games',
     'sign_in_sessions',
     'sign_in_accounts',
     'users',

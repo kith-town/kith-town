@@ -223,7 +223,7 @@ describe('player DMs', () => {
     expect(dms).toHaveLength(3)
   })
 
-  it('skip a player who said no on Account, and every player of a test campaign', async () => {
+  it('skip a player who said no on Account', async () => {
     await env.DB.prepare("UPDATE campaigns SET player_dms = 1 WHERE id = 'umbra'").run()
     expect((await call('PUT', '/api/v1/me/dms', ADA, { botDms: false })).status).toBe(200)
     expect(await (await call('GET', '/api/v1/me/dms', ADA)).json()).toEqual({
@@ -231,16 +231,6 @@ describe('player DMs', () => {
       always: false
     })
     expect(await remind()).toEqual([BEA])
-
-    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'umbra'").run()
-    expect(
-      await dmPlayers(testEnv(), {
-        campaignId: 'umbra',
-        targetId: 's2',
-        label: 'day-of-dm:2',
-        content: 'x'
-      })
-    ).toEqual([])
   })
 
   it('go on past a player Discord refuses, then fail so the retry reaches only them', async () => {
@@ -305,12 +295,8 @@ describe("a campaign's public calendar feed", () => {
     expect(body).not.toContain('Ada’s flat')
   })
 
-  it('is a bare 404 for a members-only or test campaign', async () => {
+  it('is a bare 404 for a members-only campaign', async () => {
     await env.DB.prepare("UPDATE campaigns SET visibility = 'members' WHERE id = 'umbra'").run()
-    expect((await call('GET', '/ics/table/umbra.ics')).status).toBe(404)
-    await env.DB.prepare(
-      "UPDATE campaigns SET visibility = 'public', staging = 1 WHERE id = 'umbra'"
-    ).run()
     expect((await call('GET', '/ics/table/umbra.ics')).status).toBe(404)
     expect((await call('GET', '/ics/table/umbra')).status).toBe(404)
   })

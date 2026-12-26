@@ -1,7 +1,7 @@
 import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
-import { and, eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { circleOf } from '../../circles/index.ts'
 import { claimedElsewhere } from '../../circles/discord-ids.ts'
 import { isProjectable } from '../../projection/target.ts'
@@ -16,18 +16,17 @@ import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../../db/settings.ts'
 import type { Env } from '../../env.ts'
 import { organiserSeenIn } from '../../hub/organiser-seen.ts'
 import { canAct } from '../../hub/visibility.ts'
-import { GAME_WORD_LIMITS, WordsConflict, gameWordsOf, putGameWords } from '../../cms/game-words.ts'
+import { GAME_WORD_LIMITS, gameWordsOf, putGameWords } from '../../cms/game-words.ts'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
-import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { syncSitesAfter } from '../../site-seats.ts'
+import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { CampaignPlan } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
 import { circleToRun } from './circle-routes.ts'
 import { ADDED_TITLE_MAX, addSession, usualMinutes } from '../../sessions/add.ts'
 import { placesFor, type Places } from '../../sessions/places.ts'
 import type { Place } from '../../sessions/add.ts'
-import { tablesToLink } from '../../site-campaigns.ts'
-import { makingOn } from '../../site-making.ts'
+import { tablesToLink } from '../../sites/campaigns.ts'
+import { makingOn } from '../../sites/making.ts'
 import { MoveRefused, moveTable } from '../../circles/move.ts'
 
 /**
@@ -41,7 +40,7 @@ import { MoveRefused, moveTable } from '../../circles/move.ts'
  * voice channel and its test flag, stays with whoever runs the circle: a GM
  * of one table must not point it at another table's channel.
  */
-const WIRING = ['discordChannelId', 'discordRoleId', 'discordVoiceChannelId', 'staging'] as const
+const WIRING = ['discordChannelId', 'discordRoleId', 'discordVoiceChannelId'] as const
 export const SNOWFLAKE = z.string().regex(/^\d{15,21}$/, 'a Discord id')
 /** The game a campaign plays, in its GM's words. */
 export const System = z.string().trim().max(GAME_WORD_LIMITS.system).openapi({
@@ -113,10 +112,7 @@ const CampaignEdit = z
       .openapi({ description: 'Only whoever runs its circle.' }),
     discordVoiceChannelId: SNOWFLAKE.nullable()
       .optional()
-      .openapi({ description: 'Only whoever runs its circle.' }),
-    staging: z.boolean().optional().openapi({
-      description: 'Only whoever runs its circle, and only before it has sessions or polls.'
-    })
+      .openapi({ description: 'Only whoever runs its circle.' })
   })
   .strict()
 
@@ -301,22 +297,6 @@ export async function placeAsked(
     : 'Kith.town can’t find that voice channel for this campaign.'
 }
 
-/**
- * Said in its GM's words, a campaign's game is no longer the one picked from its circle's old list,
- * whose name would show again wherever theirs is empty. It keeps the length it took from that one.
- */
-async function leaveCatalog(env: Env, { id, gameId }: { id: string; gameId: string | null }) {
-  if (gameId === null) return
-  const { campaigns } = schema
-  await db(env)
-    .update(campaigns)
-    .set({
-      gameId: null,
-      durationMinutes: sql`coalesce(${campaigns.durationMinutes}, (SELECT default_duration_minutes FROM games WHERE id = ${gameId}))`
-    })
-    .where(and(eq(campaigns.id, id), eq(campaigns.gameId, gameId)))
-}
-
 /** The plan, read afresh, as `CampaignPlan` says it, so a wider row can't leak a field. */
 export async function planOf(
   env: Env,
@@ -339,8 +319,8 @@ export async function planOf(
   return CampaignPlan.parse({
     ...page,
     circleId,
-    system: system ?? page.gameName,
-    usualMinutes: await usualMinutes(env, campaign),
+    system,
+    usualMinutes: usualMinutes(campaign),
     // Of those played, only the last one says how soon the next can be: and, played out of turn, the last numbered before it.
     regular: {
       made,
@@ -364,9 +344,7 @@ export async function planOf(
     playerDms: campaign.playerDms === 1,
     acceptingSignups: campaign.acceptingSignups === 1,
     publicFeed:
-      campaign.visibility === 'public' && campaign.staging === 0
-        ? `${CURRENT_ORIGIN}/ics/table/${campaign.id}.ics`
-        : null,
+      campaign.visibility === 'public' ? `${CURRENT_ORIGIN}/ics/table/${campaign.id}.ics` : null,
     locationType: campaign.locationType,
     usualPlace: campaign.usualPlace,
     colour: campaign.colour,
@@ -384,16 +362,9 @@ function plan(c: Context<V1Env>, found: CampaignPlan | undefined) {
   return found ? c.json(found, 200) : refuse(c, 'not_found', NOT_YOURS)
 }
 
-/** Whoever joined its roster just now is at its linked game sites' campaigns too, at once. */
-export function seatOnSites(c: Context<V1Env>, campaignId: string, joined: string[]) {
-  const keepAlive = keepAliveOf(c)
-  if (keepAlive) for (const player of joined) syncSitesAfter(c.env, campaignId, player, keepAlive)
-}
-
 /** Starts it, if what was just done gave it its first regular session (`beginAfter`). */
 async function begin(c: Context<V1Env>, campaignId: string, actor: PersonId) {
   const begun = await beginAfter(c.env, campaignId, actor)
-  if (begun) seatOnSites(c, campaignId, begun.joined)
 }
 
 export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
@@ -418,7 +389,7 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       return refuse(
         c,
         'forbidden',
-        'Only the circle’s GM can change its Discord channels, its role or whether it is a test.'
+        'Only the circle’s GM can change its Discord channels or its role.'
       )
     }
     // A table's channels and role are its own circle's, never another circle's. Only the ids this edit changes are asked.
@@ -441,12 +412,8 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
         userId,
         MOVING[sessionsMade]
       )
-      if (system !== undefined) {
-        await putGameWords(c.env, campaign, { system }, userId)
-        await leaveCatalog(c.env, campaign)
-      }
+      if (system !== undefined) await putGameWords(c.env, campaign, { system }, userId)
     } catch (error) {
-      if (error instanceof WordsConflict) return refuse(c, 'conflict', error.message)
       if (error instanceof InvalidCampaign) return refuse(c, 'invalid', error.message)
       throw error
     }

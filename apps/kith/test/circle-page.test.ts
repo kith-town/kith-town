@@ -90,52 +90,6 @@ describe('the Circle page', () => {
     expect((await api('GET', '/circles/nowhere/people', await as('owner-1'))).status).toBe(404)
   })
 
-  it('has no way to add or remove people who run it: Kith has only GM and player', async () => {
-    const cookie = await as('owner-1')
-    for (const method of ['PUT', 'DELETE']) {
-      const res = await api(method, `/circles/${FIRST_CIRCLE_ID}/organisers/p-1`, cookie, {})
-      expect(res.status).toBe(409)
-      expect(await db(env).select().from(schema.circleOrganisers).all()).toEqual([])
-    }
-    const stranger = await api(
-      'PUT',
-      `/circles/${FIRST_CIRCLE_ID}/organisers/p-1`,
-      await as('p-1'),
-      {}
-    )
-    expect(stranger.status).toBe(404)
-  })
-
-  it('still answers the old organisers read, in its old shape, for old clients', async () => {
-    const res = await api('GET', `/circles/${FIRST_CIRCLE_ID}/organisers`, await as('owner-1'))
-    expect(res.status).toBe(200)
-    const body = (await res.json()) as People & {
-      organisers: unknown[]
-      candidates: { id: string }[]
-      role: boolean
-    }
-    expect(body.owner?.id).toBe('owner-1')
-    expect(body.organisers).toEqual([])
-    expect(ids(body.candidates).sort()).toEqual(['gm-1', 'p-1'])
-    expect(body.role).toBe(false)
-    expect(
-      (await api('GET', `/circles/${FIRST_CIRCLE_ID}/organisers`, await as('p-1'))).status
-    ).toBe(404)
-  })
-
-  it('grants nothing to a retired organiser row', async () => {
-    await db(env)
-      .insert(schema.circleOrganisers)
-      .values({ circleId: FIRST_CIRCLE_ID, userId: 'p-1' })
-    expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as('p-1'))).status).toBe(
-      404
-    )
-    const me = (await (await api('GET', '/me', await as('p-1'))).json()) as {
-      circles: { id: string; role: string }[]
-    }
-    expect(me.circles.find(c => c.id === FIRST_CIRCLE_ID)?.role).toBe('member')
-  })
-
   it('reads a big circle: more campaigns and people than D1 binds in one statement', async () => {
     const many = Array.from({ length: 220 }, (_, i) => `big-${String(i).padStart(3, '0')}`)
     for (let i = 0; i < many.length; i += 5) {

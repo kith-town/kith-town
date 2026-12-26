@@ -114,7 +114,7 @@ describe('writeScriptHashes', () => {
       `/*\n  Content-Security-Policy: script-src 'self' ${'x'.repeat(1990)}\n`
     )
     writeFileSync(join(out, 'index.html'), '<script>a()</script>')
-    const result = await writeScriptHashes(out, [''], { hashInlineScripts: true })
+    const result = await writeScriptHashes(out, [''])
     expect(result.problems[0]).toContain("over Cloudflare's 2000")
     rmSync(out, { recursive: true, force: true })
   })

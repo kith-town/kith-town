@@ -1,5 +1,5 @@
-// The packages, read from the workspace at build time, so the site lists what
-// the repo publishes and never a hand-kept copy. Each package's card shows its README.
+// The framework's parts and the packages npm has, read from the workspace at build time,
+// so the site never lists a hand-kept copy. Each one's card shows its README.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -11,7 +11,10 @@ const REPO = 'https://github.com/kith-town/kith-town'
 export interface KitPackage {
   /** The folder and the page slug: `ui` for @kithtown/ui. */
   readonly slug: string
+  /** What a site imports it as (`kithtown/ui`), or a published package's own name. */
   readonly name: string
+  /** Whether npm has it: the rest come inside `kithtown`. */
+  readonly published: boolean
   readonly version: string
   readonly description: string
   readonly readme: string
@@ -29,10 +32,11 @@ function load(slug: string): KitPackage | undefined {
   const dir = join(PACKAGES, slug)
   if (!existsSync(join(dir, 'package.json'))) return undefined
   const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Manifest
-  if (manifest.private) return undefined
+  const published = manifest.private !== true
   return {
     slug,
-    name: manifest.name,
+    name: published ? manifest.name : slug === 'core' ? 'kithtown' : `kithtown/${slug}`,
+    published,
     version: manifest.version,
     description: manifest.description ?? '',
     readme: existsSync(join(dir, 'README.md')) ? readFileSync(join(dir, 'README.md'), 'utf8') : '',
@@ -40,7 +44,7 @@ function load(slug: string): KitPackage | undefined {
   }
 }
 
-/** Every public package, @kithtown/core first, then by name. */
+/** Every package in the repo, core first, then by name. */
 export const packages: readonly KitPackage[] = readdirSync(PACKAGES, { withFileTypes: true })
   .filter(entry => entry.isDirectory())
   .map(entry => load(entry.name))

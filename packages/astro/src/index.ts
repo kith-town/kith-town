@@ -645,7 +645,7 @@ export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroI
         }
         if (options.csp?.hashInlineScripts) {
           const rendered = pages.map(({ pathname }) => pathname)
-          const result = await writeScriptHashes(out, rendered, options.csp)
+          const result = await writeScriptHashes(out, rendered)
           refuseWith(result.problems, logger)
           logger.info(`csp: ${result.count} inline scripts named by hash`)
         }

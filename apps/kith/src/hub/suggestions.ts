@@ -64,7 +64,7 @@ export const SUGGESTION_JOB = 'suggestion.notify'
 
 /**
  * Tell whoever runs the game about a new suggestion, by DM: the campaign's GM,
- * or Kith's admin for a board game. Anonymous stays anonymous. Nobody to tell,
+ * or the circle's admin where it has none. Anonymous stays anonymous. Nobody to tell,
  * or DMs closed, leaves it in the console's suggestion box, where it always is.
  */
 export async function notifySuggestion(env: Env, id: string): Promise<void> {
@@ -74,10 +74,8 @@ export async function notifySuggestion(env: Env, id: string): Promise<void> {
     .where(eq(schema.suggestions.id, id))
     .get()
   if (!row) return
-  const { name, circleId } = await gameNamed(env, row.gameKind, row.gameId)
-  const to =
-    (row.gameKind === 'campaign' ? await runnerOf(env, { campaignId: row.gameId }) : undefined) ??
-    (await adminUser(env, circleId))
+  const { name, circleId } = await gameNamed(env, row.gameId)
+  const to = (await runnerOf(env, { campaignId: row.gameId })) ?? (await adminUser(env, circleId))
   if (!to) return
   const author = row.authorUserId
     ? await db(env).select().from(schema.users).where(eq(schema.users.id, row.authorUserId)).get()

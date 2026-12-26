@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ENTRIES } from '../scripts/entries'
+import { ELEMENTS, type Framework } from '../scripts/wrappers'
 import pkg from '../package.json'
 
 // Every file directly in src/, src/react/, and the same two under
@@ -46,21 +47,23 @@ describe('entries', () => {
     expect(built).toEqual(entries)
   })
 
-  // Lit first, then a wrapper for each framework: every element has a React
-  // and an Astro component (Svelte needs only the types in svelte.ts).
-  test('every element has React and Astro wrappers and Svelte types', () => {
+  // Lit first; a framework's wrapper only where elements.json asks for one.
+  test('an element has the wrappers it names, and no others', () => {
     expect(elements.length).toBeGreaterThan(20)
-    expect(elements.filter(entry => entries.includes(wrapperOf('react', entry)))).toEqual(elements)
+    expect(ELEMENTS.map(el => el.module).sort()).toEqual(elements)
+    const wrapped = (framework: Framework): string[] =>
+      ELEMENTS.filter(el => el.wrappers?.includes(framework))
+        .map(el => wrapperOf(framework, el.module))
+        .sort()
+    const hooks = ['react/held']
+    expect(entries.filter(entry => /(^|\/)react\//.test(entry) && !hooks.includes(entry))).toEqual(
+      wrapped('react')
+    )
     const astro = Object.keys(pkg.exports)
       .filter(key => /^\.\/(kith\/)?astro\//.test(key))
       .map(key => key.slice(2))
       .sort()
-    expect(astro).toEqual(elements.map(entry => wrapperOf('astro', entry)).sort())
-    for (const entry of elements) {
-      const svelte = readFileSync(join(SRC, areaOf(entry), 'svelte.ts'), 'utf8')
-      const tag = /define\('(st-[\w-]+)'/.exec(readFileSync(join(SRC, `${entry}.ts`), 'utf8'))?.[1]
-      expect(svelte).toContain(`'${tag}':`)
-    }
+    expect(astro).toEqual(wrapped('astro'))
   })
 
   test('every element is server-rendered by its area’s ssr', () => {

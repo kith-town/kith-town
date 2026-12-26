@@ -2,6 +2,7 @@
   "name": "@kithtown/core",
   "description": "Game-neutral contracts for SRD sites: source citations, slugs, game config, editions and licence manifests",
   "version": "5.5.0",
+  "private": true,
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -48,9 +49,5 @@
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup",
     "test": "bun test",
     "typecheck": "bun check --no-script -p ."
-  },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
   }
 }

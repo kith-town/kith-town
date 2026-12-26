@@ -2,10 +2,10 @@
   "name": "dev.kith.town",
   "private": true,
   "type": "module",
-  "description": "The Kith Framework showcase at dev.kith.town: one page with a live themed specimen, the sites built on the framework, a map of the packages and their docs, and the @kithtown/ui Storybook",
+  "description": "The Kith Framework showcase at dev.kith.town: one page with a live themed specimen, the sites built on the framework and a map of the framework's parts and their docs",
   "scripts": {
-    "dev": "bun run --filter kithtown-storybook build && astro dev",
-    "build": "bun run --filter kithtown-storybook build && astro build",
+    "dev": "astro dev",
+    "build": "astro build",
     "typecheck": "bun check --no-script -p .",
     "deploy": "wrangler deploy"
   },

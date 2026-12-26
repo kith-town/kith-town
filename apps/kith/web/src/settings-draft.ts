@@ -21,7 +21,6 @@ export interface Draft {
   discordChannelId: string
   discordRoleId: string
   discordVoiceChannelId: string
-  staging: boolean
 }
 
 /** What each field is called where its change is named, beside Save. */
@@ -41,8 +40,7 @@ export const LABELS: Partial<Record<keyof Draft, string>> = {
   firstSessionNumber: 'First session number',
   discordChannelId: 'Channel',
   discordRoleId: 'Role',
-  discordVoiceChannelId: 'Voice channel',
-  staging: 'Test campaign'
+  discordVoiceChannelId: 'Voice channel'
 }
 
 /** Said under its field, and read out with it. */
@@ -74,8 +72,7 @@ export const draftOf = (p: CampaignPlan): Draft => ({
   usualPlace: p.usualPlace ?? '',
   discordChannelId: p.discordChannelId ?? '',
   discordRoleId: p.discordRoleId ?? '',
-  discordVoiceChannelId: p.discordVoiceChannelId ?? '',
-  staging: p.staging
+  discordVoiceChannelId: p.discordVoiceChannelId ?? ''
 })
 
 const orNull = (text: string) => (text.trim() === '' ? null : Number(text))
@@ -96,7 +93,7 @@ export function editOf(draft: Draft, base: Draft, usualMinutes: number): Campaig
     const span = repeats ? spanOf(draft) : null
     edit.recurrenceAnchor = span?.startsAt ?? null
     edit.intervalWeeks = orNull(draft.intervalWeeks)
-    // Its own length from now on, but only once somebody picks one: until then it follows its game's.
+    // Its own length from now on, but only once somebody picks one: until then it is the usual length.
     const was = base.starts && base.ends ? lengthOf(base) : usualMinutes
     if (span && lengthOf(draft) !== was) edit.durationMinutes = lengthOf(draft)
   }
@@ -112,6 +109,5 @@ export function editOf(draft: Draft, base: Draft, usualMinutes: number): Campaig
   if (changed('discordRoleId')) edit.discordRoleId = idOrNull(draft.discordRoleId)
   if (changed('discordVoiceChannelId'))
     edit.discordVoiceChannelId = idOrNull(draft.discordVoiceChannelId)
-  if (changed('staging')) edit.staging = draft.staging
   return edit
 }

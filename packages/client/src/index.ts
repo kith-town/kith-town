@@ -81,13 +81,7 @@ interface KithClientOptions {
 export interface KithClient {
   /** Who you are, and your circles with your role in each. */
   me(): Promise<Answer<'/me', 'get'>>
-  circle(id: string): Promise<Answer<'/circles/{id}', 'get'>>
-  /** Every session on your calendar for the next six weeks. */
-  agenda(): Promise<Answer<'/me/agenda', 'get'>>
-  campaigns(): Promise<Answer<'/campaigns', 'get'>>
   campaign(id: string): Promise<Answer<'/campaigns/{id}', 'get'>>
-  roster(campaignId: string): Promise<Answer<'/campaigns/{id}/roster', 'get'>>
-  campaignSessions(campaignId: string): Promise<Answer<'/campaigns/{id}/sessions', 'get'>>
   /** The campaign and its sessions in one read. */
   campaignTable(campaignId: string): Promise<Answer<'/campaigns/{id}/table', 'get'>>
   session(id: string): Promise<Answer<'/sessions/{id}', 'get'>>
@@ -97,13 +91,6 @@ export interface KithClient {
     sessionId: string,
     body: Body<'/sessions/{id}/rsvp', 'put'>
   ): Promise<Answer<'/sessions/{id}/rsvp', 'put'>>
-  /** The dates you can make on a poll, all at once. */
-  answerPoll(
-    pollId: string,
-    body: Body<'/polls/{id}/response', 'put'>
-  ): Promise<Answer<'/polls/{id}/response', 'put'>>
-  /** The campaigns running or signing up, as a stranger sees them: the same for every caller. */
-  directory(): Promise<Answer<'/directory/campaigns', 'get'>>
   /**
    * Press the stop sign for a game (a campaign by its id): Kith records it, posts
    * the alert in the campaign's own Discord channel (`channel`, when it has one), tells its GM alone
@@ -181,43 +168,6 @@ export interface KithClient {
     slug: string,
     body: { body: string; anonymous: boolean }
   ): Promise<Answer<'/homes/{slug}/suggestions', 'post'>>
-  /**
-   * Your own character on a campaign (by its id) whose roster you play on: its
-   * name, and a sheet link and a line about it if you like. Kith shows it beside
-   * you on the roster; `forbidden` when you aren't a player there.
-   */
-  character(
-    slug: string,
-    body: Body<'/homes/{slug}/character', 'put'>
-  ): Promise<Answer<'/homes/{slug}/character', 'put'>>
-  /**
-   * A game site's own invite, followed there: seat its player (the viewer) at
-   * the Kith table (by its id) its campaign is linked to. Only through the
-   * site's gateway (`kithGateway`); Kith asks the site's `KithSite.seated`
-   * first. Seating somebody already seated changes nothing. `invited: true`
-   * when they followed that invite just now. `false` when only their page there
-   * opened: somebody who has left the campaign on Kith is then a `conflict`,
-   * not seated again. Unset, Kith guesses which.
-   */
-  seat(
-    campaignId: string,
-    body?: { invited?: boolean }
-  ): Promise<Answer<'/campaigns/{id}/seat', 'put'>>
-  /**
-   * Give up your player's seat at a campaign (by its id), or your place among
-   * its signups; it goes from every game site linked to it too. Through a
-   * site's gateway, call it once they are off your own game. `removed: true`
-   * there says your game's GM took them off: Kith asks your `KithSite.seated`
-   * who that is, and its own invite no longer seats them. `leftAt` (Unix seconds)
-   * is when they left, for a leaving told late: `conflict` when they have taken a
-   * place on Kith since. `not_found` when they
-   * weren't on it, `conflict` for whoever runs it, one that has ended, or somebody
-   * your site still seats under any name of theirs.
-   */
-  leave(
-    campaignId: string,
-    body?: Body<'/campaigns/{id}/leave', 'post'>
-  ): Promise<Answer<'/campaigns/{id}/leave', 'post'>>
   /**
    * Gateway only, as the GM who made it: a campaign made on your site gets its
    * Kith side, a table in the GM's own circle that Kith links to the
@@ -417,18 +367,11 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
 
   return {
     me: () => call('GET', '/me'),
-    circle: circleId => call('GET', `/circles/${id(circleId)}`),
-    agenda: () => call('GET', '/me/agenda'),
-    campaigns: () => call('GET', '/campaigns'),
     campaign: campaignId => call('GET', `/campaigns/${id(campaignId)}`),
-    roster: campaignId => call('GET', `/campaigns/${id(campaignId)}/roster`),
-    campaignSessions: campaignId => call('GET', `/campaigns/${id(campaignId)}/sessions`),
     campaignTable: campaignId => call('GET', `/campaigns/${id(campaignId)}/table`),
     session: sessionId => call('GET', `/sessions/${id(sessionId)}`),
     poll: pollId => call('GET', `/polls/${id(pollId)}`),
     rsvp: (sessionId, body) => call('PUT', `/sessions/${id(sessionId)}/rsvp`, body),
-    answerPoll: (pollId, body) => call('PUT', `/polls/${id(pollId)}/response`, body),
-    directory: () => call('GET', '/directory/campaigns'),
     stop: (slug, press) =>
       call('POST', `/homes/${id(slug)}/stop`, press === undefined ? {} : { id: press }),
     stopSign: slug => call('GET', `/homes/${id(slug)}/stop`),
@@ -456,7 +399,6 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
       call('POST', `/homes/${id(slug)}/wiki-pictures`, new Blob([picture], { type })),
     conduct: slug => call('GET', `/homes/${id(slug)}/conduct`),
     suggest: (slug, body) => call('POST', `/homes/${id(slug)}/suggestions`, body),
-    character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body),
     siteCampaign: body => call('POST', '/site-campaigns', body),
     tablesToLink: () => call('GET', '/site-campaigns'),
     forgetCharacters: names => call('POST', '/forget-characters', { names }),
@@ -464,9 +406,7 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     siteCampaignChanged: change => call('POST', '/site-campaign-changed', change),
     campaignCopy: (link, holds) =>
       call('GET', `/site-campaigns/${id(link)}${holds === undefined ? '' : `?holds=${holds}`}`),
-    changeCampaign: (link, change) => call('POST', `/site-campaigns/${id(link)}/changes`, change),
-    seat: (campaignId, body = {}) => call('PUT', `/campaigns/${id(campaignId)}/seat`, body),
-    leave: (campaignId, body = {}) => call('POST', `/campaigns/${id(campaignId)}/leave`, body)
+    changeCampaign: (link, change) => call('POST', `/site-campaigns/${id(link)}/changes`, change)
   }
 }
 

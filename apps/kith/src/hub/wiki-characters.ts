@@ -1,5 +1,4 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import { readable } from '../cms/client.ts'
 import { db, schema } from '../db/index.ts'
 import { wikiPages } from '../db/wiki-tables.ts'
 import type { Env } from '../env.ts'
@@ -35,10 +34,8 @@ export async function followParty(
   campaignId: string
 ): Promise<{ rows: WikiPage[]; playing: Map<string, Playing> }> {
   const d = db(env)
-  // Without the imported characters somebody can seem to play one they don't: nothing is written then.
-  const [rows, sure, campaign] = await Promise.all([
+  const [rows, campaign] = await Promise.all([
     pagesOf(env, campaignId),
-    readable(env, 'characters'),
     d
       .select({ state: schema.campaigns.state })
       .from(schema.campaigns)
@@ -85,10 +82,6 @@ export async function followParty(
     // Their page from a character before is a page of theirs still.
     if (played === null && hasOneFromBefore(rows, person)) continue
     const page = pageOf(rows, playing, person, name, sheetMark)
-    if (!sure) {
-      if (page) playing.set(page.id, { person, sheetUrl })
-      continue
-    }
     if (!page) {
       const { slug, first } = addressFor(d, rows, name)
       const id = crypto.randomUUID()
@@ -135,7 +128,6 @@ export async function followParty(
     Object.assign(page, now)
     await d.update(wikiPages).set(now).where(eq(wikiPages.id, page.id))
   }
-  if (!sure) return { rows, playing }
   // Of somebody who has left, or whose character has another page.
   const idle = rows.filter(
     page => page.sheetMark === NO_CHARACTER && untouched(page) && !playing.has(page.id)

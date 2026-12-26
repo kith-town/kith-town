@@ -9,7 +9,6 @@ import { takesIntent } from '../sessions/takes-intent.ts'
 import { canSee, runsCircle, type Viewer } from './visibility.ts'
 import { personFrom } from './people.ts'
 import { placesOf } from '../campaigns/claims.ts'
-import { siteVisibility } from '../projection/staging.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
 
 /**
@@ -68,7 +67,6 @@ export async function agendaFor(
           .select({
             id: schema.campaigns.id,
             visibility: schema.campaigns.visibility,
-            staging: schema.campaigns.staging,
             circleId: schema.campaigns.circleId
           })
           .from(schema.campaigns)
@@ -107,7 +105,7 @@ export async function agendaFor(
       : []
   ])
   for (const row of campaigns.flat()) {
-    visibility.set(row.id, siteVisibility(row.visibility, row.staging))
+    visibility.set(row.id, row.visibility)
     circles.set(row.id, circleOf(row))
   }
   for (const row of seats) {

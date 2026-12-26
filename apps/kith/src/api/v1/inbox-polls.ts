@@ -8,7 +8,6 @@ import type { Env } from '../../env.ts'
 import type { PersonId } from '../../people.ts'
 import { isClosedToAnswers, saidNone } from '../../polls/respond.ts'
 import { wasAsked } from '../../polls/settle.ts'
-import { circleIsStaging } from '../../projection/staging.ts'
 import { loadProjectionTarget, sessionTitle } from '../../projection/target.ts'
 import type { InboxItem } from './inbox-schemas.ts'
 import { pollAccess } from './polls.ts'
@@ -89,8 +88,6 @@ export async function pollsWaiting(
   for (const { poll, campaign } of rows) {
     const circleId = circleOf(campaign)
     const runs = (await acts(circleId, campaign.id)) || (await wasAsked(env, userId, poll))
-    // A test campaign stays with whoever runs it, here as on the site.
-    if (!runs && (campaign.staging === 1 || (await circleIsStaging(env, circleId)))) continue
     let polls = tallied.get(campaign.id)
     if (!polls) {
       polls = (await campaignPolls(env, campaign.id)).polls

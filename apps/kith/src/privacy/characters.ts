@@ -1,6 +1,5 @@
 import type { BatchItem } from 'drizzle-orm/batch'
 import { and, asc, eq, sql } from 'drizzle-orm'
-import { resetCmsCache } from '../cms/client.ts'
 import { db, schema } from '../db/index.ts'
 import { wikiPages } from '../db/wiki-tables.ts'
 import type { Env } from '../env.ts'
@@ -8,8 +7,8 @@ import { titleOf } from '../hub/wiki-characters.ts'
 import { NO_CHARACTER } from '../hub/wiki-pages.ts'
 import type { PersonId } from '../people.ts'
 import { fingerprint } from '../projection/fingerprint.ts'
-import { linksTo, siteOfSheet } from '../site-hosts.ts'
-import type { Site } from '../sites.ts'
+import { linksTo, siteOfSheet } from '../sites/hosts.ts'
+import type { Site } from '../sites/index.ts'
 import { nameKey } from '../wiki-words.ts'
 import { dropPictures, picturesOf } from './wiki-pictures.ts'
 
@@ -72,16 +71,10 @@ export async function forgetCharactersOf(
   names: readonly string[]
 ): Promise<void> {
   const d = db(env)
-  const { campaignMembers: members, signups, auditLog, words } = schema
-  const [user, seats, claims, kept, record, pages] = await Promise.all([
-    d
-      .select({ username: schema.users.username, discordId: schema.users.discordId })
-      .from(schema.users)
-      .where(eq(schema.users.id, person))
-      .get(),
+  const { campaignMembers: members, signups, auditLog } = schema
+  const [seats, claims, record, pages] = await Promise.all([
     d.select().from(members).where(eq(members.userId, person)).all(),
     d.select().from(signups).where(eq(signups.userId, person)).all(),
-    d.select().from(words).where(eq(words.collection, 'characters')).all(),
     d
       .select({ id: auditLog.id, campaignId: auditLog.targetId, detail: auditLog.detail })
       .from(auditLog)
@@ -151,7 +144,6 @@ export async function forgetCharactersOf(
     writes.push(
       d
         .update(members)
-        // `characterSetAt` stays: an older character in the words table must not show in its place.
         .set({
           characterName: null,
           characterSheetUrl: null,
@@ -189,26 +181,6 @@ export async function forgetCharactersOf(
     )
   }
 
-  // Those kept in the words table, under any name `charactersFor` finds them by.
-  const players = new Set(
-    [person, user?.discordId, user?.username].flatMap(name => (name ? [name.toLowerCase()] : []))
-  )
-  for (const { slug, data } of kept) {
-    const player = text(data.player)?.replace(/^@/, '').toLowerCase()
-    if (player === undefined || !players.has(player)) continue
-    if (
-      !isTheirs(text(data.game) ?? '', {
-        name: text(data.name),
-        sheet: text(data.sheet),
-        from: null
-      })
-    )
-      continue
-    writes.push(
-      d.delete(words).where(and(eq(words.collection, 'characters'), eq(words.slug, slug)))
-    )
-  }
-
   // The record keeps that a character was saved or replaced, and no longer who it was.
   for (const { id, campaignId, detail } of record) {
     const gone = SIDES.filter(side => {
@@ -237,5 +209,4 @@ export async function forgetCharactersOf(
   if (first === undefined) return
   await d.batch([first, ...rest])
   await dropPictures(env, person, pictures)
-  resetCmsCache()
 }

@@ -1,5 +1,4 @@
 import { env } from 'cloudflare:test'
-import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
@@ -57,8 +56,6 @@ beforeEach(async () => {
         kind: 'run',
         circleId: FIRST_CIRCLE_ID,
         state: 'RUNNING',
-        tagline: 'Old tagline',
-        pitch: 'Line one\nLine two',
         visibility: 'public'
       },
       { id: 'ashfall', name: 'Ashfall', kind: 'run', circleId: FIRST_CIRCLE_ID, state: 'FORMING' },
@@ -70,7 +67,9 @@ beforeEach(async () => {
       { campaignId: 'hollowmere', userId: 'gm-1', role: 'gm' },
       { campaignId: 'hollowmere', userId: 'p-1', role: 'player' }
     ])
-  await setWords(null)
+  await setWords({
+    games: [{ slug: 'hollowmere', data: { tagline: 'Old tagline', pitch: 'Line one\n\nLine two' } }]
+  })
 })
 
 afterEach(async () => {
@@ -105,7 +104,7 @@ describe('GET /api/v1/me/tables', () => {
 })
 
 describe("a campaign's words", () => {
-  it("reads what its page shows: the words entry over D1's older copy", async () => {
+  it('reads what its page shows: the words entry ', async () => {
     const res = await api('GET', '/campaigns/hollowmere/words', await as('gm-1'))
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
@@ -153,15 +152,8 @@ describe("a campaign's words", () => {
       heroUrl: '/media/abc.def.png'
     })
 
-    // The entry is the one copy now, made whole from what the page showed: clearing a field sticks,
-    // and D1's older column is left alone, for recovery.
+    // Clearing a field sticks.
     await api('PUT', '/campaigns/hollowmere/words', cookie, { tagline: '' })
-    const row = await db(env)
-      .select()
-      .from(schema.campaigns)
-      .where(eq(schema.campaigns.id, 'hollowmere'))
-      .get()
-    expect(row?.tagline).toBe('Old tagline')
     expect((await listingFor(env as Env, 'campaign', 'hollowmere', ANONYMOUS))?.tagline).toBeNull()
 
     const audit = await db(env).select().from(schema.auditLog).all()
@@ -169,181 +161,6 @@ describe("a campaign's words", () => {
       ['campaign.words', 'gm-1'],
       ['campaign.words', 'gm-1']
     ])
-  })
-
-  it("keeps an imported entry's own fields", async () => {
-    await setWords({
-      games: [
-        {
-          id: 'em-1',
-          slug: 'hollowmere',
-          data: {
-            title: 'Hollowmere',
-            category: 'campaign',
-            visibility: 'public',
-            tagline: 'From EmDash',
-            sound_link: 'https://soundcloud.com/x/y'
-          }
-        }
-      ]
-    })
-    const res = await api('PUT', '/campaigns/hollowmere/words', await as('owner-1'), {
-      tagline: 'Rewritten'
-    })
-    expect(await res.json()).toMatchObject({
-      tagline: 'Rewritten',
-      soundUrl: 'https://soundcloud.com/x/y'
-    })
-    const entry = await db(env)
-      .select()
-      .from(schema.words)
-      .where(eq(schema.words.slug, 'hollowmere'))
-      .get()
-    expect(entry?.sourceId).toBe('em-1')
-    // What its page showed is taken over, then the change: its other fields stay as EmDash left them.
-    expect(entry?.data).toEqual({
-      title: 'Hollowmere',
-      category: 'campaign',
-      visibility: 'public',
-      kith: 'table',
-      tagline: 'Rewritten',
-      system: null,
-      pitch: 'Line one\n\nLine two',
-      hero: null,
-      cover: null,
-      sound: 'https://soundcloud.com/x/y',
-      sound_link: 'https://soundcloud.com/x/y'
-    })
-  })
-
-  it("gives an entry with no title the campaign's, so clearing D1's copy never blanks its page", async () => {
-    await setWords({ games: [{ slug: 'hollowmere', data: { tagline: '' } }] })
-    const res = await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
-      system: 'Lanternlight'
-    })
-    expect(await res.json()).toMatchObject({
-      tagline: 'Old tagline',
-      system: 'Lanternlight',
-      pitch: 'Line one\n\nLine two'
-    })
-    expect((await listingFor(env as Env, 'campaign', 'hollowmere', ANONYMOUS))?.tagline).toBe(
-      'Old tagline'
-    )
-  })
-
-  it("leaves an entry's leftovers behind when it had no title", async () => {
-    await setWords({
-      games: [{ slug: 'hollowmere', data: { cover: 'https://old.example/crest.png' } }]
-    })
-    const res = await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
-      system: 'Lanternlight'
-    })
-    expect(await res.json()).toMatchObject({
-      system: 'Lanternlight',
-      tagline: 'Old tagline',
-      logoUrl: null
-    })
-  })
-
-  it("takes over what its page showed on the first save, D1's words where the entry said nothing", async () => {
-    await setWords({
-      games: [
-        {
-          slug: 'hollowmere',
-          data: {
-            title: 'Hollowmere',
-            tagline: '',
-            pitch: [{ _type: 'block', children: [{ text: ' ' }] }],
-            hero: 'http://plain.example/h.png',
-            visibility: 'public'
-          }
-        }
-      ]
-    })
-    await env.DB.prepare(
-      "UPDATE campaigns SET hero_url = 'https://d1.example/h.png' WHERE id = 'hollowmere'"
-    ).run()
-    // Before any save, the page reads the entry field by field over D1, as it always has.
-    expect(await listingFor(env as Env, 'campaign', 'hollowmere', ANONYMOUS)).toMatchObject({
-      tagline: 'Old tagline',
-      heroUrl: 'https://d1.example/h.png'
-    })
-
-    const res = await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
-      system: 'Lanternlight'
-    })
-    expect(await res.json()).toMatchObject({
-      tagline: 'Old tagline',
-      pitch: 'Line one\n\nLine two',
-      heroUrl: 'https://d1.example/h.png',
-      system: 'Lanternlight'
-    })
-    const entry = await db(env)
-      .select()
-      .from(schema.words)
-      .where(eq(schema.words.slug, 'hollowmere'))
-      .get()
-    expect(entry?.data).toMatchObject({
-      kith: 'table',
-      visibility: 'public',
-      tagline: 'Old tagline',
-      hero: 'https://d1.example/h.png'
-    })
-
-    // Marked, it is read alone: a cleared field stays cleared, whatever D1 says.
-    await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), { heroUrl: '' })
-    expect((await listingFor(env as Env, 'campaign', 'hollowmere', ANONYMOUS))?.heroUrl).toBeNull()
-  })
-
-  it("refuses a campaign whose address is a board game's entry, rather than writing over the game", async () => {
-    await setWords({
-      games: [
-        {
-          slug: 'hollowmere',
-          data: { title: 'Hollowmere the board game', category: 'board_game', summary: 'Tiles.' }
-        }
-      ]
-    })
-    expect(
-      await (await api('GET', '/campaigns/hollowmere/words', await as('gm-1'))).json()
-    ).toMatchObject({ tagline: 'Old tagline' })
-    const res = await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
-      tagline: 'Mine'
-    })
-    expect(res.status).toBe(409)
-    expect(
-      (await db(env).select().from(schema.words).where(eq(schema.words.slug, 'hollowmere')).get())
-        ?.data
-    ).toMatchObject({ category: 'board_game' })
-  })
-
-  it("refuses to take over an entry that doesn't say it's a campaign's when a catalog game has that id", async () => {
-    await env.DB.prepare(
-      "INSERT OR IGNORE INTO games (id, name, category, circle_id) VALUES ('hollowmere', 'Hollowmere', 'ttrpg', 'kith')"
-    ).run()
-    try {
-      await setWords({
-        games: [{ slug: 'hollowmere', data: { title: 'Hollowmere', tagline: 'The game.' } }]
-      })
-      // Nor read as the campaign's: its page and Table Page leave the game's words out.
-      const read = (await (
-        await api('GET', '/campaigns/hollowmere/words', await as('gm-1'))
-      ).json()) as { tagline: string | null }
-      expect(read.tagline).not.toBe('The game.')
-      expect(
-        (await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), { tagline: 'Mine' }))
-          .status
-      ).toBe(409)
-      await setWords({
-        games: [{ slug: 'hollowmere', data: { title: 'Hollowmere', category: 'campaign' } }]
-      })
-      expect(
-        (await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), { tagline: 'Mine' }))
-          .status
-      ).toBe(200)
-    } finally {
-      await env.DB.prepare("DELETE FROM games WHERE id = 'hollowmere'").run()
-    }
   })
 
   it("refuses what it doesn't keep", async () => {

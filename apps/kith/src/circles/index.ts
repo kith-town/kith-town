@@ -28,14 +28,12 @@ export function circleOfGuild(env: Env, guildId: string): Promise<Circle | undef
 }
 
 /**
- * The circle a new date poll belongs to: its campaign's, or else the circle of
- * the session it moves (through that session's campaign or game day), or else
- * its game's, or else the first circle as a fallback.
+ * The circle a new date poll belongs to: its campaign's, or else the campaign's
+ * whose session it moves, or else the first circle as a fallback.
  */
 export async function circleForPoll(
   env: Env,
   campaignId: string | undefined,
-  gameId: string | undefined,
   targetSessionId?: string
 ): Promise<string> {
   if (campaignId) {
@@ -46,19 +44,7 @@ export async function circleForPoll(
       .get()
     if (row?.circleId) return row.circleId
   }
-  if (targetSessionId) {
-    const circle = await sessionCircleOrNone(env, targetSessionId)
-    if (circle) return circle
-  }
-  if (gameId) {
-    const row = await db(env)
-      .select({ circleId: schema.games.circleId })
-      .from(schema.games)
-      .where(eq(schema.games.id, gameId))
-      .get()
-    if (row?.circleId) return row.circleId
-  }
-  return FIRST_CIRCLE_ID
+  return targetSessionId ? circleOfSession(env, targetSessionId) : FIRST_CIRCLE_ID
 }
 
 /**
@@ -88,28 +74,13 @@ export async function circleOfCampaign(env: Env, campaignId: string): Promise<st
  */
 export const HOME_CIRCLE: string = FIRST_CIRCLE_ID
 
-/** The circle a session belongs to, through its campaign or its game day. */
+/** The circle a session belongs to, through its campaign. */
 export async function circleOfSession(env: Env, sessionId: string): Promise<string> {
-  return (await sessionCircleOrNone(env, sessionId)) ?? FIRST_CIRCLE_ID
-}
-
-async function sessionCircleOrNone(env: Env, sessionId: string): Promise<string | undefined> {
   const row = await db(env)
-    .select({ campaign: schema.campaigns.circleId, day: schema.gameDays.circleId })
+    .select({ circleId: schema.campaigns.circleId })
     .from(schema.sessions)
-    .leftJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
-    .leftJoin(schema.gameDays, eq(schema.sessions.gameDayId, schema.gameDays.id))
+    .innerJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
     .where(eq(schema.sessions.id, sessionId))
     .get()
-  return row?.campaign ?? row?.day ?? undefined
-}
-
-/** The campaign a session belongs to, or null for a game day's or a gone one. */
-export async function campaignOfSession(env: Env, sessionId: string): Promise<string | null> {
-  const row = await db(env)
-    .select({ campaignId: schema.sessions.campaignId })
-    .from(schema.sessions)
-    .where(eq(schema.sessions.id, sessionId))
-    .get()
-  return row?.campaignId ?? null
+  return row ? circleOf(row) : FIRST_CIRCLE_ID
 }

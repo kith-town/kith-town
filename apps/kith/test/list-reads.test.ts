@@ -1,6 +1,5 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { resetCmsCache } from '../src/cms/client.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import type { Env } from '../src/env.ts'
 import { as, caller, testEnv } from './helpers.ts'
@@ -51,7 +50,6 @@ async function campaigns(from: number, to: number) {
 }
 
 async function readsOf(path: string, cookie: string): Promise<{ reads: number; body: string }> {
-  resetCmsCache()
   reads = 0
   const res = await api('GET', path, cookie)
   expect(res.status).toBe(200)

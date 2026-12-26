@@ -99,7 +99,6 @@ beforeEach(async () => {
     'campaign_members',
     'sessions',
     'campaigns',
-    'game_days',
     'users',
     'settings',
     'circle_settings'

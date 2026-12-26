@@ -13,7 +13,6 @@ import { personFrom, type Person } from './people.ts'
 import { canSee, runsCircle, type Viewer } from './visibility.ts'
 import { isQuiet } from '../circles/own.ts'
 import { wordsOfCampaigns } from '../cms/game-words.ts'
-import { siteVisibility } from '../projection/staging.ts'
 import { asksOf } from '../campaigns/join-requests.ts'
 import { serverStatusFor } from './server-invite.ts'
 import { channelLink } from './game-role.ts'
@@ -31,11 +30,10 @@ export interface Listing {
   visibility: Visibility
   /** Whether people may ask to join it from its page: its GM's switch, until it ends. */
   open: boolean
-  game: { id: string; name: string; category: 'ttrpg' | 'board' } | null
   tagline: string | null
   pitch: string | null
   heroUrl: string | null
-  /** A game's logo: its cover in the words table (a campaign's crest, a board game's box). */
+  /** The campaign's crest: its cover in the words table. */
   logoUrl: string | null
   /** The system it plays, as its words name it: "Daggerheart". */
   system: string | null
@@ -80,7 +78,6 @@ export interface Listing {
 }
 
 type CampaignRow = typeof schema.campaigns.$inferSelect
-type GameRow = typeof schema.games.$inferSelect
 
 /** Every campaign accepting signups that the viewer may see: not a running one with no seat free. */
 export async function openListings(env: Env, viewer: Viewer): Promise<Listing[]> {
@@ -112,13 +109,10 @@ export async function campaignCards(env: Env, viewer: Viewer): Promise<SeenCampa
   return cardsOf(env, await seenRows(env, await campaignRows(env), viewer), viewer)
 }
 
-type Row = { campaign: CampaignRow; game: GameRow | null }
-
-function campaignRows(env: Env, which?: SQL): Promise<Row[]> {
+function campaignRows(env: Env, which?: SQL): Promise<CampaignRow[]> {
   return db(env)
-    .select({ campaign: schema.campaigns, game: schema.games })
+    .select()
     .from(schema.campaigns)
-    .leftJoin(schema.games, eq(schema.campaigns.gameId, schema.games.id))
     .where(which)
     .orderBy(asc(schema.campaigns.name))
     .all()
@@ -143,14 +137,14 @@ export interface SeenCampaign {
  * back, so a list that asked row by row kept the home waiting eight seconds
  * (`test/list-reads.test.ts`).
  */
-async function seenRows(env: Env, all: Row[], viewer: Viewer) {
+async function seenRows(env: Env, all: CampaignRow[], viewer: Viewer) {
   // Switched off with its GM's account: nobody's to see until they are back.
-  const rows = all.filter(({ campaign }) => campaign.offAt === null)
+  const rows = all.filter(campaign => campaign.offAt === null)
   if (rows.length === 0) return []
   const d = db(env)
   const { campaignMembers, campaigns, signups, users } = schema
   const { userId } = viewer
-  const groups = chunks(rows.map(({ campaign }) => campaign.id))
+  const groups = chunks(rows.map(campaign => campaign.id))
   const [allClaims, allMembers, rooms, asks] = await Promise.all([
     Promise.all(
       groups.map(ids =>
@@ -196,7 +190,7 @@ async function seenRows(env: Env, all: Row[], viewer: Viewer) {
   const membersOf = groupedBy(allMembers.flat(), ({ member }) => member.campaignId)
   const takes = new Map(rooms.flat().map(room => [room.id, room.takes]))
 
-  return rows.flatMap(({ campaign, game }) => {
+  return rows.flatMap(campaign => {
     const claims = claimsOf.get(campaign.id) ?? []
     const members = membersOf.get(campaign.id) ?? []
     const mineClaim = claims.find(c => c.userId === userId)
@@ -204,8 +198,7 @@ async function seenRows(env: Env, all: Row[], viewer: Viewer) {
     // The same answer isMemberOf gives: whoever is only Interested is not in it.
     const member =
       mySeat !== undefined || (mineClaim !== undefined && mineClaim.state !== 'interested')
-    const visibility = siteVisibility(campaign.visibility, campaign.staging)
-    if (!canSee(visibility, viewer, member, circleOf(campaign))) return []
+    if (!canSee(campaign.visibility, viewer, member, circleOf(campaign))) return []
     const forming = campaign.state === 'FORMING'
     const capacity = takes.get(campaign.id) ?? null
     const signedUp = signedUpTo(
@@ -216,7 +209,6 @@ async function seenRows(env: Env, all: Row[], viewer: Viewer) {
     return [
       {
         campaign,
-        game,
         claims,
         members,
         member,
@@ -250,7 +242,6 @@ async function cardsOf(env: Env, seen: SeenRow[], { userId }: Viewer): Promise<S
             id: circles.id,
             name: circles.name,
             slug: circles.slug,
-            staging: circles.staging,
             guildId: circles.guildId
           })
           .from(circles)
@@ -258,10 +249,9 @@ async function cardsOf(env: Env, seen: SeenRow[], { userId }: Viewer): Promise<S
           .all()
       )
     ),
-    // Its words come from its words entry, or D1's older copy until it has one (docs/CMS.md).
     wordsOfCampaigns(
       env,
-      seen.map(({ campaign }) => campaign)
+      seen.map(({ campaign }) => campaign.id)
     ),
     circleZones(
       env,
@@ -287,7 +277,6 @@ async function cardsOf(env: Env, seen: SeenRow[], { userId }: Viewer): Promise<S
         state: campaign.state,
         visibility: campaign.visibility,
         open: row.open,
-        game: gameOf(row.game),
         ...words.get(campaign.id)!,
         lead: lead ? personFrom(lead.user) : null,
         capacity: row.capacity,
@@ -310,8 +299,8 @@ async function cardsOf(env: Env, seen: SeenRow[], { userId }: Viewer): Promise<S
         circle: {
           id: circleId,
           name: circle && !isQuiet(circle) ? circle.name : '',
-          // A test circle has no public page, and one nobody named has none to go to.
-          slug: circle?.staging === 0 && !isQuiet(circle) ? circle.slug : null
+          // One nobody named has no public page to go to.
+          slug: circle && !isQuiet(circle) ? circle.slug : null
         }
       },
       member,
@@ -383,8 +372,4 @@ function groupedBy<T>(items: readonly T[], key: (item: T) => string): Map<string
     else groups.set(key(item), [item])
   }
   return groups
-}
-
-function gameOf(game: GameRow | null): Listing['game'] {
-  return game ? { id: game.id, name: game.name, category: game.category } : null
 }

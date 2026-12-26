@@ -11,7 +11,6 @@ const circle = (id: string, over: object = {}) => ({
   timezone: 'Europe/London',
   timezoneSet: false,
   role: 'owner',
-  staging: false,
   connected: true,
   ...over
 })

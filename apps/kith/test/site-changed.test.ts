@@ -1,30 +1,16 @@
 import { myCampaigns } from '../src/circles/own.ts'
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { updateCampaign } from '../src/campaigns/write.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
-import { tellRenames } from '../src/site-changed.ts'
 import { makeGm } from './gm.ts'
 import { addCampaign, addMember, addPerson } from './rows.ts'
 
 const GM = '111111111111111111'
 const PLAYER = '222222222222222222'
 const STRANGER = '333333333333333333'
-const NOW = new Date('2026-12-22T12:00:00Z')
 
-/** The other site: not answering `renamed`, and by default with nothing linked. */
-let other: ReturnType<typeof vi.fn>
-const away = async () => {
-  throw new Error('away')
-}
-let renamed: ReturnType<typeof vi.fn>
-const bindings = () =>
-  ({
-    ...env,
-    SALVAGEUNION: { renamed },
-    DUALITY_TOWN: { renamed: away, seated: other }
-  }) as unknown as Env
+const bindings = () => ({ ...env, SALVAGEUNION: {}, DUALITY_TOWN: {} }) as unknown as Env
 
 const nameOf = async (id = 'mine') =>
   (
@@ -66,15 +52,11 @@ const changed = async (body: Record<string, unknown>, viewer = GM) => {
 }
 
 beforeEach(async () => {
-  other = vi.fn(async () => ({ seated: false, gm: null }))
-  renamed = vi.fn(async () => ({ ok: true }))
   for (const table of [
     'site_backports',
-    'site_renames',
     'audit_log',
     'campaign_members',
     'campaigns',
-    'games',
     'circles',
     'users'
   ])
@@ -203,11 +185,7 @@ describe('a campaign changed on its game site', () => {
       env.DB.prepare("UPDATE campaigns SET circle_id = iif(id = 'mine', 'ada', 'bo')"),
       env.DB.prepare(
         `INSERT INTO circle_settings (circle_id, key, value) VALUES ('ada', 'timezone', '"America/New_York"')`
-      ),
-      env.DB.prepare(
-        "INSERT INTO games (id, circle_id, name, default_duration_minutes) VALUES ('lanterns', 'ada', 'Lanterns', 200)"
-      ),
-      env.DB.prepare("UPDATE campaigns SET game_id = 'lanterns' WHERE id = 'mine'")
+      )
     ])
     expect(await changed({ siteCampaignId: 'g9', campaignId: 'mine', gm: PLAYER })).toBe('changed')
     const circle = await env.DB.prepare(
@@ -217,26 +195,17 @@ describe('a campaign changed on its game site', () => {
     ).first<{ id: string }>()
     expect(circle).toMatchObject({ owner: PLAYER, zone: '"America/New_York"' })
     expect(circle?.id).not.toBe('bo')
-    // The game it plays is in the new circle too, for its new GM to change.
-    expect(
-      await env.DB.prepare(
-        `SELECT g.name, g.default_duration_minutes AS minutes, g.circle_id = c.circle_id AS there
-         FROM campaigns c JOIN games g ON g.id = c.game_id WHERE c.id = 'mine'`
-      ).first()
-    ).toEqual({ name: 'Lanterns', minutes: 200, there: 1 })
 
-    // Another handed on after it joins it there, and shares the game.
+    // Another handed on after it joins it there.
     await addCampaign('next')
-    await env.DB.prepare(
-      "UPDATE campaigns SET circle_id = 'ada', game_id = 'lanterns' WHERE id = 'next'"
-    ).run()
+    await env.DB.prepare("UPDATE campaigns SET circle_id = 'ada' WHERE id = 'next'").run()
     expect(await changed({ siteCampaignId: 'g8', campaignId: 'next', gm: PLAYER })).toBe('changed')
     expect(
       await env.DB.prepare(
-        `SELECT count(DISTINCT circle_id) AS circles, count(DISTINCT game_id) AS games
+        `SELECT count(DISTINCT circle_id) AS circles
          FROM campaigns WHERE id IN ('mine', 'next')`
       ).first()
-    ).toEqual({ circles: 1, games: 1 })
+    ).toEqual({ circles: 1 })
     expect(await roles()).toEqual({ [GM]: 'player', [PLAYER]: 'gm' })
   })
 
@@ -246,24 +215,6 @@ describe('a campaign changed on its game site', () => {
     await env.DB.prepare("UPDATE site_backports SET state = 'linked'").run()
     expect(await changed({ siteCampaignId: 'g1', name: 'New', gm: PLAYER })).toBe('none')
     expect(await nameOf()).toBe(before)
-  })
-
-  it('refuses a new GM for one linked on another game site too, changing nothing', async () => {
-    const before = await nameOf()
-    other.mockResolvedValue({ seated: false, gm: GM })
-    expect(
-      await changed({ siteCampaignId: 'g9', campaignId: 'mine', name: 'New', gm: PLAYER })
-    ).toBe('elsewhere')
-    // Several there, so it can name no one GM.
-    other.mockResolvedValue({ seated: false, gm: null, several: true })
-    expect(await changed({ siteCampaignId: 'g9', campaignId: 'mine', gm: PLAYER })).toBe(
-      'elsewhere'
-    )
-    other.mockRejectedValue(new Error('away'))
-    expect(await changed({ siteCampaignId: 'g9', campaignId: 'mine', gm: PLAYER })).toBe('later')
-    expect(await nameOf()).toBe(before)
-    expect(await roles()).toEqual({ [GM]: 'gm', [PLAYER]: 'player' })
-    expect(await changed({ siteCampaignId: 'g9', campaignId: 'mine', name: 'New' })).toBe('changed')
   })
 
   it('refuses one the other site is still to link, and a new GM who switched their account off', async () => {
@@ -329,24 +280,6 @@ describe('a campaign changed on its game site', () => {
     await env.DB.prepare("DELETE FROM sign_in_accounts WHERE account_id = 'acc-bo'").run()
   })
 
-  it('does not hand on one another ask has handed on meanwhile, and asks to try again', async () => {
-    // Bo is named first; the correction to somebody else lands while the other site is asked.
-    other.mockImplementationOnce(async () => {
-      expect(await changed({ siteCampaignId: 'g9', campaignId: 'mine', gm: STRANGER })).toBe(
-        'changed'
-      )
-      return { seated: false, gm: null }
-    })
-    const before = await roles()
-    expect(
-      await changed({ siteCampaignId: 'g9', campaignId: 'mine', name: 'New', gm: PLAYER })
-    ).toBe('later')
-    const after = await roles()
-    expect(before[PLAYER]).toBe('player')
-    expect(after[PLAYER]).toBe('player')
-    expect(Object.values(after).filter(role => role === 'gm')).toHaveLength(1)
-  })
-
   it('changes nothing for a new GM Kith has no account for', async () => {
     const before = await nameOf()
     expect(
@@ -358,83 +291,5 @@ describe('a campaign changed on its game site', () => {
       })
     ).toBe('unknown-gm')
     expect(await nameOf()).toBe(before)
-  })
-})
-
-describe('a campaign renamed here', () => {
-  const waiting = async () => (await env.DB.prepare('SELECT * FROM site_renames').all()).results
-
-  it('is told to the sites once', async () => {
-    await updateCampaign(env, 'mine', { name: 'New' }, GM)
-    await tellRenames(bindings(), NOW)
-    expect(renamed.mock.calls).toEqual([[{ kithCampaignId: 'mine', name: 'New' }]])
-    await tellRenames(bindings(), new Date(NOW.getTime() + 3_600_000))
-    expect(renamed).toHaveBeenCalledTimes(1)
-    // The site unbound here is still to be told.
-    expect(await waiting()).toMatchObject([{ site: 'duality-town', name: 'New' }])
-  })
-
-  it('is told only once linked there', async () => {
-    await standsFor(GM, 1)
-    await updateCampaign(env, 'mine', { name: 'New' }, GM)
-    await tellRenames(bindings(), NOW)
-    expect(renamed).not.toHaveBeenCalled()
-    await env.DB.prepare("UPDATE site_backports SET state = 'linked'").run()
-    await tellRenames(bindings(), NOW)
-    expect(renamed).toHaveBeenCalledTimes(1)
-  })
-
-  it('is told again until the site answers, but not at once', async () => {
-    renamed.mockRejectedValueOnce(new Error('away'))
-    await updateCampaign(env, 'mine', { name: 'New' }, GM)
-    await tellRenames(bindings(), NOW)
-    await tellRenames(bindings(), new Date(NOW.getTime() + 60_000))
-    expect(renamed).toHaveBeenCalledTimes(1)
-    await tellRenames(bindings(), new Date(NOW.getTime() + 600_000))
-    expect(renamed).toHaveBeenCalledTimes(2)
-  })
-
-  it('renamed again while the site is told is told that name too', async () => {
-    renamed.mockImplementationOnce(async () => {
-      await updateCampaign(env, 'mine', { name: 'Newer' }, GM)
-      return { ok: true }
-    })
-    await updateCampaign(env, 'mine', { name: 'New' }, GM)
-    await tellRenames(bindings(), NOW)
-    await tellRenames(bindings(), NOW)
-    expect(renamed.mock.calls.at(-1)).toEqual([{ kithCampaignId: 'mine', name: 'Newer' }])
-  })
-
-  it('waits before telling a second name when the first may still be on its way', async () => {
-    renamed.mockRejectedValueOnce(new Error('no answer yet'))
-    await updateCampaign(env, 'mine', { name: 'New' }, GM)
-    await tellRenames(bindings(), NOW)
-    await updateCampaign(env, 'mine', { name: 'Newer' }, GM)
-    await tellRenames(bindings(), NOW)
-    expect(renamed).toHaveBeenCalledTimes(1)
-    await tellRenames(bindings(), new Date(NOW.getTime() + 600_000))
-    expect(renamed.mock.calls.at(-1)).toEqual([{ kithCampaignId: 'mine', name: 'Newer' }])
-  })
-
-  it('renames one whose date poll left it half a cadence', async () => {
-    await env.DB.prepare('UPDATE campaigns SET recurrence_anchor = 1, interval_weeks = NULL').run()
-    expect(await changed({ siteCampaignId: 'g1', campaignId: 'mine', name: 'New' })).toBe('changed')
-  })
-
-  it('is not told of an id too long for a site, nor of one gone since', async () => {
-    const long = 'a'.repeat(80)
-    await addCampaign(long)
-    await updateCampaign(env, long, { name: 'New' }, GM)
-    expect(await waiting()).toEqual([])
-    await updateCampaign(env, 'mine', { name: 'New' }, GM)
-    await env.DB.prepare("DELETE FROM campaigns WHERE id = 'mine'").run()
-    await tellRenames(bindings(), NOW)
-    expect(renamed).not.toHaveBeenCalled()
-    expect(await waiting()).toEqual([])
-  })
-
-  it('tells nothing when the name stays', async () => {
-    await updateCampaign(env, 'mine', { name: (await nameOf())!, capacity: 5 }, GM)
-    expect(await waiting()).toEqual([])
   })
 })

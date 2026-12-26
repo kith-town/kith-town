@@ -7,19 +7,21 @@ const PACKAGES = join(ROOT, '..')
 
 interface Manifest {
   readonly name: string
-  readonly private?: boolean
   readonly exports: Record<string, string | { import: { types: string; default: string } }>
   readonly bin?: Record<string, string>
 }
 
 const read = async (dir: string): Promise<Manifest> =>
   (await Bun.file(join(dir, 'package.json')).json()) as Manifest
-const kithtown = (await read(ROOT)) as Manifest & { readonly sideEffects: readonly string[] }
+const kithtown = (await read(ROOT)) as Manifest & {
+  readonly sideEffects: readonly string[]
+  readonly dependencies: Readonly<Record<string, string>>
+}
 const blocks: Manifest[] = []
 for (const entry of readdirSync(PACKAGES, { withFileTypes: true })) {
   if (!(entry.isDirectory() && existsSync(join(PACKAGES, entry.name, 'package.json')))) continue
   const pkg = await read(join(PACKAGES, entry.name))
-  if (!pkg.private && pkg.name.startsWith('@kithtown/')) blocks.push(pkg)
+  if (pkg.name.startsWith('@kithtown/')) blocks.push(pkg)
 }
 
 describe('kithtown', () => {
@@ -76,24 +78,32 @@ describe('kithtown', () => {
     expect(loaded.filter(file => !existsSync(file))).toEqual([])
   })
 
-  test('a subpath is the block itself, not a copy', async () => {
-    const [framework, core] = await Promise.all([import('kithtown'), import('@kithtown/core')])
-    expect(framework.defineGame).toBe(core.defineGame)
+  // The blocks are never on npm, so an import of one would not install.
+  test('carries the blocks whole, and imports none of them by name', async () => {
+    expect(Object.keys(kithtown.dependencies).filter(n => n.startsWith('@kithtown/'))).toEqual([])
+    const outside: string[] = []
+    for await (const file of new Bun.Glob('{dist,files}/**/*.{js,ts,astro,css}').scan(ROOT)) {
+      const source = await Bun.file(join(ROOT, file)).text()
+      if (/(\bfrom|\bimport|@import)\s*\(?\s*['"]@kithtown\//.test(source)) outside.push(file)
+    }
+    expect(outside).toEqual([])
+  })
+
+  test('a subpath has what the block has, from the one copy every other subpath reads', async () => {
     const [worker, auth] = await Promise.all([
       import('kithtown/worker/auth'),
       import('@kithtown/worker/auth')
     ])
     expect(Object.keys(worker).sort()).toEqual(Object.keys(auth).sort())
-    for (const name of Object.keys(auth))
-      expect(worker[name as keyof typeof worker]).toBe(auth[name as keyof typeof auth])
-    const [astro, integration] = await Promise.all([
-      import('kithtown/astro'),
-      import('@kithtown/astro')
+    const [client, kith] = await Promise.all([
+      import('kithtown/client'),
+      import('kithtown/kith/worker')
     ])
-    expect(astro.default).toBe(integration.default)
+    expect(kith.kithSaidNo(new client.KithError(404, 'not_found', 'No.'))).toBe(true)
+    expect((await import('kithtown/astro')).default).toBeFunction()
   })
 
-  test('Astro wrappers import the block, never a build beside them', async () => {
+  test('Astro wrappers import a subpath, never a build beside them', async () => {
     const relative: string[] = []
     for (const target of Object.values(kithtown.exports)) {
       if (typeof target !== 'string' || !target.endsWith('.astro')) continue

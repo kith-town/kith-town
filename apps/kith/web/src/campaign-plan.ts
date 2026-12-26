@@ -4,7 +4,7 @@ import type { Schemas } from './schemas.ts'
 export type CampaignPlan = Schemas['CampaignPlan']
 export type CampaignState = CampaignPlan['state']
 
-/** What the Settings tab may change. Discord ids and `staging` only for whoever runs its circle. */
+/** What the Settings tab may change. Discord ids only for whoever runs its circle. */
 export type CampaignEdit = Partial<
   Pick<
     CampaignPlan,
@@ -23,7 +23,6 @@ export type CampaignEdit = Partial<
     | 'discordChannelId'
     | 'discordRoleId'
     | 'discordVoiceChannelId'
-    | 'staging'
   > & {
     recurrenceAnchor: number | null
     intervalWeeks: number | null

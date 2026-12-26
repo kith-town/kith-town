@@ -78,7 +78,7 @@ async function refusedIn(
   error: unknown
 ): Promise<boolean> {
   if (!refusesChannel(error)) return false
-  const channelId = await channelOf(env, { campaign })
+  const channelId = channelOf({ campaign })
   // The path is only in the message: an error from the governor keeps little else.
   return channelId !== undefined && String(error).includes(`/channels/${channelId}/messages `)
 }

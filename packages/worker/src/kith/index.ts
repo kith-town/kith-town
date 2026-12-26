@@ -300,29 +300,28 @@ export type AdoptCall = KithPersonInput & { kithCampaignId: string } & (
  * found; Kith reads its `url`.
  */
 export interface KithSite<Made extends { url: string } = { url: string }> {
-  provision(input: ProvisionCall): Promise<KithSiteAnswer<Made>>
-  adopt(input: AdoptCall): Promise<KithSiteAnswer<Made>>
-  seat(input: SeatInput): Promise<KithSiteAnswer<Made>>
-  /**
-   * Take a player off the game linked to the Kith table, as their own leaving
-   * there would. Somebody not seated there is `ok` already. Keeps no removal:
-   * they may be seated again, by either site's invite. Without it, Kith asks a
-   * few times over the weeks after, and the player stays seated on the site.
-   */
+  /** @deprecated Kith.town links with `link` and sends copies with `campaign`; it no longer calls this. */
+  provision?(input: ProvisionCall): Promise<KithSiteAnswer<Made>>
+  /** @deprecated As `provision`: `link` stands in for it. */
+  adopt?(input: AdoptCall): Promise<KithSiteAnswer<Made>>
+  /** @deprecated The copy `campaign` takes says who plays: Kith.town no longer calls this. */
+  seat?(input: SeatInput): Promise<KithSiteAnswer<Made>>
+  /** @deprecated As `seat`. */
   unseat?(input: UnseatInput): Promise<KithSiteAnswer<object>>
-  seated(input: SeatedInput): Promise<Seated>
+  /** @deprecated Kith.town keeps which campaigns are linked itself, and no longer asks. */
+  seated?(input: SeatedInput): Promise<Seated>
   account(input: KithPersonInput): Promise<SiteAccount>
-  shown(input: ShownInput): Promise<{ ok: true }>
-  renamed(input: RenamedInput): Promise<{ ok: true }>
-  /** Whether the site has a campaign linked to this one: asked before it is told anything about anybody. */
-  linked(input: { kithCampaignId: string }): Promise<boolean>
+  /** @deprecated The copy `campaign` takes says whether it is shown: Kith.town no longer calls this. */
+  shown?(input: ShownInput): Promise<{ ok: true }>
+  /** @deprecated The copy `campaign` takes has the name: Kith.town no longer calls this. */
+  renamed?(input: RenamedInput): Promise<{ ok: true }>
+  /** @deprecated As `seated`. */
+  linked?(input: { kithCampaignId: string }): Promise<boolean>
   /** The stop sign went up or came down on Kith. `lifted`: what it has up that was taken down on the site. */
   stopped(input: StoppedInput): Promise<StoppedAnswer>
   /**
    * The campaign as it is on Kith now ({@link campaignCopyOf}): kept whole when its `number` is
-   * higher than the one the site has, let go otherwise. A site with this and `link` is told no
-   * campaign it links from then on by `seat`, `unseat`, `shown` or `renamed`; Kith still asks
-   * `linked` and `seated` once, of those linked before. Its `channel` is Kith's for the campaign:
+   * higher than the one the site has, let go otherwise. Its `channel` is Kith's for the campaign:
    * one picked on the site, as for its dice rolls, is the site's own and stays as it is.
    */
   campaign?(copy: CampaignCopy): Promise<CopyAnswer>

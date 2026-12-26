@@ -4,9 +4,8 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { KITH_VIEWER_HEADER } from '../../../packages/client/src/index.ts'
-import { otherDoorAllows } from '../src/api/doors.ts'
-import { VIEWER_HEADER, gatewayAllows, gatewayFetch, siteOf } from '../src/gateway/index.ts'
-import { type Site, TAKES_WITHOUT_DISCORD } from '../src/sites.ts'
+import { otherDoorRefusal } from '../src/api/doors.ts'
+import { VIEWER_HEADER, gatewayRefusal, gatewayFetch, siteOf } from '../src/gateway/index.ts'
 import { KithGateway } from '../src/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { bothIds } from './rows.ts'
@@ -244,10 +243,11 @@ describe('a campaign’s safety tools, for its Safety tab on a game site', () =>
   })
 
   it('stays off the token door', () => {
-    for (const method of ['GET', 'POST']) expect(otherDoorAllows(method, LINES), method).toBe(false)
+    for (const method of ['GET', 'POST'])
+      expect(otherDoorRefusal(method, LINES), method).not.toBeUndefined()
     for (const method of ['PUT', 'DELETE'])
-      expect(otherDoorAllows(method, `${LINES}/l1`), method).toBe(false)
-    expect(gatewayAllows('PUT', '/campaigns/umbra/conduct')).toBe(false)
+      expect(otherDoorRefusal(method, `${LINES}/l1`), method).not.toBeUndefined()
+    expect(gatewayRefusal('PUT', '/campaigns/umbra/conduct')).not.toBeUndefined()
   })
 })
 
@@ -322,15 +322,6 @@ describe('who may come through', () => {
 })
 
 describe('reads, as the person the site names', () => {
-  it('takes a name without Discord only from a site that names people as Kith does', async () => {
-    ;(TAKES_WITHOUT_DISCORD as Set<Site>).delete('salvageunion')
-    try {
-      expect((await call('/me', { viewer: MAIL })).status).toBe(400)
-    } finally {
-      ;(TAKES_WITHOUT_DISCORD as Set<Site>).add('salvageunion')
-    }
-  })
-
   it('answers who they are', async () => {
     const res = await call('/me', { viewer: ROWAN })
     expect(res.status).toBe(200)
@@ -506,14 +497,14 @@ describe('writes', () => {
   })
 
   it('lists every write it takes', () => {
-    expect(gatewayAllows('GET', '/campaigns/c')).toBe(true)
-    expect(gatewayAllows('GET', '/circle-pages/thursday-mechs')).toBe(true)
-    expect(gatewayAllows('GET', '/anything')).toBe(false)
-    expect(gatewayAllows('PUT', '/polls/p/response')).toBe(true)
-    expect(gatewayAllows('PUT', '/campaigns/c/signup')).toBe(true)
-    expect(gatewayAllows('POST', '/homes/h/stop')).toBe(true)
-    expect(gatewayAllows('PUT', '/homes/h/character')).toBe(true)
-    expect(gatewayAllows('PUT', '/sessions/s/rsvp/extra')).toBe(false)
-    expect(gatewayAllows('DELETE', '/campaigns/c/members/u')).toBe(false)
+    expect(gatewayRefusal('GET', '/campaigns/c')).toBeUndefined()
+    expect(gatewayRefusal('GET', '/circle-pages/thursday-mechs')).toBeUndefined()
+    expect(gatewayRefusal('GET', '/anything')).not.toBeUndefined()
+    expect(gatewayRefusal('PUT', '/polls/p/response')).toBeUndefined()
+    expect(gatewayRefusal('PUT', '/campaigns/c/signup')).toBeUndefined()
+    expect(gatewayRefusal('POST', '/homes/h/stop')).toBeUndefined()
+    expect(gatewayRefusal('PUT', '/homes/h/character')).toBeUndefined()
+    expect(gatewayRefusal('PUT', '/sessions/s/rsvp/extra')).not.toBeUndefined()
+    expect(gatewayRefusal('DELETE', '/campaigns/c/members/u')).not.toBeUndefined()
   })
 })

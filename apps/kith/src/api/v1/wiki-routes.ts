@@ -1,7 +1,7 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 import { circleOfCampaign } from '../../circles/index.ts'
-import { InvalidWords, upload } from '../../cms/game-words.ts'
+import { InvalidUpload, upload } from '../../cms/upload.ts'
 import { gameFor } from '../../hub/safety.ts'
 import {
   type Refused,
@@ -405,7 +405,7 @@ export function wikiRoutes(v1: OpenAPIHono<V1Env>) {
       )
       if (url) return c.json({ url }, 201)
     } catch (error) {
-      if (error instanceof InvalidWords) return refuse(c, 'invalid', error.message)
+      if (error instanceof InvalidUpload) return refuse(c, 'invalid', error.message)
       throw error
     }
     const message = 'Kith.town can’t keep files right now.'

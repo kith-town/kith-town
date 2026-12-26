@@ -7,7 +7,6 @@ import { circleOf } from '../../circles/index.ts'
 import { listingFor } from '../../hub/listings.ts'
 import { isCounted } from '../../hub/membership.ts'
 import { personFrom } from '../../hub/people.ts'
-import { isStagingParent } from '../../projection/staging.ts'
 import { viewerIn } from './viewer.ts'
 import { Poll } from './schemas.ts'
 
@@ -50,12 +49,8 @@ export async function pollAccess(
     .where(eq(schema.campaigns.id, poll.campaignId))
     .get()
   if (!campaign || campaign.offAt !== null) return undefined
-  // Its players answer whatever its listing hides, but a test's poll stays its organisers'.
-  if (
-    !(await listingFor(env, 'campaign', poll.campaignId, viewer)) &&
-    !(playing && !(await isStagingParent(env, { campaignId: poll.campaignId })))
-  )
-    return undefined
+  // Its players answer whatever its listing hides.
+  if (!playing && !(await listingFor(env, 'campaign', poll.campaignId, viewer))) return undefined
   return { poll, circleId, named: viewer.organiser || playing, answers: playing }
 }
 
@@ -102,7 +97,6 @@ export async function pollOf(
     id: poll.id,
     circleId,
     campaignId: poll.campaignId,
-    gameId: poll.gameId,
     status: poll.status,
     closesAt: poll.closesAt,
     dates: dates.map(date => {

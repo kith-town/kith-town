@@ -16,8 +16,7 @@ import { db, schema } from '../../db/index.ts'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { isFull } from '../../campaigns/forming-signup.ts'
 import { waitingAsks } from '../../campaigns/join-requests.ts'
-import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { syncSitesAfter } from '../../site-seats.ts'
+import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import {
   type Characters,
   NOBODY,
@@ -25,8 +24,8 @@ import {
   changedOn,
   charactersOn,
   notLoaded
-} from '../../site-characters.ts'
-import { SITES } from '../../sites.ts'
+} from '../../sites/characters.ts'
+import { SITES } from '../../sites/index.ts'
 import { RosterMembers } from './roster-schema.ts'
 import { campaignToRun } from './table-routes.ts'
 
@@ -336,15 +335,9 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
       if (error instanceof InvalidCampaign) return refuse(c, 'invalid', error.message)
       throw error
     }
-    // Playing here now, and not before (new, a GM made a player, a ghost brought
-    // back): playing on its linked game sites' campaigns too. As written, so a
-    // bot Kith made a ghost isn't.
-    const keepAlive = keepAliveOf(c)
     const after = await seatOf()
     // Whose answers count has changed: an "I can't make it" from a new ghost holds nothing up.
     if (counted(before) !== counted(after)) await settleUpcoming(c.env, campaign.id, 'leave')
-    if (keepAlive && !plays(before) && plays(after))
-      syncSitesAfter(c.env, campaign.id, userId, keepAlive)
     return roster(c, await rosterOf(c.env, campaign.id))
   })
 
@@ -368,10 +361,6 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
       }
     // So does that of one who ran it, once they may go, and any seat a start gave them for it.
     if (left === 'runs') await leaveTable(c.env, campaign.id, userId, { actor })
-    // Off its linked game sites' campaigns too.
-    const keepAlive = keepAliveOf(c)
-    if (keepAlive && left !== 'unqueued' && left !== 'not-there')
-      syncSitesAfter(c.env, campaign.id, userId, keepAlive, { change: 'gaveUp' })
     return roster(c, await rosterOf(c.env, campaign.id))
   })
 }

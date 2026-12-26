@@ -4,7 +4,6 @@ import {
   useCirclePeople,
   useCircleSettingEdit,
   useCircleSettings,
-  useCircleStaging,
   useCircles,
   type CircleSetting
 } from '../api.ts'
@@ -105,48 +104,9 @@ function SettingsBody({ id }: { id: string }) {
         <details className="panel more-settings">
           <summary className="panel-head label">More</summary>
           <div className="panel-body stack gap-24">{rows(field => !EVERYDAY.has(field.key))}</div>
-          {id === FIRST_CIRCLE_ID ? null : <TestCircle id={id} />}
         </details>
       ) : null}
     </CircleFrame>
-  )
-}
-
-/** Kith's own circle, which is never a test: `FIRST_CIRCLE_ID` in src/db/schema.ts. */
-const FIRST_CIRCLE_ID = 'kith'
-
-/**
- * Whether a circle is a test circle: a second server connected so Kith can be
- * watched working without its tables reaching anybody. Settled once any of its
- * tables has something scheduled, so the switch says why when it is refused.
- */
-function TestCircle({ id }: { id: string }) {
-  const circle = useCircles().data?.find(c => c.id === id)
-  const staging = useCircleStaging(id)
-  if (!circle) return null
-  return (
-    <section className="panel">
-      <div className="panel-head label">
-        <h2>Test circle</h2>
-      </div>
-      <div className="panel-body stack gap-8">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={circle.staging}
-            disabled={staging.isPending}
-            onChange={e => staging.mutate(e.target.checked)}
-          />{' '}
-          This circle is for testing
-        </label>
-        <p className="muted">
-          Makes every campaign in this circle a test. Only the GM sees them, and they post to the
-          Staging channel, or the scheduling channel if there isn’t one. You can’t change this once
-          something is scheduled.
-        </p>
-        {staging.error ? <Failed>{staging.error.message}</Failed> : null}
-      </div>
-    </section>
   )
 }
 

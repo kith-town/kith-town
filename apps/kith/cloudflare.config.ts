@@ -176,7 +176,7 @@ export default defineConfig((ctx: ConfigContext) => {
           namespace: target.rateLimitNamespace,
           simple: { limit: 30, period: 60 }
         }),
-        // The game sites' KithSite entrypoints (src/sites.ts): a table made here can
+        // The game sites' KithSite entrypoints (src/sites/index.ts): a table made here can
         // be made there too. Each site checks the `caller` prop; both bind Kith's
         // KithGateway the other way.
         SALVAGEUNION: bindings.worker({

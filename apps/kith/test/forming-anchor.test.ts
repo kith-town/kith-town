@@ -34,16 +34,10 @@ const campaign = (state: 'FORMING' | 'RUNNING') =>
 async function poll(over: Partial<typeof schema.datePolls.$inferInsert> = {}) {
   await addPerson('opener')
   await db(env)
-    .insert(schema.games)
-    .values({ id: 'blades', name: 'Blades in the Dark', minPlayers: 3, maxPlayers: 6 })
-    .onConflictDoNothing()
-  await db(env)
     .insert(schema.datePolls)
     .values({
       id: POLL,
       campaignId: 'new-thing',
-      gameId: 'blades',
-      gameDayKind: 'single',
       discordChannelId: 'chan-1',
       openedBy: 'opener',
       winRule: 'organiser_picks',
@@ -80,10 +74,6 @@ function pollRow() {
   return db(env).select().from(schema.datePolls).where(eq(schema.datePolls.id, POLL)).get()
 }
 
-function days() {
-  return db(env).select().from(schema.gameDays).all()
-}
-
 beforeEach(async () => {
   globalThis.fetch = (async () =>
     Response.json({ id: 'msg-1', channel_id: 'chan-1' })) as typeof fetch
@@ -93,12 +83,10 @@ beforeEach(async () => {
     'poll_responses',
     'poll_dates',
     'date_polls',
-    'game_days',
     'campaign_members',
     'jobs',
     'sessions',
     'campaigns',
-    'games',
     'users',
     'settings',
     'circle_settings'
@@ -119,7 +107,6 @@ describe("a forming campaign's poll", () => {
 
     expect(await campaignRow()).toMatchObject({ recurrenceAnchor: ANCHOR })
     // A campaign that has not started needs a slot, not a Saturday.
-    expect(await days()).toEqual([])
     expect(await pollRow()).toMatchObject({ status: 'closed' })
   })
 
@@ -162,7 +149,6 @@ describe("a forming campaign's poll", () => {
     // rather than the code silently taking the first.
     expect(await campaignRow()).toMatchObject({ recurrenceAnchor: null })
     expect(await pollRow()).toMatchObject({ status: 'open' })
-    expect(await days()).toEqual([])
   })
 
   it('takes an anchor that is already in the past', async () => {
@@ -283,14 +269,11 @@ describe('nothing else mints a day any more', () => {
     await canoniseWith(dates[0]!)
 
     expect(await campaignRow()).toMatchObject({ recurrenceAnchor: null })
-    expect(await days()).toHaveLength(0)
   })
 
   it('a poll with no campaign at all', async () => {
     await poll({ campaignId: null })
 
     await canoniseWith(dates[0]!)
-
-    expect(await days()).toHaveLength(0)
   })
 })

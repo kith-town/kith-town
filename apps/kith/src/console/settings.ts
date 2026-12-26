@@ -1,8 +1,7 @@
 import type { PersonId } from '../people.ts'
-import { and, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { FIRST_CIRCLE_ID, HOME_CIRCLE } from '../circles/index.ts'
+import { HOME_CIRCLE } from '../circles/index.ts'
 import {
   SETTING_DEFAULTS,
   SETTING_KEYS,
@@ -55,7 +54,7 @@ export interface SettingField {
   fallback: unknown
   /**
    * False for `discord.guild_id`. Re-pointing the guild from a web form is not a
-   * setting, it is a migration — `scripts/adopt-ids.ts` owns it, and every id in
+   * setting, it is a migration, done by hand: every id in
    * the database belongs to the guild it names.
    */
   writable: boolean
@@ -78,18 +77,10 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     writable: true
   },
   {
-    key: SETTING_KEYS.stagingChannelId,
-    label: 'Test channel',
-    kind: 'channel',
-    help: 'Where a test campaign posts instead of the scheduling channel. Mark a campaign as a test on its Settings tab.',
-    caveat: 'While it is blank, a test campaign’s posts wait. They never go to the real channel.',
-    writable: true
-  },
-  {
     key: SETTING_KEYS.approvalsChannelId,
     label: 'Approvals channel',
     kind: 'channel',
-    help: 'Where Kith.town says somebody asks to join a campaign, when it can’t DM its GM. Blank uses the test channel.',
+    help: 'Where Kith.town says somebody asks to join a campaign, when it can’t DM its GM.',
     writable: true
   },
   {
@@ -197,7 +188,7 @@ async function writeSetting(
   if (!field) throw new InvalidSetting(`${key} is not a setting Kith.town reads`)
   if (!field.writable) {
     throw new InvalidSetting(
-      `${field.label} can’t be changed here: moving a circle to another server is done by hand (scripts/adopt-ids.ts)`
+      `${field.label} can’t be changed here: moving a circle to another server is done by hand`
     )
   }
 
@@ -208,18 +199,6 @@ async function writeSetting(
   if (DISCORD_ID_KEYS.has(key) && (await claimedElsewhere(env, circleId, [String(parsed)]))) {
     throw new InvalidSetting(
       `${field.label} is another circle’s: pick one in this circle’s own server`
-    )
-  }
-  // Staging and scheduling are never one channel, or a test game's posts would be in front of everybody.
-  const other =
-    key === SETTING_KEYS.stagingChannelId
-      ? SETTING_KEYS.schedulingChannelId
-      : key === SETTING_KEYS.schedulingChannelId
-        ? SETTING_KEYS.stagingChannelId
-        : undefined
-  if (other && (await getSetting(env, other, circleId)) === parsed) {
-    throw new InvalidSetting(
-      'The Staging channel and the scheduling channel must be different channels'
     )
   }
   if (onlyIfUnset) {
@@ -287,15 +266,4 @@ function parse(field: Omit<SettingField, 'value' | 'fallback'>, value: unknown):
       return zone
     }
   }
-}
-
-/** For the tests: the first circle's stored row for one of its keys. */
-export function settingRow(env: Env, key: string) {
-  return db(env)
-    .select()
-    .from(schema.circleSettings)
-    .where(
-      and(eq(schema.circleSettings.circleId, FIRST_CIRCLE_ID), eq(schema.circleSettings.key, key))
-    )
-    .get()
 }

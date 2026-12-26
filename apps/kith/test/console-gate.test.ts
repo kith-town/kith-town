@@ -2,7 +2,6 @@ import { signedIn } from './sign-in.ts'
 import { resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
@@ -94,10 +93,6 @@ describe('who may run the circle', () => {
     await addPerson('1001')
     await addPerson('1002')
     await makeGm(env, '1001')
-    // A retired organiser row grants nothing.
-    await db(env)
-      .insert(schema.circleOrganisers)
-      .values({ circleId: FIRST_CIRCLE_ID, userId: '1002' })
 
     expect((await api(RUNNERS_ONLY, await cookieFor('1002'))).status).toBe(404)
   })

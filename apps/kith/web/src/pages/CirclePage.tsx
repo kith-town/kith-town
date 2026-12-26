@@ -138,7 +138,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
         </>
       }
       actions={
-        circle && !circle.staging ? (
+        circle ? (
           <Button href={`/c/${encodeURIComponent(circle.slug)}`}>View circle page</Button>
         ) : null
       }

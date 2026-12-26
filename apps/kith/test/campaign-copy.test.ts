@@ -1,9 +1,9 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { alsoMakeOn } from '../src/also-make.ts'
-import { bringOnto, sweepBackports } from '../src/backport.ts'
-import { type CampaignCopy, copyFor, sendCopies } from '../src/campaign-copy.ts'
+import { alsoMakeOn } from '../src/sites/making.ts'
+import { bringOnto } from '../src/sites/backport.ts'
+import { type CampaignCopy, copyFor, sendCopies } from '../src/sites/copies.ts'
 import { isFull, joinForming } from '../src/campaigns/forming-signup.ts'
 import { resetInvite } from '../src/campaigns/invites.ts'
 import { putMember, removeMember } from '../src/campaigns/roster-write.ts'
@@ -12,13 +12,10 @@ import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
 import { listingFor } from '../src/hub/listings.ts'
 import { gameWordsOf, putGameWords } from '../src/cms/game-words.ts'
-import { makeLink } from '../src/site-linking.ts'
+import { makeLink } from '../src/sites/linking.ts'
 import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
-import { tellRenames } from '../src/site-changed.ts'
-import { linkBetween } from '../src/site-links.ts'
-import { syncSites } from '../src/site-seats.ts'
-import { tellSites } from '../src/site-shown.ts'
-import type { Site } from '../src/sites.ts'
+import { linkBetween } from '../src/sites/links.ts'
+import type { Site } from '../src/sites/index.ts'
 import { makeGm } from './gm.ts'
 import { addCampaign, addMember, addPerson } from './rows.ts'
 
@@ -49,15 +46,7 @@ const keeper = (over: Record<string, unknown> = {}) => {
         players: [{ person: NEW, name: 'Cy' }]
       })
     ),
-    linked: vi.fn(async () => true),
-    seated: vi.fn(async () => ({ seated: false, gm: GM as string | null })),
-    seat: vi.fn(),
-    unseat: vi.fn(),
-    renamed: vi.fn(),
-    shown: vi.fn(),
-    adopt: vi.fn(),
     characters: vi.fn(async () => ({ ok: true, characters: [] })),
-    provision: vi.fn(),
     ...over
   }
   return site
@@ -129,15 +118,10 @@ const signIn = (id: string) =>
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   su = keeper()
-  dt = keeper({
-    linked: vi.fn(async () => false),
-    seated: vi.fn(async () => ({ seated: false, gm: null }))
-  })
+  dt = keeper()
   for (const table of [
     'site_links',
     'site_backports',
-    'site_renames',
-    'site_shown',
     'site_gone',
     'site_making',
     'audit_log',
@@ -335,19 +319,6 @@ describe('the sender', () => {
     expect(await linkBetween(env, 'salvageunion', 'mine')).toBeUndefined()
     expect(Object.keys(await roster())).toHaveLength(2)
   })
-
-  it('takes the place of the older calls for that site, and for no other', async () => {
-    await link()
-    await env.DB.prepare("UPDATE campaigns SET off_at = 5 WHERE id = 'mine'").run()
-    await tellSites(bindings(), new Date())
-    expect([su.shown.mock.calls.length, dt.shown.mock.calls.length]).toEqual([0, 1])
-    await env.DB.prepare("UPDATE campaigns SET off_at = NULL WHERE id = 'mine'").run()
-    await updateCampaign(env, 'mine', { name: 'New' }, GM)
-    await tellRenames(bindings(), new Date())
-    expect([su.renamed.mock.calls.length, dt.renamed.mock.calls.length]).toEqual([0, 1])
-    await syncSites(bindings(), 'mine', PLAYER as never)
-    expect([su.seated.mock.calls.length, dt.seated.mock.calls.length]).toEqual([0, 1])
-  })
 })
 
 describe('what a site asks to change', () => {
@@ -434,13 +405,6 @@ describe('what a site asks to change', () => {
     // The other site has a copy too, so it is no reason to refuse, and hears of it.
     expect(dt.held.get('mine')?.gm.person).toBe(PLAYER)
     expect((await ask(GM, { change: 'hand-over', person: GM })).status).toBe(403)
-  })
-
-  it('is not handed on from a site that would keep the old GM', async () => {
-    await link()
-    dt.seated.mockResolvedValue({ seated: true, gm: GM })
-    expect((await ask(GM, { change: 'hand-over', person: PLAYER })).status).toBe(409)
-    expect(await roster()).toEqual({ [GM]: 'gm', [PLAYER]: 'player' })
   })
 
   it('replaces the invite once for however many asks', async () => {
@@ -596,7 +560,7 @@ describe('linking', () => {
     expect(made.body.copy.players).toMatchObject([{ discordId: NEW, name: 'Cy' }])
     const again = await start()
     expect([again.status, again.body.copy.link]).toEqual([200, made.body.copy.link])
-    expect([su.adopt.mock.calls.length, su.link.mock.calls.length]).toEqual([0, 0])
+    expect(su.link).not.toHaveBeenCalled()
     const page = await env.DB.prepare('SELECT url FROM links').all()
     expect(page.results).toEqual([{ url: side.url }])
   })
@@ -647,17 +611,6 @@ describe('linking', () => {
     const copy = su.held.get(made.body.campaignId)
     // Nobody has seen it on Kith, so the name they gave it since is its name.
     expect(copy).toMatchObject({ name: 'Renamed', players: [{ discordId: NEW }] })
-    expect(su.adopt).not.toHaveBeenCalled()
-  })
-
-  it('asks a site from before copies the older way', async () => {
-    await start({ site: undefined })
-    await signIn(GM)
-    su.link.mockRejectedValue(new Error('The RPC receiver does not implement the method "link".'))
-    su.adopt.mockResolvedValue({ ok: true, url: side.url })
-    await bringOnto(bindings(), GM as never)
-    expect(su.adopt).toHaveBeenCalledTimes(1)
-    expect((await env.DB.prepare('SELECT 1 FROM site_links').all()).results).toEqual([])
   })
 
   it('makes one on a site by the same call, with nobody taken off or asked again', async () => {
@@ -672,40 +625,6 @@ describe('linking', () => {
     await env.DB.prepare('DELETE FROM site_links').run()
     await alsoMakeOn(bindings(), 'salvageunion', 'mine', GM as never, undefined, true)
     expect(await roster()).toEqual({ [GM]: 'gm', [PLAYER]: 'player' })
-  })
-
-  it('links those from before copies anew each hour, keeping Kith’s name and adding players', async () => {
-    const add = () =>
-      env.DB.prepare(
-        `INSERT INTO site_backports (site, site_campaign_id, campaign_id, gm_user_id, state, uncovered_at)
-         VALUES ('salvageunion', 'g1', 'mine', ?, 'linked', 1)`
-      )
-        .bind(GM)
-        .run()
-    await add()
-    const name = (await env.DB.prepare('SELECT name FROM campaigns').first('name')) as string
-    // Gone there: asked nothing that would make another.
-    su.linked.mockResolvedValue(false)
-    await sweepBackports(bindings())
-    expect(su.link).not.toHaveBeenCalled()
-    // Another GM's there, who runs nothing here.
-    su.linked.mockResolvedValue(true)
-    su.seated.mockResolvedValue({ seated: false, gm: STRANGER })
-    await sweepBackports(bindings())
-    expect(su.link).not.toHaveBeenCalled()
-    su.seated.mockResolvedValue({ seated: false, gm: GM })
-    await sweepBackports(bindings())
-    await sendCopies(bindings())
-    expect(su.held.get('mine')).toMatchObject({
-      name,
-      players: [{ person: PLAYER }, { discordId: NEW }]
-    })
-    const kept = await env.DB.prepare(
-      "SELECT json_extract(detail, '$.siteName') AS name FROM audit_log WHERE action = 'campaign.link'"
-    ).first('name')
-    expect(kept).toBe('Theirs')
-    await sweepBackports(bindings())
-    expect(su.link).toHaveBeenCalledTimes(1)
   })
 
   it('is taken anew from the site that has it already, and not from another', async () => {

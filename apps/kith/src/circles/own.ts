@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull, like } from 'drizzle-orm'
 import { mintId } from '../db/ids.ts'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
-import type { Site } from '../sites.ts'
+import type { Site } from '../sites/index.ts'
 
 /** The circle a GM's site tables go in. */
 const MY_CAMPAIGNS = 'My campaigns'
@@ -15,13 +15,13 @@ export const isQuiet = (circle: { name: string; slug: string; guildId: string | 
 
 /**
  * The circle a campaign somebody makes goes in when they pick none: the one they have, or
- * "My campaigns", made with their first campaign. Never a test circle, or it would be a test.
+ * "My campaigns", made with their first campaign.
  */
 export async function ownCircle(env: Env, person: string): Promise<string> {
   const owned = await db(env)
     .select({ id: schema.circles.id })
     .from(schema.circles)
-    .where(and(eq(schema.circles.ownerUserId, person), eq(schema.circles.staging, 0)))
+    .where(eq(schema.circles.ownerUserId, person))
     .orderBy(asc(schema.circles.createdAt), asc(schema.circles.id))
     .get()
   return owned?.id ?? myCampaigns(env, person)
@@ -29,8 +29,8 @@ export async function ownCircle(env: Env, person: string): Promise<string> {
 
 /**
  * The circle a GM's campaigns go in when they have named none: their own "My campaigns" (the
- * back-port made one for most site GMs), made the first time, for one made here or on a site. Never a server's circle
- * or a test one, so nobody else, organisers included, sees a table its GM
+ * back-port made one for most site GMs), made the first time, for one made here or on a site. Never a server's circle,
+ * so nobody else, organisers included, sees a table its GM
  * has not yet signed in for. Its slug is the id's mark, like the back-port's,
  * never anything of the GM's: circle pages are public, so a slug must not
  * say who made a campaign on a site. Two asks at once may each make one; the
@@ -42,7 +42,6 @@ export async function myCampaigns(env: Env, gm: string, site?: Site): Promise<st
     eq(schema.circles.ownerUserId, gm),
     inArray(schema.circles.name, CIRCLE_NAMES),
     isNull(schema.circles.guildId),
-    eq(schema.circles.staging, 0),
     like(schema.circles.slug, 'tables-%')
   )
   const first = () =>

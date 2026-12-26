@@ -4,13 +4,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
+import { find } from '../src/projection/publications.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
-import {
-  postToSession,
-  startSessionThread,
-  threadName,
-  threadPublication
-} from '../src/attendance/thread.ts'
+import { postToSession, startSessionThread, threadName } from '../src/attendance/thread.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { seedRun } from './rows.ts'
@@ -124,7 +120,9 @@ describe('starting the thread', () => {
 
     // The thread exists and its id is unknowable from here. The claim stays,
     // because a second attempt cannot succeed either.
-    expect(await threadPublication(env, SESSION_ID)).toMatchObject({
+    expect(
+      await find(env, { surface: 'discord', kind: 'thread', targetId: SESSION_ID })
+    ).toMatchObject({
       state: 'claimed',
       remoteId: null
     })

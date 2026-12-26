@@ -397,8 +397,6 @@ export type paths = {
                         discordRoleId?: string | null;
                         /** @description Only whoever runs its circle. */
                         discordVoiceChannelId?: string | null;
-                        /** @description Only whoever runs its circle, and only before it has sessions or polls. */
-                        staging?: boolean;
                     };
                 };
             };
@@ -897,7 +895,7 @@ export type paths = {
                         "application/json": {
                             /** @enum {string} */
                             intent: "in" | "out" | "maybe";
-                            /** @description Null when you may answer it but not read it back: a test game’s roster. */
+                            /** @description Null when you may answer it but not read it back. */
                             session: components["schemas"]["Session"] | null;
                         };
                     };
@@ -2199,7 +2197,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Its address is a board game’s too, or not one its page can be read by */
+                /** @description Not an address its page can be read by */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3174,7 +3172,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description A test campaign, or one Kith doesn’t run */
+                /** @description One Kith doesn’t run */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3243,7 +3241,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description A test campaign, or one Kith doesn’t run */
+                /** @description One Kith doesn’t run */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3410,105 +3408,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/campaigns/{id}/seat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** A linked game site’s invite, followed: take a player’s seat at its Kith campaign. Only through a site’s gateway */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description True when they followed the site’s invite just now; false when only their page there opened, on a site that still seats them: somebody who has left the campaign stays gone. Unset, from a site that can’t say yet, is false while Kith has them to take off that site, and true otherwise. */
-                        invited?: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description In the campaign */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InviteJoined"];
-                    };
-                };
-                /** @description A malformed id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No viewer named */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a game site */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such campaign, a test, one Kith doesn’t run, or one the site has nobody seated on */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description It has ended or is full, or you were taken off it */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not JSON */
-                415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/campaigns/{id}/leave": {
         parameters: {
             query?: never;
@@ -3528,19 +3427,7 @@ export type paths = {
                 };
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /**
-                         * @description Only through a site’s gateway: the site’s GM took them off, so an invite here no longer seats them.
-                         * @enum {boolean}
-                         */
-                        removed?: true;
-                        /** @description Only through a site’s gateway: when they left there, in Unix seconds, for a leaving told late. One more than a minute before they last took a place here, by an invite say, is `conflict` and changes nothing. A removal stands whenever it was. */
-                        leftAt?: number;
-                    };
-                };
-            };
+            requestBody?: never;
             responses: {
                 /** @description Off it */
                 200: {
@@ -3572,7 +3459,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not from this origin, or not for this door to say */
+                /** @description Not sent from Kith */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3590,7 +3477,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You run it, it has ended, the site asking still seats you, or you took a place here since */
+                /** @description You run it, or it has ended */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3601,15 +3488,6 @@ export type paths = {
                 };
                 /** @description Not JSON */
                 415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description The site could not be asked whether its GM took them off: ask again */
-                500: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8673,314 +8551,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/circles/{id}/organisers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Deprecated: read /circles/{id}/people. Its GM, with nobody beside them
-         * @deprecated
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Its GM, an empty organiser list, and its people as candidates */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CircleOrganisers"];
-                    };
-                };
-                /** @description A malformed id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/circles/{id}/organisers/{userId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Deprecated: always refused, since a circle is run by its GM alone
-         * @deprecated
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    userId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description A malformed id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not sent from Kith.town */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Kith.town has only GM and player, so there is nobody to add or take off */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        /**
-         * Deprecated: always refused, since a circle is run by its GM alone
-         * @deprecated
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    userId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description A malformed id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not sent from Kith.town */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Kith.town has only GM and player, so there is nobody to add or take off */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/circles/{id}/staging": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Make a circle you run a test circle, or a real one again, before any of its campaigns has anything scheduled */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        staging: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description What it is now */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            staging: boolean;
-                        };
-                    };
-                };
-                /** @description Not an answer, or a malformed id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not sent from Kith.town */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Kith.town’s own circle, or one whose campaigns already have something scheduled */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not JSON */
-                415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/circles/{id}/server": {
         parameters: {
             query?: never;
@@ -9229,201 +8799,6 @@ export type paths = {
                     };
                     content: {
                         "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tables/{kind}/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A campaign’s own page: its listing, links and knowledge pages */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    kind: "campaign";
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The campaign */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TableView"];
-                    };
-                };
-                /** @description Not a kind of campaign */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not one you can see */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tables/{kind}/{id}/pages/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One knowledge page of a campaign */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    kind: "campaign";
-                    id: string;
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The page */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            page: components["schemas"]["Page"];
-                        };
-                    };
-                };
-                /** @description Not a kind of campaign */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not one you can see */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/games": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The game catalog: what the group plays, not who or when */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The catalog */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            games: components["schemas"]["CatalogEntry"][];
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/copy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The site’s own words, by slug, as kept in Kith.town’s code */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The copy */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            copy: {
-                                [key: string]: components["schemas"]["Copy"];
-                            };
-                        };
                     };
                 };
             };
@@ -11193,8 +10568,6 @@ export type components = {
             /** @description False: nobody chose it, it is the default. */
             timezoneSet: boolean;
             role: components["schemas"]["CircleRole"];
-            /** @description A test circle: everything made in it is a test, kept off the site, Google and the real server. */
-            staging: boolean;
             /** @description Whether its Discord server is connected (Kith.town’s bot added there). */
             connected: boolean;
         };
@@ -11297,12 +10670,6 @@ export type components = {
             visibility: components["schemas"]["Visibility"];
             /** @description Accepting signups: people may ask to join it from its page. */
             open: boolean;
-            game: {
-                id: string;
-                name: string;
-                /** @enum {string} */
-                category: "ttrpg" | "board";
-            } | null;
             tagline: string | null;
             /** @description Markdown. */
             pitch: string | null;
@@ -11424,7 +10791,6 @@ export type components = {
             id: string;
             circleId: string;
             campaignId: string | null;
-            gameId: string | null;
             /** @enum {string} */
             status: "open" | "closed";
             closesAt: number | null;
@@ -11875,7 +11241,7 @@ export type components = {
             playerDms: boolean;
             /** @description People may ask to join from its page. An invite link works either way. */
             acceptingSignups: boolean;
-            /** @description Its public calendar feed, for a public campaign that is not a test. */
+            /** @description Its public calendar feed, for a public campaign. */
             publicFeed: string | null;
             /** @enum {string} */
             locationType: "external" | "voice";
@@ -11884,13 +11250,11 @@ export type components = {
             discordRoleId: string | null;
             discordVoiceChannelId: string | null;
             channelUrl: string | null;
-            /** @description A test campaign: it posts only to the Staging channels. */
-            staging: boolean;
             /** @description The game site it is being made on just now: `salvageunion` or `duality-town`. */
             makingOn: string | null;
             /** @description Whether you may make it on a game site too: you are its GM, and Kith.town knows of no game site it is on. */
             canMakeOn: boolean;
-            /** @description Whether you run its circle, and so may change its Discord channels, role and test flag. */
+            /** @description Whether you run its circle, and so may change its Discord channels and role. */
             runsCircle: boolean;
             upcoming: {
                 sessionId: string;
@@ -12396,16 +11760,6 @@ export type components = {
             /** @description Everybody else seated in its campaigns. */
             people: components["schemas"]["Person"][];
         };
-        CircleOrganisers: {
-            /** @description Its GM. */
-            owner: components["schemas"]["Person"] | null;
-            /** @description Always empty: Kith.town has no role between GM and player. */
-            organisers: components["schemas"]["Person"][];
-            /** @description Everybody else seated in its campaigns. */
-            candidates: components["schemas"]["Person"][];
-            /** @description Always false: no Discord role runs a circle. */
-            role: boolean;
-        };
         ServerParts: {
             /** @description False when the circle has no server yet, or Kith.town can’t read it. */
             connected: boolean;
@@ -12449,38 +11803,6 @@ export type components = {
             circlesRun: number;
             /** @description Whether they are in any campaign, signed up for one or waiting on one. */
             placed: boolean;
-        };
-        TableView: {
-            listing: components["schemas"]["Listing"];
-            member: boolean;
-            canEdit: boolean;
-            links: components["schemas"]["TableLink"][];
-            pages: components["schemas"]["PageSummary"][];
-        };
-        Page: components["schemas"]["PageSummary"] & {
-            /** @description Markdown. */
-            body: string;
-            updatedBy: components["schemas"]["Person"] | null;
-            /** @enum {string} */
-            source: "cms" | "kith";
-        };
-        CatalogEntry: {
-            id: string;
-            name: string;
-            /** @enum {string} */
-            category: "ttrpg" | "board";
-            summary: string | null;
-            coverUrl: string | null;
-            minPlayers: number | null;
-            maxPlayers: number | null;
-            defaultDurationMinutes: number | null;
-            /** @description The circle that keeps it. */
-            circleId: string;
-        };
-        Copy: {
-            title: string | null;
-            kicker: string | null;
-            body: string | null;
         };
         GameSummary: {
             /** @enum {string} */

@@ -1,36 +1,21 @@
-import { campaignToRun } from './table-routes.ts'
 import { isPlaced } from './placed.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { FIRST_CIRCLE_ID, HOME_CIRCLE, circleOf } from '../../circles/index.ts'
 import { db, schema } from '../../db/index.ts'
 import { and, eq, isNull, ne, or } from 'drizzle-orm'
-import { SITE_COPY } from '../../site-copy.ts'
 import { agendaFor } from '../../hub/agenda.ts'
 import { pastAgenda } from '../../hub/past-agenda.ts'
-import { catalog } from '../../hub/catalog.ts'
 import { gamesFor, homeBase } from '../../hub/home-base.ts'
-import { linksFor, pageFor, pagesFor } from '../../hub/knowledge.ts'
 import { listingFor, openListings } from '../../hub/listings.ts'
-import { isMemberOf } from '../../hub/membership.ts'
 import { personFrom } from '../../hub/people.ts'
 import { publicCampaigns } from '../../hub/public-campaigns.ts'
 import { serverStatusFor } from '../../hub/server-invite.ts'
 import { meFor } from './me.ts'
 import { tablesOf } from './table-routes.ts'
 import { siteViewer } from './viewer.ts'
-import { runsCircle } from '../../hub/visibility.ts'
 import { json, origin, otherDoor, refusal, refuse, type V1Env } from './http.ts'
 import type { Context } from 'hono'
-import {
-  Agenda,
-  CatalogEntry,
-  Copy,
-  HomeBase,
-  Listing,
-  Page,
-  PublicCampaign,
-  TableView
-} from './schemas.ts'
+import { Agenda, HomeBase, Listing, PublicCampaign } from './schemas.ts'
 import { GameSummary } from './game-summary.ts'
 import { PastAgenda } from './agenda-schema.ts'
 import { SiteSession } from './session-schema.ts'
@@ -74,47 +59,9 @@ const listingRoute = createRoute({
   }
 })
 
-const tableRoute = createRoute({
-  method: 'get',
-  path: '/tables/{kind}/{id}',
-  summary: 'A campaign’s own page: its listing, links and knowledge pages',
-  request: { params: TableParams },
-  responses: {
-    200: json(TableView, 'The campaign'),
-    400: refusal('Not a kind of campaign'),
-    404: refusal('Not one you can see')
-  }
-})
-
-const pageRoute = createRoute({
-  method: 'get',
-  path: '/tables/{kind}/{id}/pages/{slug}',
-  summary: 'One knowledge page of a campaign',
-  request: { params: TableParams.extend({ slug: z.string().min(1).max(120) }) },
-  responses: {
-    200: json(z.object({ page: Page }), 'The page'),
-    400: refusal('Not a kind of campaign'),
-    404: refusal('Not one you can see')
-  }
-})
-
-const gamesRoute = createRoute({
-  method: 'get',
-  path: '/games',
-  summary: 'The game catalog: what the group plays, not who or when',
-  responses: { 200: json(z.object({ games: z.array(CatalogEntry) }), 'The catalog') }
-})
-
-const copyRoute = createRoute({
-  method: 'get',
-  path: '/copy',
-  summary: 'The site’s own words, by slug, as kept in Kith.town’s code',
-  responses: { 200: json(z.object({ copy: z.record(z.string(), Copy) }), 'The copy') }
-})
-
 /**
  * A circle's own public page (`/c/<slug>` on the site): its name and the
- * games of it you may see, with a count of the rest. A test circle has none.
+ * games of it you may see, with a count of the rest.
  */
 export const CirclePage = z
   .object({
@@ -269,42 +216,6 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
     return c.json({ asOf: unixNow(), listing: Listing.parse(listing) }, 200)
   })
 
-  v1.openapi(tableRoute, async c => {
-    const { kind, id } = c.req.valid('param')
-    const v = await viewer(c)
-    const listing = await listingFor(c.env, kind, id, v)
-    if (!listing) return refuse(c, 'not_found', 'You can’t open this campaign, or it’s gone.')
-    const member = await isMemberOf(c.env, kind, id, v.userId)
-    return c.json(
-      TableView.parse({
-        listing,
-        member,
-        // Its GMs write its links too, as the writes let them.
-        canEdit: Boolean(await campaignToRun(c.env, id, v.userId)),
-        links: await linksFor(c.env, kind, id, v, member, listing.circle.id),
-        pages: await pagesFor(c.env, { id, circleId: listing.circle.id }, v.userId)
-      }),
-      200
-    )
-  })
-
-  v1.openapi(pageRoute, async c => {
-    const { kind, id, slug } = c.req.valid('param')
-    const v = await viewer(c)
-    const missing = 'You can’t open this page, or it’s gone.'
-    const listing = await listingFor(c.env, kind, id, v)
-    if (!listing) return refuse(c, 'not_found', missing)
-    const page = await pageFor(c.env, { id, circleId: listing.circle.id }, slug, v.userId)
-    return page ? c.json({ page: Page.parse(page) }, 200) : refuse(c, 'not_found', missing)
-  })
-
-  v1.openapi(gamesRoute, async c => {
-    const games = await catalog(c.env, await viewer(c))
-    return c.json({ games: games.map(g => CatalogEntry.parse(g)) }, 200)
-  })
-
-  v1.openapi(copyRoute, c => c.json({ copy: SITE_COPY }, 200))
-
   v1.openapi(homesRoute, async c => {
     const games = await gamesFor(c.env, await viewer(c))
     return c.json({ asOf: unixNow(), games: games.map(g => GameSummary.parse(g)) }, 200)
@@ -315,14 +226,12 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       .select({
         id: schema.circles.id,
         name: schema.circles.name,
-        slug: schema.circles.slug,
-        staging: schema.circles.staging
+        slug: schema.circles.slug
       })
       .from(schema.circles)
       .where(eq(schema.circles.slug, c.req.valid('param').slug))
       .get()
-    // A test circle is never public: it answers as if it weren't there.
-    if (!circle || circle.staging === 1) return refuse(c, 'not_found', 'This circle is gone.')
+    if (!circle) return refuse(c, 'not_found', 'This circle is gone.')
     const games = await gamesFor(c.env, await viewer(c), new Date(), circle.id)
     // Counted: its live members-only tables, which their own players see. An
     // organisers-only one is still being planned, and stays unmentioned.
@@ -334,7 +243,6 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
           circle.id === FIRST_CIRCLE_ID
             ? or(eq(schema.campaigns.circleId, circle.id), isNull(schema.campaigns.circleId))
             : eq(schema.campaigns.circleId, circle.id),
-          eq(schema.campaigns.staging, 0),
           isNull(schema.campaigns.offAt),
           eq(schema.campaigns.visibility, 'members'),
           ne(schema.campaigns.state, 'CONCLUDED')

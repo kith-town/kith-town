@@ -15,7 +15,6 @@ import { ownChannel, type RegularMove } from '../sessions/changed-news.ts'
 import { gmAsked } from '../sessions/gm-call.ts'
 import { NotYet } from '../jobs/not-yet.ts'
 import { publicationId } from '../projection/publications.ts'
-import { isStaging } from '../projection/staging.ts'
 import {
   isResting,
   loadProjectionTarget,
@@ -49,8 +48,7 @@ import { type News, newsJobId } from './news-job.ts'
  */
 const about = (target: ProjectionTarget): EmailAbout => ({
   targetId: target.session.id,
-  circleId: targetCircle(target),
-  staging: isStaging(target)
+  circleId: targetCircle(target)
 })
 
 /** Whether any of it is still to come: news of an evening that has gone is noise. */
@@ -430,7 +428,7 @@ async function emailPollOpen(env: Env, pollId: string, again: boolean): Promise<
   await tellAll(
     env,
     again,
-    { targetId: pollId, circleId, staging: campaign.staging === 1 },
+    { targetId: pollId, circleId },
     people,
     'poll-open',
     `When can you play ${campaign.name}?`,

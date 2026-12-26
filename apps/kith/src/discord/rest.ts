@@ -341,17 +341,6 @@ export function postMessage(env: BotAuth, channelId: string, body: unknown) {
 }
 
 /**
- * Strips components from a message. Used exactly once, at cutover, to neutralise
- * Hermuz's old interactive posts. Not a general-purpose edit.
- */
-export function stripComponents(env: BotAuth, channelId: string, messageId: string) {
-  return discordFetch(env, `/channels/${channelId}/messages/${messageId}`, {
-    method: 'PATCH',
-    body: { components: [] }
-  })
-}
-
-/**
  * A single-use invite to the server, made by the bot (it needs
  * `CREATE_INSTANT_INVITE` on the channel). It is how somebody an organiser has
  * let in gets in: the console's OAuth scope is `identify`, so Kith never holds a

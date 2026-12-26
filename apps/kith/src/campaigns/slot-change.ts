@@ -148,7 +148,7 @@ async function numberCarriedOn(
     from: Math.floor(now.getTime() / 1000),
     count: held.length + 1,
     timezone: await campaignZone(env, campaign),
-    durationMinutes: await usualMinutes(env, campaign)
+    durationMinutes: usualMinutes(campaign)
   }).find(evening => !isHeld(held, evening))
   if (!next || campaign.firstSessionNumber + next.number > highest) return undefined
   return highest + 1 - next.number

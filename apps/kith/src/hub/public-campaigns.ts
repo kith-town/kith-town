@@ -1,5 +1,5 @@
 import type { Env } from '../env.ts'
-import { MEDIA_KEY } from '../cms/client.ts'
+import { MEDIA_KEY } from '../cms/media.ts'
 import { gamesFor } from './home-base.ts'
 import { ANONYMOUS } from './visibility.ts'
 
@@ -13,13 +13,13 @@ import { ANONYMOUS } from './visibility.ts'
  * it. Then it is narrowed again, to what a listing on another site needs:
  *
  * - only campaigns that are running or signing up (FORMING); never one on
- *   hiatus or over, never a game day or a board game;
+ *   hiatus or over;
  * - no people at all, not even the GM a listing names: a name on Kith is a
  *   Discord name, given to Kith, not to whatever site embeds this;
  * - the pitch as plain text (`description`), with its Markdown taken out: a
  *   listing elsewhere shows it as a few lines and links here for the rest.
  *
- * Visibility, staging and the next session are decided where they always
+ * Visibility and the next session are decided where they always
  * are (`listingFor`, `siteVisibility`, `agendaFor`); nothing here decides them
  * a second way.
  */

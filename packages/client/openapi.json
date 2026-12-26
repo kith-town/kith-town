@@ -342,10 +342,6 @@
           "role": {
             "$ref": "#/components/schemas/CircleRole"
           },
-          "staging": {
-            "type": "boolean",
-            "description": "A test circle: everything made in it is a test, kept off the site, Google and the real server."
-          },
           "connected": {
             "type": "boolean",
             "description": "Whether its Discord server is connected (Kith.town’s bot added there)."
@@ -358,7 +354,6 @@
           "timezone",
           "timezoneSet",
           "role",
-          "staging",
           "connected"
         ]
       },
@@ -745,32 +740,6 @@
             "type": "boolean",
             "description": "Accepting signups: people may ask to join it from its page."
           },
-          "game": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "category": {
-                "type": "string",
-                "enum": [
-                  "ttrpg",
-                  "board"
-                ]
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "category"
-            ]
-          },
           "tagline": {
             "type": [
               "string",
@@ -938,7 +907,6 @@
           "state",
           "visibility",
           "open",
-          "game",
           "tagline",
           "pitch",
           "heroUrl",
@@ -1306,12 +1274,6 @@
               "null"
             ]
           },
-          "gameId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "status": {
             "type": "string",
             "enum": [
@@ -1336,7 +1298,6 @@
           "id",
           "circleId",
           "campaignId",
-          "gameId",
           "status",
           "closesAt",
           "dates"
@@ -3108,7 +3069,7 @@
               "string",
               "null"
             ],
-            "description": "Its public calendar feed, for a public campaign that is not a test."
+            "description": "Its public calendar feed, for a public campaign."
           },
           "locationType": {
             "type": "string",
@@ -3147,10 +3108,6 @@
               "null"
             ]
           },
-          "staging": {
-            "type": "boolean",
-            "description": "A test campaign: it posts only to the Staging channels."
-          },
           "makingOn": {
             "type": [
               "string",
@@ -3164,7 +3121,7 @@
           },
           "runsCircle": {
             "type": "boolean",
-            "description": "Whether you run its circle, and so may change its Discord channels, role and test flag."
+            "description": "Whether you run its circle, and so may change its Discord channels and role."
           },
           "upcoming": {
             "type": "array",
@@ -3275,7 +3232,6 @@
           "discordRoleId",
           "discordVoiceChannelId",
           "channelUrl",
-          "staging",
           "makingOn",
           "canMakeOn",
           "runsCircle",
@@ -5178,46 +5134,6 @@
           "people"
         ]
       },
-      "CircleOrganisers": {
-        "type": "object",
-        "properties": {
-          "owner": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Person"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its GM."
-          },
-          "organisers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Person"
-            },
-            "description": "Always empty: Kith.town has no role between GM and player."
-          },
-          "candidates": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Person"
-            },
-            "description": "Everybody else seated in its campaigns."
-          },
-          "role": {
-            "type": "boolean",
-            "description": "Always false: no Discord role runs a circle."
-          }
-        },
-        "required": [
-          "owner",
-          "organisers",
-          "candidates",
-          "role"
-        ]
-      },
       "ServerParts": {
         "type": "object",
         "properties": {
@@ -5391,168 +5307,6 @@
               "placed"
             ]
           }
-        ]
-      },
-      "TableView": {
-        "type": "object",
-        "properties": {
-          "listing": {
-            "$ref": "#/components/schemas/Listing"
-          },
-          "member": {
-            "type": "boolean"
-          },
-          "canEdit": {
-            "type": "boolean"
-          },
-          "links": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TableLink"
-            }
-          },
-          "pages": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PageSummary"
-            }
-          }
-        },
-        "required": [
-          "listing",
-          "member",
-          "canEdit",
-          "links",
-          "pages"
-        ]
-      },
-      "Page": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/PageSummary"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "body": {
-                "type": "string",
-                "description": "Markdown."
-              },
-              "updatedBy": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/Person"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "cms",
-                  "kith"
-                ]
-              }
-            },
-            "required": [
-              "body",
-              "updatedBy",
-              "source"
-            ]
-          }
-        ]
-      },
-      "CatalogEntry": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string",
-            "enum": [
-              "ttrpg",
-              "board"
-            ]
-          },
-          "summary": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "coverUrl": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "minPlayers": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "maxPlayers": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "defaultDurationMinutes": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "circleId": {
-            "type": "string",
-            "description": "The circle that keeps it."
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "category",
-          "summary",
-          "coverUrl",
-          "minPlayers",
-          "maxPlayers",
-          "defaultDurationMinutes",
-          "circleId"
-        ]
-      },
-      "Copy": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "kicker": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "body": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "title",
-          "kicker",
-          "body"
         ]
       },
       "GameSummary": {
@@ -6704,10 +6458,6 @@
                     ],
                     "pattern": "^\\d{15,21}$",
                     "description": "Only whoever runs its circle."
-                  },
-                  "staging": {
-                    "type": "boolean",
-                    "description": "Only whoever runs its circle, and only before it has sessions or polls."
                   }
                 },
                 "additionalProperties": false
@@ -7264,7 +7014,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Null when you may answer it but not read it back: a test game’s roster."
+                      "description": "Null when you may answer it but not read it back."
                     }
                   },
                   "required": [
@@ -8777,7 +8527,7 @@
             }
           },
           "409": {
-            "description": "Its address is a board game’s too, or not one its page can be read by",
+            "description": "Not an address its page can be read by",
             "content": {
               "application/json": {
                 "schema": {
@@ -9929,7 +9679,7 @@
             }
           },
           "409": {
-            "description": "A test campaign, or one Kith doesn’t run",
+            "description": "One Kith doesn’t run",
             "content": {
               "application/json": {
                 "schema": {
@@ -10006,7 +9756,7 @@
             }
           },
           "409": {
-            "description": "A test campaign, or one Kith doesn’t run",
+            "description": "One Kith doesn’t run",
             "content": {
               "application/json": {
                 "schema": {
@@ -10172,112 +9922,6 @@
         }
       }
     },
-    "/campaigns/{id}/seat": {
-      "put": {
-        "summary": "A linked game site’s invite, followed: take a player’s seat at its Kith campaign. Only through a site’s gateway",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "invited": {
-                    "type": "boolean",
-                    "description": "True when they followed the site’s invite just now; false when only their page there opened, on a site that still seats them: somebody who has left the campaign stays gone. Unset, from a site that can’t say yet, is false while Kith has them to take off that site, and true otherwise."
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "In the campaign",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InviteJoined"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A malformed id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No viewer named",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not a game site",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such campaign, a test, one Kith doesn’t run, or one the site has nobody seated on",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "It has ended or is full, or you were taken off it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/campaigns/{id}/leave": {
       "post": {
         "summary": "Give up your player’s seat in a campaign, here and on the game sites linked to it",
@@ -10293,31 +9937,6 @@
             "in": "path"
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "removed": {
-                    "type": "boolean",
-                    "enum": [
-                      true
-                    ],
-                    "description": "Only through a site’s gateway: the site’s GM took them off, so an invite here no longer seats them."
-                  },
-                  "leftAt": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "description": "Only through a site’s gateway: when they left there, in Unix seconds, for a leaving told late. One more than a minute before they last took a place here, by an invite say, is `conflict` and changes nothing. A removal stands whenever it was."
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Off it",
@@ -10361,7 +9980,7 @@
             }
           },
           "403": {
-            "description": "Not from this origin, or not for this door to say",
+            "description": "Not sent from Kith",
             "content": {
               "application/json": {
                 "schema": {
@@ -10381,7 +10000,7 @@
             }
           },
           "409": {
-            "description": "You run it, it has ended, the site asking still seats you, or you took a place here since",
+            "description": "You run it, or it has ended",
             "content": {
               "application/json": {
                 "schema": {
@@ -10392,16 +10011,6 @@
           },
           "415": {
             "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The site could not be asked whether its GM took them off: ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -16750,340 +16359,6 @@
         }
       }
     },
-    "/circles/{id}/organisers": {
-      "get": {
-        "deprecated": true,
-        "summary": "Deprecated: read /circles/{id}/people. Its GM, with nobody beside them",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Its GM, an empty organiser list, and its people as candidates",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CircleOrganisers"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A malformed id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/circles/{id}/organisers/{userId}": {
-      "put": {
-        "deprecated": true,
-        "summary": "Deprecated: always refused, since a circle is run by its GM alone",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "userId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "A malformed id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not sent from Kith.town",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Kith.town has only GM and player, so there is nobody to add or take off",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "deprecated": true,
-        "summary": "Deprecated: always refused, since a circle is run by its GM alone",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "userId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "A malformed id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not sent from Kith.town",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Kith.town has only GM and player, so there is nobody to add or take off",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/circles/{id}/staging": {
-      "put": {
-        "summary": "Make a circle you run a test circle, or a real one again, before any of its campaigns has anything scheduled",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "staging": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "staging"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "What it is now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "staging": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "staging"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not an answer, or a malformed id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not sent from Kith.town",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Kith.town’s own circle, or one whose campaigns already have something scheduled",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/circles/{id}/server": {
       "get": {
         "summary": "The channels and roles of a circle’s Discord server, to pick from; kith.town only",
@@ -17327,200 +16602,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/tables/{kind}/{id}": {
-      "get": {
-        "summary": "A campaign’s own page: its listing, links and knowledge pages",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "campaign"
-              ]
-            },
-            "required": true,
-            "name": "kind",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The campaign",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TableView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a kind of campaign",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not one you can see",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/tables/{kind}/{id}/pages/{slug}": {
-      "get": {
-        "summary": "One knowledge page of a campaign",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "campaign"
-              ]
-            },
-            "required": true,
-            "name": "kind",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 120
-            },
-            "required": true,
-            "name": "slug",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "page": {
-                      "$ref": "#/components/schemas/Page"
-                    }
-                  },
-                  "required": [
-                    "page"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a kind of campaign",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not one you can see",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/games": {
-      "get": {
-        "summary": "The game catalog: what the group plays, not who or when",
-        "responses": {
-          "200": {
-            "description": "The catalog",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "games": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/CatalogEntry"
-                      }
-                    }
-                  },
-                  "required": [
-                    "games"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/copy": {
-      "get": {
-        "summary": "The site’s own words, by slug, as kept in Kith.town’s code",
-        "responses": {
-          "200": {
-            "description": "The copy",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "copy": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "$ref": "#/components/schemas/Copy"
-                      }
-                    }
-                  },
-                  "required": [
-                    "copy"
-                  ]
                 }
               }
             }

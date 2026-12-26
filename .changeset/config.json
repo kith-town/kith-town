@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@changesets/config@4.0.1/schema.json",
   "changelog": ["@changesets/changelog-github", { "repo": "kith-town/kith-town" }],
   "commit": false,
-  "fixed": [["@kithtown/*", "kithtown", "create-kithtown"]],
+  "fixed": [["kithtown", "create-kithtown"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",

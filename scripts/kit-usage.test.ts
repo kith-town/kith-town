@@ -28,7 +28,7 @@ test('subpathPieces leaves out the root, package.json, assets and UI', () => {
 
 test('uiPieces is one per element module', () => {
   expect(
-    uiPieces(['button.ts', 'index.ts', 'ssr.ts', 'svelte.ts', 'react', 'share.ts']).map(p => p.name)
+    uiPieces(['button.ts', 'index.ts', 'ssr.ts', 'react', 'share.ts']).map(p => p.name)
   ).toEqual(['ui/button', 'ui/share'])
 })
 

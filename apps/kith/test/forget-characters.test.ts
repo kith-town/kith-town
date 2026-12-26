@@ -1,15 +1,13 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { putMember } from '../src/campaigns/roster-write.ts'
-import { charactersFor } from '../src/cms/content.ts'
 import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
 import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
 import { putOwnCharacter } from '../src/hub/characters.ts'
 import { followParty } from '../src/hub/wiki-characters.ts'
-import type { Site } from '../src/sites.ts'
+import type { Site } from '../src/sites/index.ts'
 import { addCampaign, addMember, addPerson, keepFrom } from './rows.ts'
-import { setWords } from './words-fixture.ts'
 
 /**
  * An account deleted on a game site takes the characters that site put on the
@@ -92,7 +90,6 @@ beforeEach(async () => {
     "UPDATE audit_log SET detail = json_remove(detail, '$.after.characterSite')"
   ).run()
 })
-afterEach(() => setWords(null))
 
 describe('a site forgetting its characters', () => {
   it('clears those linking to it and private ones by name, keeping every seat', async () => {
@@ -230,7 +227,7 @@ describe('a site forgetting its characters', () => {
     expect(await saved()).toEqual(before)
   })
 
-  it('takes a sign-up’s character, and those kept in the words campaign', async () => {
+  it('takes a sign-up’s character', async () => {
     const claim = (targetId: string, characterName: string) => ({
       targetType: 'campaign_forming' as const,
       targetId,
@@ -240,19 +237,6 @@ describe('a site forgetting its characters', () => {
     await db(env)
       .insert(schema.signups)
       .values([claim('private', 'Wren'), claim('shared', 'Ash')])
-    const entry = (slug: string, player: string, sheet?: string) => ({
-      slug,
-      data: { name: 'Wren', game: 'anywhere', player, ...(sheet ? { sheet } : {}) }
-    })
-    await setWords({
-      characters: [
-        entry('by-username', '@Ada'),
-        entry('by-id', ME, SU),
-        entry('other-player', OTHER, SU),
-        entry('other-site', ME, DT)
-      ]
-    })
-    expect((await charactersFor(env, 'anywhere')).size).toBeGreaterThan(0)
     await ask(['Wren'])
     const signups = await env.DB.prepare(
       'SELECT target_id, character_name FROM signups ORDER BY target_id'
@@ -261,9 +245,6 @@ describe('a site forgetting its characters', () => {
       { target_id: 'private', character_name: null },
       { target_id: 'shared', character_name: 'Ash' }
     ])
-    // Read again at once, not from what was cached before.
-    const shown = [...(await charactersFor(env, 'anywhere')).values()]
-    expect(shown.map(c => c.sheetUrl).sort()).toEqual([DT, SU])
   })
 
   it('has nothing to do for a site’s own account, and takes only a POST with a list', async () => {

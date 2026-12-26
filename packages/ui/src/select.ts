@@ -13,6 +13,7 @@
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, setFormDisabled } from './internal/element'
+import { labelled } from './internal/labelled'
 import { tokens } from './internal/styles'
 
 /** One choice: what the form submits, what the reader sees, and whether it can be picked. */
@@ -29,21 +30,6 @@ export class StSelect extends StElement {
   static override styles: CSSResultGroup = [
     tokens,
     css`
-      :host {
-        display: grid;
-        gap: var(--_space-1);
-        font-family: var(--_font-body);
-      }
-      :host([native]) {
-        display: contents;
-      }
-      label {
-        font: 600 var(--_text-sm) / 1.3 var(--_font-body);
-        color: var(--_ink);
-      }
-      .required {
-        color: var(--_danger-ink);
-      }
       select {
         min-block-size: var(--_tap);
         padding: var(--_space-2) var(--_space-3);
@@ -66,21 +52,8 @@ export class StSelect extends StElement {
           padding-inline-end: var(--_space-3);
         }
       }
-      .invalid {
-        border-color: var(--_danger-ink);
-      }
-      .hint {
-        margin: 0;
-        font-size: var(--_text-sm);
-        color: var(--_ink-subtle);
-      }
-      .error {
-        margin: 0;
-        font-size: var(--_text-sm);
-        font-weight: 600;
-        color: var(--_danger-ink);
-      }
-    `
+    `,
+    labelled
   ]
 
   static override properties: PropertyDeclarations = {

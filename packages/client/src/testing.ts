@@ -16,7 +16,6 @@ import {
   type CampaignTable,
   KITH_VIEWER_HEADER,
   type KithBinding,
-  type Seat,
   type Session,
   type SiteCampaignAnswer,
   type SiteCampaignBody,
@@ -61,7 +60,7 @@ export interface FakeKithState {
   channel: boolean
   /** `true`: a members-only table, not found by anybody but its GM and those seated. */
   membersOnly: boolean
-  /** Who has a player's seat: `players` to start with, and whoever a site seats. */
+  /** Who has a player's seat: `players` to start with; change it to have somebody join or leave. */
   seated: Set<string>
   /** Each person's answer to the session to come. */
   intents: Map<string, Intent>
@@ -69,16 +68,10 @@ export interface FakeKithState {
   asks: string[]
   /** Who each answered request was made as. */
   viewers: (string | null)[]
-  /** Who was seated from a site's own invite. */
-  seats: (string | null)[]
-  /** Who gave a seat up, and whether the site said its GM took them off (`{ removed: true }`). */
-  left: { viewer: string; body: unknown }[]
   /** Who pressed the stop sign. */
   stops: (string | null)[]
   /** The sign's presses that are up, by id, and who made each. */
   stopsUp: Map<string, string | null>
-  /** Characters put on a seat. */
-  characters: FakeKithSent[]
   /** The campaign's lines and veils. */
   lines: Lines['lines']
   /** The pages of its wiki, hidden ones too. */
@@ -128,11 +121,8 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     intents: new Map(),
     asks: [],
     viewers: [],
-    seats: [],
-    left: [],
     stops: [],
     stopsUp: new Map(),
-    characters: [],
     lines: [],
     wiki: [],
     conduct: { campaign: null, gms: [] },
@@ -163,7 +153,6 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       state: 'RUNNING',
       visibility: state.membersOnly ? 'members' : 'public',
       open: false,
-      game: null,
       tagline: null,
       pitch: null,
       heroUrl: null,
@@ -286,21 +275,6 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
           ]
   })
 
-  const seat = (id: string, viewer: string | null): Seat => {
-    // The last character put on it.
-    const put = state.characters.filter(c => c.viewer === id).at(-1)?.body as Character | undefined
-    return {
-      person: id === gm || sits(viewer) ? person(id) : null,
-      character: kept(put?.name),
-      sheetUrl: kept(put?.sheetUrl),
-      mine: viewer === id && id !== gm,
-      // Whichever site is asking put it there.
-      ...(viewer === id && kept(put?.name) !== null ? { characterSite: 'site' } : {}),
-      role: id === gm ? 'gm' : 'player',
-      state: 'in'
-    }
-  }
-
   async function answer(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url)
     state.asks.push(`${request.method} ${pathname}`)
@@ -382,21 +356,6 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       state.changed.push({ viewer, body: sent })
       return json<SiteCampaignChangedAnswer>({ outcome: viewer === gm ? 'changed' : 'none' })
     }
-    if (viewer !== null && route === `PUT /campaigns/${campaignId}/seat`) {
-      const { invited } = (sent ?? {}) as { invited?: unknown }
-      if (!sits(viewer) && invited === false && state.left.some(one => one.viewer === viewer))
-        return refuse(409, 'conflict')
-      const outcome = sits(viewer) ? 'already' : 'seated'
-      state.seats.push(viewer)
-      if (viewer !== gm) state.seated.add(viewer)
-      return json<Answer<'/campaigns/{id}/seat', 'put'>>({ campaignId, outcome })
-    }
-    if (viewer !== null && route === `POST /campaigns/${campaignId}/leave`) {
-      if (viewer === gm) return refuse(409, 'conflict')
-      if (!state.seated.delete(viewer)) return refuse(404, 'not_found')
-      state.left.push({ viewer, body: sent })
-      return json<Answer<'/campaigns/{id}/leave', 'post'>>({ ok: true })
-    }
     if (state.membersOnly && !sits(viewer)) return refuse(404, 'not_found')
     const wiki = `/homes/${campaignId}/wiki`
     if (route.includes(` ${wiki}`)) {
@@ -426,14 +385,8 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     switch (route) {
       case `GET /campaigns/${campaignId}`:
         return json<Campaign>(campaign(viewer))
-      case `GET /campaigns/${campaignId}/sessions`:
-        return json<CampaignSessions>(sessions(viewer))
       case `GET /campaigns/${campaignId}/table`:
         return json<CampaignTable>({ campaign: campaign(viewer), sessions: sessions(viewer) })
-      case `GET /campaigns/${campaignId}/roster`:
-        return json<Answer<'/campaigns/{id}/roster', 'get'>>({
-          roster: [gm, ...state.seated].map(id => seat(id, viewer))
-        })
       case 'GET /sessions/s1':
         return sits(viewer) ? json<Session>(session()) : refuse(404, 'not_found')
       case 'PUT /sessions/s1/rsvp': {
@@ -444,12 +397,6 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
         state.intents.set(viewer, intent)
         return json<Answer<'/sessions/{id}/rsvp', 'put'>>({ intent, session: session() })
       }
-      case `PUT /homes/${campaignId}/character`:
-        if (!isCharacter(sent)) return refuse(400, 'invalid')
-        // A player's own: whoever runs it has none.
-        if (viewer === gm || !sits(viewer)) return refuse(403, 'forbidden')
-        state.characters.push({ viewer, body: sent })
-        return json<Answer<'/homes/{slug}/character', 'put'>>({ ok: true })
       case `GET /homes/${campaignId}/lines`:
         if (!sits(viewer)) return refuse(404, 'not_found')
         return json<Lines>({ lines: state.lines, mayRemove: viewer === gm })
@@ -529,43 +476,17 @@ const dayLabel = (on: Date): string =>
     timeZone: 'UTC'
   })
 
-/** Words as Kith keeps them: trimmed, and null when none are left. */
-const kept = (text: unknown): string | null => (typeof text === 'string' && text.trim()) || null
-
 const person = (id: string): { id: string; name: string; avatarUrl: null } => ({
   id,
   name: id,
   avatarUrl: null
 })
 
-interface Character {
-  name: string
-  sheetUrl?: string | null
-}
-
 const isIntent = (value: unknown): value is Intent =>
   value === 'in' || value === 'out' || value === 'maybe'
 
 const filled = (value: unknown, limit: number): boolean =>
   typeof value === 'string' && value.trim() !== '' && value.trim().length <= limit
-
-/** A character Kith would keep, or null to take it off: a name, and a web address for its sheet if it has one. */
-function isCharacter(value: unknown): value is Character {
-  const { name, sheetUrl } = (value ?? {}) as Record<string, unknown>
-  const link = kept(sheetUrl)
-  return (
-    (name === null || filled(name, 80)) &&
-    (link === null || (link.length <= 500 && /^https?:$/.test(protocolOf(link))))
-  )
-}
-
-function protocolOf(link: string): string {
-  try {
-    return new URL(link).protocol
-  } catch {
-    return ''
-  }
-}
 
 /** A campaign Kith would make or link a table for: the site's id for it, its name, and the pick if one. */
 function isSiteCampaign(value: unknown): value is SiteCampaignBody {

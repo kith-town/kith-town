@@ -61,7 +61,6 @@ async function circleView(
     timezone: timezone ?? SETTING_DEFAULTS[SETTING_KEYS.timezone],
     timezoneSet: timezone !== undefined,
     role: roleIn(row, userId),
-    staging: row.staging === 1,
     connected: row.guildId !== null
   }
 }

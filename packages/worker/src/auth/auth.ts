@@ -18,11 +18,6 @@
  *
  * Opt-ins a site turns on in {@link AuthConfig}:
  *
- *   - `callbackOrigin` with `previewSuffix`: a preview build's round trip comes
- *     back through the one callback Discord lists, which hands the code on to
- *     the preview named in the state. The state is the browser's to write, so
- *     only a host the site alone can serve is ever handed a code: one DNS label
- *     followed by the site's own preview suffix.
  *   - `testSignIn`: `POST test-sign-in {email, password, flow}`, accounts with
  *     no Discord, for end-to-end tests. Never on in production.
  *   - `handOff`: signed in on one family site, signed in on its siblings, by a

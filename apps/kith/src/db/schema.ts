@@ -11,15 +11,17 @@ import {
 import { person, users } from './people-tables.ts'
 import { FIRST_CIRCLE_ID } from '../circles/first.ts'
 import { VISIBILITY } from './hub-tables.ts'
+import { circles } from './circle-table.ts'
+import { gameDays, games } from './retired-games.ts'
 import type { SurveyQuestion } from './survey-tables.ts'
 
+export { circles } from './circle-table.ts'
 export { feedAliases, personIds, users } from './people-tables.ts'
-export { apiTokens, feedback } from './person-tables.ts'
-export { auditLog, funnelEvents } from './record-tables.ts'
-export { HUB_TARGETS, links, pages, VISIBILITY } from './hub-tables.ts'
+export { feedback } from './person-tables.ts'
+export { auditLog } from './record-tables.ts'
+export { HUB_TARGETS, links, VISIBILITY } from './hub-tables.ts'
 export { GAME_KINDS, stopSigns, suggestions } from './safety-tables.ts'
 export * from './site-tables.ts'
-export { pageViews } from './visit-tables.ts'
 export {
   signInAccounts,
   signInAttempts,
@@ -40,38 +42,6 @@ export { surveyTemplates, type SurveyQuestion } from './survey-tables.ts'
 const now = sql`(unixepoch())`
 
 export { FIRST_CIRCLE_ID }
-
-/**
- * A circle is one Discord server's space: its tables, its channels, its clock,
- * and the GM who connected it (Jrvs, 2026-12-11: "broadly, one circle = one
- * Discord"). Every campaign, game, game day and date poll belongs to exactly
- * one. The group Kith was built for is the first circle, made by the migration
- * from the settings that already named its server and its admin.
- *
- * `guild_id` is null until a server is connected, and unique: a server is
- * never two circles. A GM with three servers has three circles.
- */
-export const circles = sqliteTable('circles', {
-  /** The first circle's id is `kith`; later ones are minted (`src/db/ids.ts`). */
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  slug: text('slug').notNull().unique(),
-  /**
-   * The GM who connected the server. A Discord id, but not a foreign key: the
-   * owner may not have signed in yet, and a circle outlives a deleted account.
-   */
-  ownerUserId: person('owner_user_id'),
-  guildId: text('guild_id').unique(),
-  /**
-   * A test circle: a second server connected so Kith can be watched working
-   * without its tables reaching anybody. Every campaign and game made in it is
-   * a test (`staging`), and it may post in its own scheduling channel, since
-   * that is a test server's (src/projection/staging.ts).
-   */
-  staging: integer('staging').notNull().default(0),
-  createdAt: integer('created_at').notNull().default(now),
-  updatedAt: integer('updated_at').notNull().default(now)
-})
 
 /**
  * A circle's own settings: its channels, its clock, its lead times (phase 9).
@@ -95,10 +65,9 @@ export const circleSettings = sqliteTable(
 
 /**
  * Every word a visitor reads, moved out of EmDash (docs/CMS.md): one row per
- * entry of a collection (`games`, `characters`, `pages`, `links`),
- * with the entry's fields as EmDash shaped them, so src/cms/content.ts reads
- * a row exactly as it read an entry. `position` keeps EmDash's order;
- * `source_id` is an imported entry's EmDash id.
+ * entry of a collection (`games`: a campaign's own words, read and written by
+ * src/cms/game-words.ts). `position` and
+ * `source_id` are EmDash's, and nothing reads them.
  */
 export const words = sqliteTable(
   'words',
@@ -114,25 +83,6 @@ export const words = sqliteTable(
     updatedAt: integer('updated_at').notNull().default(now)
   },
   t => [primaryKey({ columns: [t.collection, t.slug] })]
-)
-
-/**
- * RETIRED (Jrvs, Dec 16): the people who once ran a circle beside its owner.
- * Kith has two roles, GM and player, so a circle is run by its GM (the owner)
- * alone and nothing reads these rows; they are kept so no data is lost. The
- * `discord.organiser_role_id` setting is retired the same way.
- */
-export const circleOrganisers = sqliteTable(
-  'circle_organisers',
-  {
-    circleId: text('circle_id')
-      .notNull()
-      .references(() => circles.id, { onDelete: 'cascade' }),
-    userId: person('user_id').notNull(),
-    addedBy: person('added_by'),
-    createdAt: integer('created_at').notNull().default(now)
-  },
-  t => [primaryKey({ columns: [t.circleId, t.userId] })]
 )
 
 /**
@@ -176,62 +126,6 @@ export const jobs = sqliteTable(
 )
 
 /**
- * A game is a thing you play, not a thing you schedule. Its player counts and
- * its usual length are what a campaign inherits — the quorum a GM starts from,
- * and the end time a materialised session gets — and in phase 5 they are where a
- * single game day's capacity comes from.
- *
- * Separate from `campaigns` because two campaigns can run the same game, and
- * because a game day names one without any campaign existing at all.
- */
-export const games = sqliteTable(
-  'games',
-  {
-    /** A slug, like every other id Kith mints. */
-    id: text('id').primaryKey(),
-    /**
-     * The circle this belongs to (phase 9). Every insert in `src/` names it
-     * (`test/circle-inserts.test.ts` holds that); there is no default to land
-     * in. Nullable only because SQLite can't tighten a column in place: a null
-     * is a row a test made, read as the first circle's (`circleOf`).
-     */
-    circleId: text('circle_id').references(() => circles.id),
-    name: text('name').notNull(),
-    /** Both nullable: plenty of games are happy with however many turn up. */
-    minPlayers: integer('min_players'),
-    maxPlayers: integer('max_players'),
-    /** How long a session of it usually runs, in minutes. */
-    defaultDurationMinutes: integer('default_duration_minutes'),
-    /** A tabletop RPG or a board game. The catalog sorts and labels by it. */
-    category: text('category', { enum: ['ttrpg', 'board'] })
-      .notNull()
-      .default('ttrpg'),
-    /** One or two sentences for the catalog card. */
-    summary: text('summary'),
-    /** An https URL to a cover image. Kith stores the link, never the image. */
-    coverUrl: text('cover_url'),
-    /**
-     * A test game: 1 sends its game days' posts to the Staging channels and keeps
-     * it off the site for everybody but organisers. `src/projection/staging.ts`
-     * is the one place that reads it.
-     */
-    staging: integer('staging').notNull().default(0),
-    createdAt: integer('created_at').notNull().default(now),
-    updatedAt: integer('updated_at').notNull().default(now)
-  },
-  t => [
-    // A game that needs more players than it seats cannot be run, and phase 5
-    // reads both numbers to decide a game day's capacity. Catching it here is
-    // cheaper than explaining an empty waitlist later.
-    check(
-      'games_players_ck',
-      sql`${t.minPlayers} IS NULL OR ${t.maxPlayers} IS NULL
-       OR ${t.minPlayers} <= ${t.maxPlayers}`
-    )
-  ]
-)
-
-/**
  * A campaign: the thing sessions hang off. Phase 1 needed only enough of it to
  * project one session; this is what it takes to run several — the game it plays,
  * the cadence it keeps, and the numbers that say how big it is.
@@ -270,9 +164,7 @@ export const campaigns = sqliteTable(
     /** Where its sessions meet unless one says otherwise, in words; unused for a voice campaign. */
     usualPlace: text('usual_place'),
     /**
-     * What is being played. Nullable, and `set null` on delete: a campaign whose
-     * game row is removed is still a campaign, and losing the game must never take
-     * the sessions people are coming to with it.
+     * Retired, with the catalog of games it pointed to: `system` says what is played.
      */
     gameId: text('game_id').references(() => games.id, { onDelete: 'set null' }),
     /**
@@ -310,7 +202,7 @@ export const campaigns = sqliteTable(
      * zone (`src/campaigns/break.ts`). Null for a break its GM ends, and off one.
      */
     backOn: text('back_on'),
-    /** Concluded, when who played whom was written on its roster (`src/site-characters.ts`). */
+    /** Concluded, when who played whom was written on its roster (`src/sites/characters.ts`). */
     charactersKeptAt: integer('characters_kept_at'),
     /** Retired: nothing reads or writes it. The column stays until a later migration drops it. */
     autoResolvePolls: integer('auto_resolve_polls').notNull().default(0),
@@ -343,7 +235,7 @@ export const campaigns = sqliteTable(
     heroUrl: text('hero_url'),
     soundUrl: text('sound_url'),
     /**
-     * A test campaign: 1 posts only to the Staging channels (`src/projection/staging.ts`).
+     * Retired: campaigns once could be tests. Nothing reads it.
      */
     staging: integer('staging').notNull().default(0),
     /** Hidden since: nobody whose account is on runs it (`src/privacy/switch-off.ts`). */
@@ -465,10 +357,6 @@ export const sessions = sqliteTable(
      * away every `attendance` row, every `calendar_links` row, and every
      * `date_polls` row that targets a session. That is the entire attendance
      * history of the server, deleted to tighten a constraint.
-     *
-     * So the second half of "exactly one parent, and the one its kind names"
-     * lives in `hasExactlyOneParent` (session-parent.ts), for the same reason as
-     * `singleNamesGame` below.
      */
     check(
       'sessions_parent_ck',
@@ -554,26 +442,6 @@ export const sessionLogs = sqliteTable(
   },
   t => [index('session_logs_session_idx').on(t.sessionId, t.createdAt)]
 )
-
-/**
- * Retired with the Google Calendar sync: one Google event per session. Nothing
- * reads or writes it now; a later migration drops it.
- */
-export const calendarLinks = sqliteTable('calendar_links', {
-  sessionId: text('session_id')
-    .primaryKey()
-    .references(() => sessions.id, { onDelete: 'cascade' }),
-  gcalEventId: text('gcal_event_id').notNull().unique(),
-  fingerprint: text('fingerprint'),
-  /** When and where the event says it is, as Kith last wrote it. Null for one last written before this. */
-  written: text('written', { mode: 'json' }).$type<{
-    startsAt: number
-    endsAt: number
-    location: string | null
-  }>(),
-  syncedAt: integer('synced_at'),
-  lastError: text('last_error')
-})
 
 /**
  * Everything Kith has put into the world, and whether it is still there.
@@ -810,159 +678,6 @@ export const joinRequests = sqliteTable(
 )
 
 /**
- * Retired: Discord usernames typed by people who didn't finish signing in. Nothing
- * writes it. Drop it, and the code that moves, exports and deletes its rows, in a
- * release after this one is live.
- */
-export const interestClaims = sqliteTable(
-  'interest_claims',
-  {
-    id: text('id').primaryKey(),
-    targetType: text('target_type', { enum: ['campaign_forming', 'game_day'] }).notNull(),
-    targetId: text('target_id').notNull(),
-    /** As typed, lower-cased, without a leading @. Discord usernames are unique. */
-    username: text('username').notNull(),
-    /** Who signed in with that username and so made it a signup. Null while unconfirmed. */
-    confirmedBy: person('confirmed_by').references(() => users.id, { onDelete: 'set null' }),
-    confirmedAt: integer('confirmed_at'),
-    createdAt: integer('created_at').notNull().default(now)
-  },
-  t => [
-    uniqueIndex('interest_claims_once').on(t.targetType, t.targetId, t.username),
-    index('interest_claims_username_idx').on(t.username)
-  ]
-)
-
-/**
- * Retired: the Discord token pair Kith kept before it moved onto the kit's
- * sign-in (blanked by migration 0042). Nothing reads it, but `people-move.ts`
- * still moves its rows; drop both together, in a release after the one that
- * stops the move.
- */
-export const discordTokens = sqliteTable('discord_tokens', {
-  userId: person('user_id')
-    .primaryKey()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  accessToken: text('access_token').notNull(),
-  refreshToken: text('refresh_token').notNull(),
-  expiresAt: integer('expires_at').notNull(),
-  updatedAt: integer('updated_at').notNull().default(now)
-})
-
-/**
- * A day that is being organised, as opposed to a session of a campaign.
- *
- * This is what a winning date *produces*. A game day is the open-invite thing —
- * one table or several, on a date that had to be found rather than assumed — and
- * the poll that found the date points at it from `poll_dates.game_day_id`.
- *
- * Everything else about a game day is phase 5's: capacity, venue, host, the game
- * being played, seating, and the `signups` CHECK that binds a signup to a
- * campaign at formation or to a game day and never to a session. None of that is
- * read here, and a column added now "because phase 5 will want it" is a column
- * no test in this phase can justify.
- *
- * `sessions_parent_ck` is untouched. A game day does not become a session's
- * parent until phase 5, and widening that CHECK before anything writes such a
- * session would be widening it on faith.
- */
-export const gameDays = sqliteTable('game_days', {
-  id: text('id').primaryKey(),
-  /**
-   * The circle this belongs to (phase 9). Every insert in `src/` names it
-   * (`test/circle-inserts.test.ts` holds that); there is no default to land
-   * in. Nullable only because SQLite can't tighten a column in place: a null
-   * is a row a test made, read as the first circle's (`circleOf`).
-   */
-  circleId: text('circle_id').references(() => circles.id),
-  /** One table, or several running alongside each other on the same day. */
-  kind: text('kind', { enum: ['single', 'multi'] })
-    .notNull()
-    .default('single'),
-  startsAt: integer('starts_at').notNull(),
-  endsAt: integer('ends_at').notNull(),
-  title: text('title'),
-  /**
-   * PROPOSED once a date has won, SEATING while people claim places, LOCKED when
-   * the table is settled, PLAYED afterwards — or CANCELLED, which like every
-   * terminal state in this schema is entered by a person and never by a job.
-   */
-  state: text('state', {
-    enum: ['PROPOSED', 'SEATING', 'LOCKED', 'PLAYED', 'CANCELLED']
-  })
-    .notNull()
-    .default('PROPOSED'),
-
-  /** What the EXTERNAL Discord event carries as its location. */
-  venue: text('venue'),
-  /** Whoever is running it. Null until somebody says, and null again if they leave. */
-  hostUserId: person('host_user_id').references(() => users.id, { onDelete: 'set null' }),
-  /**
-   * How many seats. Nullable on purpose.
-   *
-   * A `single` day takes its count from `games.max_players`; this column is the
-   * override for the evening the table only has five chairs. On a `multi` day it
-   * is the venue's cap, or nothing at all.
-   */
-  capacity: integer('capacity'),
-  /** What is being played. Required on a `single` day — see `singleNamesGame`. */
-  gameId: text('game_id').references(() => games.id, { onDelete: 'set null' }),
-  /**
-   * How many people were queued when the table settled. Written once, by the
-   * LOCK transition, and never again.
-   *
-   * It is a record rather than a derivation because the queue does not stand
-   * still: a promotion during seating is exactly the thing that erases the fact
-   * that there *was* a queue, and `withdraw` has no day-state guard, so a click
-   * on a locked day's post can shorten it afterwards. A statistic read off the
-   * live table would report the depth of whatever is left, which is a different
-   * number wearing this one's name.
-   *
-   * Null on a day that has not locked. That is "not yet", never "nobody queued".
-   */
-  waitlistAtLock: integer('waitlist_at_lock'),
-
-  /** The three ids a day accumulates. Recorded, then never read back from. */
-  discordChannelId: text('discord_channel_id'),
-  discordMessageId: text('discord_message_id'),
-  threadId: text('thread_id'),
-
-  /**
-   * The listing: what the site's games hub, home base and splash pages say about it.
-   * All optional, all organiser-written. `visibility` defaults to `members`, so
-   * nothing becomes public until an organiser says so.
-   */
-  visibility: text('visibility', { enum: VISIBILITY }).notNull().default('members'),
-  tagline: text('tagline'),
-  pitch: text('pitch'),
-  /** https URLs. Kith links to the hero image and the sound; it hosts neither. */
-  heroUrl: text('hero_url'),
-  soundUrl: text('sound_url'),
-
-  createdAt: integer('created_at').notNull().default(now),
-  updatedAt: integer('updated_at').notNull().default(now)
-})
-
-/**
- * A `single` day names a game.
- *
- * This is a CHECK in every sense except the one that would make it a CHECK.
- * SQLite cannot add a constraint to a table in place, so drizzle-kit would
- * answer with a rebuild — `__new_game_days`, copy, drop, rename — and
- * `docs/GOTCHAS.md` records what that costs on D1: the platform ignores
- * `PRAGMA foreign_keys=OFF`, so dropping the old table fires
- * `poll_dates.game_day_id`'s ON DELETE SET NULL and every link phase 4 wrote
- * from a winning date to the day it minted is silently blanked.
- *
- * Phase 2 hit this with `campaigns_interval_ck` and answered it the same way:
- * the rule moves to the one place that writes the row. A constraint that
- * destroys the data it is protecting is not a constraint worth having.
- */
-export function singleNamesGame(day: { kind: string; gameId: string | null }): boolean {
-  return day.kind !== 'single' || day.gameId !== null
-}
-
-/**
  * Asking a group which day works.
  *
  * One poll, its candidate dates, and one row per person per date they said yes
@@ -995,7 +710,7 @@ export const datePolls = sqliteTable(
     }),
     /** Whose roster the quorum rule counts. */
     campaignId: text('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }),
-    /** What would be played on the day this poll is looking for. */
+    /** Retired, with board games. */
     gameId: text('game_id').references(() => games.id, { onDelete: 'set null' }),
     gameDayKind: text('game_day_kind', { enum: ['single', 'multi'] }),
     /** What "winning" means for this poll. The rule itself is `src/polls/win-rule.ts`. */
@@ -1152,7 +867,7 @@ export const surveyAnswers = sqliteTable(
 
 /**
  * A campaign made on a game site before Kith joined it, brought onto Kith as a
- * table in its GM's own circle (`src/backport.ts`). Linked there only once the
+ * table in its GM's own circle (`src/sites/backport.ts`). Linked there only once the
  * GM has signed in to Kith: `waiting` until then, `linked` once the site linked
  * it, `refused` with the site's reason when it would not (the table stays,
  * unlinked). One per site campaign and per table.
@@ -1187,11 +902,10 @@ export const siteBackports = sqliteTable(
 )
 
 /**
- * A campaign on a game site that keeps a copy of Kith's (`src/campaign-copy.ts`): its name, GM,
+ * A campaign on a game site that keeps a copy of Kith's (`src/sites/copies.ts`): its name, GM,
  * players, invite and channel are Kith's, and `number` says which copy is the newest. Triggers
  * raise it (`drizzle/0078_site_links.sql`) with whatever a copy says, in the write that changes
- * it, so nothing that changes a campaign has to remember to. A campaign linked to a site from
- * before it took copies has no row, and goes on by the older calls (`src/site-seats.ts`).
+ * it, so nothing that changes a campaign has to remember to.
  */
 export const siteLinks = sqliteTable(
   'site_links',

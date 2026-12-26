@@ -18,7 +18,7 @@ import { ANSWERED, Ask, Place } from '../components/InboxJoining.tsx'
 import { News } from '../components/InboxNews.tsx'
 import { NoDateYet } from '../components/InboxNoDate.tsx'
 import { InboxPoll } from '../components/InboxPoll.tsx'
-import { ToTable } from '../components/To.tsx'
+import { ToCampaign } from '../components/To.tsx'
 import { SiteGone } from '../components/InboxSiteGone.tsx'
 import { SendButton } from '../components/SendButton.tsx'
 import { useOpening } from '../opening.ts'
@@ -240,9 +240,9 @@ function InboxEntry({
         </>,
         item.table ? (
           <span slot="actions">
-            <ToTable kind="campaign" id={item.table.id} className="btn primary">
+            <ToCampaign id={item.table.id} className="btn primary">
               Open campaign
-            </ToTable>
+            </ToCampaign>
           </span>
         ) : null
       )
@@ -289,9 +289,9 @@ function InboxEntry({
         </>,
         item.table ? (
           <span slot="actions">
-            <ToTable kind="campaign" id={item.table.id} className="btn primary">
+            <ToCampaign id={item.table.id} className="btn primary">
               Open campaign
-            </ToTable>
+            </ToCampaign>
           </span>
         ) : null
       )

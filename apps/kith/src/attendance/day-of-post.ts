@@ -43,7 +43,7 @@ const NO_CHANNEL_WAIT = 600
 
 export async function postDayOfOnce(env: Env, target: ProjectionTarget): Promise<string> {
   const { session } = target
-  const channelId = await channelOf(env, target)
+  const channelId = channelOf(target)
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
   // Nowhere to post: a campaign with no channel, or whose circle has no server.
   // That is how it is set up, not a failure; one picked later today still counts.
@@ -119,7 +119,7 @@ export async function dmDayOf(
 ): Promise<void> {
   if (!target.campaign) return
   const [channelId, guildId] = await Promise.all([
-    channelOf(env, target),
+    channelOf(target),
     getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
   ])
   const where = channelId && guildId && messageId ? messageUrl(guildId, channelId, messageId) : null

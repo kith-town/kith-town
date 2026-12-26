@@ -3,13 +3,12 @@ import type { Context } from 'hono'
 import { eq } from 'drizzle-orm'
 import { InvalidCampaign, createCampaign } from '../../campaigns/write.ts'
 import { ownCircle } from '../../circles/own.ts'
-import { WordsConflict, putGameWords } from '../../cms/game-words.ts'
+import { putGameWords } from '../../cms/game-words.ts'
 import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
 import type { PersonId } from '../../people.ts'
-import { circleIsStaging } from '../../projection/staging.ts'
-import { makeOnAsWell } from '../../site-making.ts'
-import { SITE_IDS } from '../../sites.ts'
+import { makeOnAsWell } from '../../sites/making.ts'
+import { SITE_IDS } from '../../sites/index.ts'
 import { System } from './campaign-routes.ts'
 import { circleToRun } from './circle-routes.ts'
 import { Id, body, json, refusal, refuse, waitUntilOf, writeGuard, type V1Env } from './http.ts'
@@ -77,12 +76,6 @@ async function make(
   const id = await createCampaign(c.env, { name }, userId, circleId)
   if (system) await nameSystem(c.env, id, system, userId)
   if (alsoOn === undefined) return { id }
-  // A test campaign posts only to Staging: it is never made on a live game site.
-  if (await circleIsStaging(c.env, circleId))
-    return {
-      id,
-      also: { site: alsoOn, refusal: 'A test campaign is made on Kith.town only.' }
-    }
   return { id, also: await makeOnAsWell(c.env, alsoOn, id, userId, waitUntilOf(c)) }
 }
 
@@ -97,7 +90,7 @@ async function nameSystem(env: Env, id: string, system: string, actor: PersonId)
   try {
     await putGameWords(env, campaign, { system }, actor)
   } catch (error) {
-    if (!(error instanceof WordsConflict)) console.error('game not named', id, error)
+    console.error('game not named', id, error)
   }
 }
 

@@ -1,14 +1,14 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { bringOnto, sweepBackports } from '../src/backport.ts'
+import { bringOnto, sweepBackports } from '../src/sites/backport.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
 import { bothIds } from './rows.ts'
 
 /**
- * The game sites' campaigns brought onto Kith (`src/backport.ts`): a table
+ * The game sites' campaigns brought onto Kith (`src/sites/backport.ts`): a table
  * waits, unlinked, until its GM signs in, then the site is asked to link it.
  */
 
@@ -19,9 +19,13 @@ const AT = Math.floor(NOW.getTime() / 1000)
 const asked: unknown[] = []
 function answering(answer: () => Promise<unknown>) {
   return {
-    adopt: (input: unknown) => {
-      asked.push(input)
-      return answer()
+    link: async (ask: { siteCampaignId: string }) => {
+      asked.push(ask)
+      const said = await answer()
+      const { siteCampaignId } = ask
+      return said === null
+        ? null
+        : { siteCampaignId, takes: null, players: [], ...(said as object) }
     }
   } as never
 }
@@ -112,9 +116,10 @@ describe('bringing a back-ported campaign onto its site', () => {
     })
     await bringOnto(sites, GM, NOW)
 
-    expect(asked).toEqual([
-      { accountId: `acc-${GM}`, discordId: GM, gameId: 'g-1', kithCampaignId: 'union-crawl' },
-      { accountId: `acc-${GM}`, discordId: GM, campaignId: 'c-1', kithCampaignId: 'the-hollow' }
+    const gm = { accountId: `acc-${GM}`, discordId: GM }
+    expect(asked).toMatchObject([
+      { siteCampaignId: 'g-1', kithCampaignId: 'union-crawl', gm },
+      { siteCampaignId: 'c-1', kithCampaignId: 'the-hollow', gm }
     ])
     expect(await row('g-1')).toMatchObject({ state: 'linked', settledAt: AT })
     expect(await row('c-1')).toMatchObject({ state: 'linked', settledAt: AT })
@@ -165,7 +170,7 @@ describe('bringing a back-ported campaign onto its site', () => {
     await backport('salvageunion', 'g-1', 'union-crawl')
     await signIn(GM)
     await bringOnto(withSites({ SALVAGEUNION: answering(async () => said) }), GM, NOW)
-    expect(await row('g-1')).toMatchObject({ state: 'waiting', claimedAt: AT })
+    expect(await row('g-1')).toMatchObject({ state: 'waiting', claimedAt: null })
     expect(await db(env).select().from(schema.links).all()).toEqual([])
   })
 

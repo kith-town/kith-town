@@ -41,14 +41,13 @@ export async function dmPlayers(
   const campaign = await d
     .select({
       playerDms: schema.campaigns.playerDms,
-      staging: schema.campaigns.staging,
       circleId: schema.campaigns.circleId,
       offAt: schema.campaigns.offAt
     })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
     .get()
-  if (!campaign || campaign.staging === 1) return []
+  if (!campaign) return []
   if (campaign.offAt !== null) return []
   const circleId = circleOf(campaign)
 

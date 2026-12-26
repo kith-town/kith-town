@@ -208,8 +208,7 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
       {
         ...input,
         durationMinutes: input.durationMinutes ?? campaign.durationMinutes ?? undefined,
-        campaignId: id,
-        ...(campaign.gameId ? { gameId: campaign.gameId } : {})
+        campaignId: id
       },
       userId
     )

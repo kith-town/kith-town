@@ -2,6 +2,7 @@
   "name": "@kithtown/astro",
   "description": "The Astro integration for SRD sites: one line in astro.config serves /api/info.json, llms.txt and the dataset API files, draws link previews, writes the sitemap, sets redirects, and refuses a broken build",
   "version": "5.5.0",
+  "private": true,
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -66,10 +67,6 @@
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup",
     "test": "bun test",
     "typecheck": "bun check --no-script -p ."
-  },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
