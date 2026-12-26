@@ -91,5 +91,4 @@ test('Discord is connected from the campaign, for a GM with no server', async ({
   await standIn(page, as())
   await page.goto(`${HERE}/discord`)
   await expect(page.getByRole('button', { name: 'Connect a Discord server' })).toBeVisible()
-  await expect(page.getByLabel('This is a test campaign')).toHaveCount(0)
 })

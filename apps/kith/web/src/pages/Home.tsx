@@ -7,7 +7,7 @@ import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
 import { Asked } from '../components/Asked.tsx'
 import { NextSession } from '../components/NextSession.tsx'
 import { NewHere, useNewHere } from '../components/NewHere.tsx'
-import { ToTable } from '../components/To.tsx'
+import { ToCampaign } from '../components/To.tsx'
 import { cardArt } from '../art.ts'
 import { dayAndTime } from '../format.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
@@ -42,9 +42,9 @@ export function Home() {
       over={
         next ? (
           next.campaignId ? (
-            <ToTable kind="campaign" id={next.campaignId} className="halves-back">
+            <ToCampaign id={next.campaignId} className="halves-back">
               <Named of="home-over">{campaignOf(next)?.name ?? next.title}</Named>
-            </ToTable>
+            </ToCampaign>
           ) : (
             <span className="halves-back">
               <Named of="home-over">{next.title}</Named>

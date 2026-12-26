@@ -5,9 +5,7 @@ import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { inviteJob } from '../jobs/invite.ts'
 import { rearm } from '../jobs/arm.ts'
-import type { PlaceNews } from '../jobs/place.ts'
 import type { PersonId } from '../people.ts'
-import { syncSites } from '../site-seats.ts'
 import { hasPlace } from './claims.ts'
 import { takeRosterSeat } from './invites.ts'
 import { placeSettled } from './join-requests.ts'
@@ -19,19 +17,15 @@ import { settleUpcoming } from './starting.ts'
  * signup that landed as it started is a seat on its roster: not past its seats,
  * and not for somebody taken off since. An ask of theirs is answered, and a seat
  * off the waitlist is news to them. They are invited to its circle's Discord server, or an
- * invite they never used is taken back. Then its linked game sites have them, or
- * don't, as Kith does.
+ * invite they never used is taken back.
  */
 export async function settlePlace(env: Env, payload: Record<string, unknown>): Promise<void> {
-  const { campaignId, change, ...named } = payload as {
+  const { campaignId, ...named } = payload as {
     userId?: PersonId
     campaignId?: string
-    change?: PlaceNews
   }
   if (!named.userId || !campaignId) throw new Error('a place names a person and a campaign')
   const userId = await currentPerson(env, named.userId)
-  // No new place, so no invite to the circle's server, which they may have left since.
-  if (change === 'linked') return syncSites(env, campaignId, userId)
   const { campaigns, signups } = schema
   const held = await db(env)
     .select({ state: campaigns.state })
@@ -51,5 +45,4 @@ export async function settlePlace(env: Env, payload: Record<string, unknown>): P
   }
   await placeSettled(env, campaignId, userId)
   await rearm(db(env), [inviteJob(userId, await circleOfCampaign(env, campaignId))])
-  await syncSites(env, campaignId, userId, { change })
 }

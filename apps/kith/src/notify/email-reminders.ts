@@ -12,7 +12,6 @@ import {
   release,
   retakeUnfinished
 } from '../projection/publications.ts'
-import { circleIsStaging, isStaging } from '../projection/staging.ts'
 import { takesIntent } from '../sessions/takes-intent.ts'
 import { isOff } from '../privacy/switch-off.ts'
 import { inWords, nudge } from '../attendance/render.ts'
@@ -131,8 +130,7 @@ async function emailOnce(
   if (!takesIntent(target.session)) return 'off'
   const about = {
     targetId: target.session.id,
-    circleId: targetCircle(target),
-    staging: isStaging(target)
+    circleId: targetCircle(target)
   }
   return emailClaimed(env, about, person, label, subject, lines)
 }
@@ -144,7 +142,6 @@ export const onHoldLabel = (startsAt: number) => `on-hold:${startsAt}`
 export interface EmailAbout {
   targetId: string
   circleId: string
-  staging: boolean
 }
 
 /**
@@ -152,8 +149,7 @@ export interface EmailAbout {
  * before the send, so a retried run never sends twice (one that errored is not
  * tried again, unless `again`: it may have gone). Never throws: an email that fails must not
  * stop the post or the DMs beside it. `missed` is one that never got as far as
- * its claim, so a job with nothing else to do can try it again. Only to whoever turned them on, and never
- * from a test game.
+ * its claim, so a job with nothing else to do can try it again. Only to whoever turned them on.
  */
 export async function emailClaimed(
   env: Env,
@@ -171,7 +167,6 @@ export async function emailClaimed(
   let claimed = false
   try {
     if (!env.EMAIL) return 'off'
-    if (about.staging || (await circleIsStaging(env, about.circleId))) return 'off'
     const choice = await emailRemindersOf(env, person)
     if (!choice?.on || !choice.address || (await isOff(env, person))) return 'off'
     const ref = {

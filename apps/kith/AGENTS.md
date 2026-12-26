@@ -12,16 +12,15 @@ Worker. It takes the kit from the workspace, so a kit change and Kith's use of i
 - **Kith's database is the source of truth.** Discord is a projection. Never
   read state back out of a Discord message.
 - **Words live in D1's `words` table; state lives in its own tables.** Every word people
-  write about their own tables (game copy, characters, links) is
-  an entry of a collection in `words`, read through `src/cms/`; media are in the `MEDIA`
-  R2 bucket. A campaign's wiki has its own tables too, as every save of a page is kept
+  write about a campaign on its page is its entry in `words` (`src/cms/game-words.ts`); its links
+  are in `links`, and media in the `MEDIA` R2 bucket. A campaign's wiki has its own tables too, as every save of a page is kept
   (`src/hub/wiki.ts`). EmDash (kith-cms) is retired: never bring back a CMS binding. Anything a
   rule reads (rosters, attendance, schedules, signups, visibility of a table) stays in
   its own tables. A character written by hand stays on its player's roster row, and a session's
   episode name on the session row. The site's own copy (its front page, the games hub)
   is neither: it is code, in `src/site-copy.ts`, and changes by pull request. `docs/CMS.md`.
 - **A game site's characters are read, never copied** (Jrvs, Dec 25). Show one through
-  `charactersOn` (`src/site-characters.ts`), never off a roster row or signup. From a site that
+  `charactersOn` (`src/sites/characters.ts`), never off a roster row or signup. From a site that
   is `away`, say it couldn't be loaded, never "none" or an old name.
 - **A campaign never needs Discord** (Jrvs, Dec 22: "That is just a helpful addition").
   A circle may have no server and a person no Discord, so whatever a post, DM or button
@@ -42,7 +41,7 @@ Worker. It takes the kit from the workspace, so a kit change and Kith's use of i
   arms the invite to the circle's server (`src/hub/server-invite.ts`), then, or once they
   attach a Discord or the circle connects a server. Being only curious goes in the ask's
   optional message; the `interested` signups left from before are read, never written.
-- **A row knows its circle.** Every campaign, game and date poll names its
+- **A row knows its circle.** Every campaign and date poll names its
   circle when it is made (`test/circle-inserts.test.ts` holds it), and reads only its own
   circle's settings: `circleOf(row)`, `targetCircle(target)`. A view with no row reads
   `HOME_CIRCLE`. One circle's GM never acts on another's games (`canAct`), and on
@@ -54,9 +53,9 @@ Worker. It takes the kit from the workspace, so a kit change and Kith's use of i
   command seems necessary, that is a sign the dashboard needs a page. The fifth,
   `/campaign`, posts a campaign's card for the channel (Jrvs, Dec 16). `/stop-sign` and `/x-card`
   are the stop sign from Discord, one tool under both names (Jrvs, Dec 23).
-- **Kith runs campaigns only (one-shots included).** Game days are retired: their D1
-  tables and columns stay, but no code reads or writes them, and an old game-day or
-  board-game address redirects rather than 404s. Signups attach to a campaign at
+- **Kith runs campaigns only (one-shots included).** Board games, game days and test campaigns
+  are retired, as is copying a site's roster: their D1 tables stay in `src/db/retired-tables.ts`, for
+  deletion and export alone, and dropping one takes Jrvs's word. An old game-day or board-game address redirects rather than 404s. Signups attach to a campaign at
   formation, never to an individual session (a CHECK constraint).
 - **Old public addresses keep working** (Jrvs). Every game URL already shared
   (`/games/<slug>`, `/games/<slug>/<page>`, `/table/<kind>/<id>[/<slug>]`,
@@ -75,17 +74,12 @@ Worker. It takes the kit from the workspace, so a kit change and Kith's use of i
   only with something that is theirs alone: a survey their GM sent them (`src/surveys/`, private,
   read only by whoever runs the table, never in a channel or on a public page), and, when
   the table's GM turned player DMs on (in its Settings), a pointer to its day-of post, a
-  date poll or a recap (`src/attendance/player-dm.ts`). Never a test table's, and never to a
+  date poll or a recap (`src/attendance/player-dm.ts`). Never to a
   player who turned bot DMs off on Account (`users.bot_dms`). Closed
   DMs fall back to the approvals channel or the thread (a player's, to their Inbox), never in front of the table. Kith's own
   trouble (a job that keeps failing) goes to #alerts, `ALERTS_CHANNEL_ID`, naming no campaign
   (`tellKithOnce`, `src/obs/tell-admin.ts`).
 - **Kith writes to nobody's calendar.** People subscribe to its feeds (`src/ics/`), whose ids never change.
-- **Test games never reach prod.** A campaign or game marked `staging` posts only to the
-  Staging channels, stays off server-wide events, and is organisers-only on the
-  site. Every read of the scheduling channel goes through `src/projection/staging.ts`.
-  Everything made in a test circle (`circles.staging`, never Kith's own) is a test; its
-  scheduling channel is a test server's, so a test there may fall back to it.
 - Every component id goes through `src/discord/custom-id.ts` (the kit's `customIds`), and a new
   action joins its `ACTIONS`. Unknown ids must degrade to the retired-post response, never to
   "interaction failed". The request check and command registration are the kit's too
@@ -98,7 +92,7 @@ One Worker, four entry points: HTTP (interactions + site and /api/v1 + ICS), a q
 service binding the sister sites call `/v1` through. The gateway takes
 reads and a player's own answers only (`src/api/doors.ts`), plus one write a site makes as
 a GM: the Kith side of a campaign made on that site (`POST /v1/site-campaigns`,
-`src/site-campaigns.ts`: a new table, or one that GM picks from those they run); running a table stays on kith.town. Time-based work lives in the D1 `jobs` table,
+`src/sites/campaigns.ts`: a new table, or one that GM picks from those they run); running a table stays on kith.town. Time-based work lives in the D1 `jobs` table,
 not in a queue, so it can be inspected and re-run.
 
 Domain tables arrive with the change that uses them: don't add schema ahead of it.

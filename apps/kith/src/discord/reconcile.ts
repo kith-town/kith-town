@@ -23,12 +23,7 @@ import { deleteScheduledEvent, isUnknownEvent, listScheduledEvents } from './res
  *
  * Which sessions should have an event:
  * - a RUNNING campaign's next {@link DISCORD_EVENT_HORIZON} sessions that are
- *   not cancelled;
- * - every upcoming session of a game day that is seated, locked or played.
- *
- * Test games are not special here. The queue consumer applies
- * `publishesEvent` (src/projection/staging.ts) to every upsert, so a test only
- * ever gets the voice event in its own Staging channel.
+ *   not cancelled.
  *
  * It never touches an event Kith did not make: the only events it deletes
  * directly are ones carrying Kith's session marker.
@@ -72,10 +67,10 @@ export async function reconcileDiscordEvents(env: Env, now: Date): Promise<Recon
 }
 
 /**
- * A session's circle: its campaign's or its day's, and the first circle's for
+ * A session's circle: its campaign's, and the first circle's for
  * a row that names none yet (see `circleOf`).
  */
-const sessionCircle = sql`coalesce(${schema.campaigns.circleId}, ${schema.gameDays.circleId}, ${FIRST_CIRCLE_ID})`
+const sessionCircle = sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID})`
 
 async function reconcileCircle(
   env: Env,
@@ -97,7 +92,6 @@ async function reconcileCircle(
     .select({ id: schema.sessions.id, discordEventId: schema.sessions.discordEventId })
     .from(schema.sessions)
     .leftJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
-    .leftJoin(schema.gameDays, eq(schema.sessions.gameDayId, schema.gameDays.id))
     .where(
       and(
         gte(schema.sessions.startsAt, nowSeconds),

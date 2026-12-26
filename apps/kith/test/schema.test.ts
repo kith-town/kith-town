@@ -2,7 +2,6 @@ import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
-import { hasExactlyOneParent } from '../src/db/session-parent.ts'
 import { bothIds } from './rows.ts'
 
 /**
@@ -78,21 +77,6 @@ describe('the phase-1 campaigns', () => {
     expect(await db(env).select().from(schema.sessions).get()).toMatchObject({ kind: 'one_off' })
   })
 
-  it('allows one Google event per session and no more', async () => {
-    const d = db(env)
-    await d.insert(schema.campaigns).values(campaign)
-    await d.insert(schema.sessions).values(session)
-    await d.insert(schema.sessions).values({ ...session, id: 'age-of-umbra-s13' })
-
-    await d.insert(schema.calendarLinks).values({ sessionId: session.id, gcalEventId: 'aabbccdd' })
-
-    await expect(
-      d
-        .insert(schema.calendarLinks)
-        .values({ sessionId: 'age-of-umbra-s13', gcalEventId: 'aabbccdd' })
-    ).rejects.toThrow()
-  })
-
   it('keeps one attendance row per person per session', async () => {
     const d = db(env)
     await d.insert(schema.campaigns).values(campaign)
@@ -116,19 +100,10 @@ describe('the phase-1 campaigns', () => {
 })
 
 /**
- * Phase 2 widens the domain from one campaign to many: the game each plays, and
- * the cadence each keeps. Two of these are the schema refusing a number that
- * would break the materialiser before it ever runs.
+ * Phase 2 widens the domain from one campaign to many: the
+ * cadence each keeps.
  */
-describe('games and cadence', () => {
-  const game = {
-    id: 'mork-borg',
-    name: 'Mörk Borg',
-    minPlayers: 3,
-    maxPlayers: 5,
-    defaultDurationMinutes: 240
-  }
-
+describe('cadence', () => {
   it('starts numbering at 1, and says nothing about a cadence it was not given', async () => {
     await db(env).insert(schema.campaigns).values(campaign)
 
@@ -136,8 +111,7 @@ describe('games and cadence', () => {
       firstSessionNumber: 1,
       recurrenceAnchor: null,
       intervalWeeks: null,
-      quorum: null,
-      gameId: null
+      quorum: null
     })
   })
 
@@ -156,31 +130,6 @@ describe('games and cadence', () => {
     expect(await db(env).select().from(schema.campaigns).get()).toMatchObject({
       intervalWeeks: 0
     })
-  })
-
-  it('keeps a CHECK on games, which nothing references yet', async () => {
-    await expect(
-      db(env).insert(schema.games).values({ id: 'x', name: 'X', minPlayers: 6, maxPlayers: 5 })
-    ).rejects.toThrow()
-  })
-
-  it('accepts a game with only one bound — plenty take whoever turns up', async () => {
-    await db(env).insert(schema.games).values({ id: 'open', name: 'Open campaign', minPlayers: 2 })
-    expect(await db(env).select().from(schema.games).get()).toMatchObject({ maxPlayers: null })
-  })
-
-  it('keeps the campaign when the game it plays is deleted', async () => {
-    const d = db(env)
-    await d.insert(schema.games).values(game)
-    await d.insert(schema.campaigns).values({ ...campaign, gameId: game.id })
-    await d.insert(schema.sessions).values(session)
-
-    await d.delete(schema.games).where(eq(schema.games.id, game.id))
-
-    // A campaign whose game row is removed is still a campaign, and the sessions
-    // people are coming to must not go with it.
-    expect(await d.select().from(schema.campaigns).get()).toMatchObject({ gameId: null })
-    expect(await d.select().from(schema.sessions).all()).toHaveLength(1)
   })
 
   it('does not let an unresolvable quoted name pass for a value', async () => {
@@ -291,30 +240,7 @@ describe("a session's second parent", () => {
     ).resolves.toBeTruthy()
   })
 
-  it('says a session with both parents is wrong', () => {
-    // The campaign half is phase 1's CHECK; this is the half SQLite will not let
-    // Kith add without rebuilding `sessions` — and rebuilding it on D1 cascades
-    // away every attendance row, calendar link and date poll that references it.
-    expect(hasExactlyOneParent({ kind: 'one_off', campaignId: 'c', gameDayId: 'd' })).toBe(false)
-    expect(hasExactlyOneParent({ kind: 'campaign_session', campaignId: 'c', gameDayId: 'd' })).toBe(
-      false
-    )
-  })
-
-  it('says a session with neither is wrong', () => {
-    expect(hasExactlyOneParent({ kind: 'one_off', campaignId: null, gameDayId: null })).toBe(false)
-  })
-
-  it('says each kind with its own parent is right', () => {
-    expect(hasExactlyOneParent({ kind: 'one_off', campaignId: null, gameDayId: 'd' })).toBe(true)
-    expect(
-      hasExactlyOneParent({ kind: 'campaign_session', campaignId: 'c', gameDayId: null })
-    ).toBe(true)
-  })
-
   it("keeps phase 1's CHECK exactly as it was", async () => {
-    // Untouched, so no rebuild — which is the whole reason the other half is a
-    // function.
     await expect(
       env.DB.prepare(
         "INSERT INTO sessions (id, kind, starts_at, ends_at) VALUES ('bad', 'campaign_session', 1, 2)"

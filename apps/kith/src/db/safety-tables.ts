@@ -5,13 +5,8 @@ import { person, users } from './people-tables.ts'
 /** Unix seconds in SQLite, matching how the schema stores every other time. */
 const now = sql`(unixepoch())`
 
-/**
- * A game's home base, as the stop sign and the suggestion box name it: a
- * campaign, slugged by its id, or a board game from the catalog, slugged by the
- * game's id (`src/hub/home-base.ts`). Not a foreign key, for the same reason
- * `pages` has none: one column points at two tables.
- */
-export const GAME_KINDS = ['campaign', 'board'] as const
+/** What a stop sign and a suggestion are about: a campaign, by its id. The rows have always said so. */
+export const GAME_KINDS = ['campaign'] as const
 
 /**
  * Somebody pressed the stop sign on a game's home base.

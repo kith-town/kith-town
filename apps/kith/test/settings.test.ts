@@ -10,18 +10,18 @@ import {
 } from '../src/db/settings.ts'
 
 /**
- * Circle keys the migrations moved that are retired since: what game days used,
- * and the server's organiser role (Kith has only GM and player, Dec 16).
+ * Circle keys the migrations moved that are retired since: what game days used, the server's
+ * organiser role (Kith has only GM and player, Dec 16) and the test campaigns' channel.
  */
 const RETIRED_KEYS = [
   'attendance.lead_days',
   'gameday.lock_lead_hours',
-  'discord.organiser_role_id'
+  'discord.organiser_role_id',
+  'discord.staging_channel_id'
 ]
 /** Kith's own, in no circle: retired with the Google Calendar sync, and its row still there. */
 const KITHS_OWN = 'google.sync_token'
 const MIGRATED_KEYS = new Set([...CIRCLE_KEYS, ...RETIRED_KEYS])
-import { adoptionStatements } from '../src/db/seed-sql.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 
 beforeEach(async () => {
@@ -46,26 +46,6 @@ describe('settings', () => {
     )
     await setSetting(env, SETTING_KEYS.guildId, '123', FIRST_CIRCLE_ID)
     expect(await requireGuildId(env, FIRST_CIRCLE_ID)).toBe('123')
-  })
-
-  it('accepts the SQL the id-adoption script emits', async () => {
-    await env.DB.prepare('UPDATE circles SET owner_user_id = NULL WHERE id = ?')
-      .bind(FIRST_CIRCLE_ID)
-      .run()
-    const adopt = (gm: string) =>
-      adoptionStatements('999', 'chan-1', 'America/New_York', gm).map(statement =>
-        env.DB.prepare(statement)
-      )
-    await env.DB.batch(adopt('100000000000000001'))
-    // Run again with somebody else: the GM it has is kept.
-    await env.DB.batch(adopt('100000000000000002'))
-    const owner = await env.DB.prepare('SELECT owner_user_id AS owner FROM circles WHERE id = ?')
-      .bind(FIRST_CIRCLE_ID)
-      .first<{ owner: string | null }>()
-    expect(owner?.owner).toBe('100000000000000001')
-    expect(await getSetting(env, SETTING_KEYS.guildId, FIRST_CIRCLE_ID)).toBe('999')
-    expect(await getSetting(env, SETTING_KEYS.schedulingChannelId, FIRST_CIRCLE_ID)).toBe('chan-1')
-    expect(await getSetting(env, SETTING_KEYS.timezone, FIRST_CIRCLE_ID)).toBe('America/New_York')
   })
 
   it("reads each circle's own value", async () => {

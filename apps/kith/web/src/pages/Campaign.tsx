@@ -76,7 +76,7 @@ export function CampaignFrame() {
   const [refusedOf, setRefusedOf] = useState<string>()
   if (refused && refusedOf !== slug) setRefusedOf(slug)
   const missing = refused || (home.isPending && refusedOf === slug)
-  // A test campaign is its circle's GM's alone to look at, but its own GM still runs it.
+  // A hidden campaign is its circle's GM's alone to look at, but its own GM still runs it.
   const tables = useMyTables(signedIn && missing)
   const listed = missing ? tables.data?.find(table => table.id === slug) : undefined
   // The list may be minutes old, or not have come: a campaign missing from it is asked for itself.

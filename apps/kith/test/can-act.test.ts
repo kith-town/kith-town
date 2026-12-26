@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
-import { canAct, isAdministered } from '../src/hub/visibility.ts'
+import { canAct } from '../src/hub/visibility.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
 import { bothIds } from './rows.ts'
@@ -45,11 +45,6 @@ describe('canAct', () => {
     expect(await canAct(env, 'owner-1', { circleId: FIRST })).toBe(true)
   })
 
-  it('grants nothing to a retired organiser row', async () => {
-    await db(env).insert(schema.circleOrganisers).values({ circleId: FIRST, userId: 'org-1' })
-    expect(await canAct(env, 'org-1', { circleId: FIRST })).toBe(false)
-  })
-
   it('lets a GM act on their own campaign, and no other', async () => {
     expect(await canAct(env, 'gm-1', { circleId: FIRST, campaignId: 'c1' })).toBe(true)
     expect(await canAct(env, 'gm-1', { circleId: FIRST, campaignId: 'c2' })).toBe(false)
@@ -62,15 +57,6 @@ describe('canAct', () => {
 
   it('refuses somebody not signed in', async () => {
     expect(await canAct(env, undefined, { circleId: FIRST })).toBe(false)
-  })
-})
-
-describe('isAdministered', () => {
-  it('is whether the circle has a GM', async () => {
-    expect(await isAdministered(env, FIRST)).toBe(true)
-    expect(await isAdministered(env, 'second')).toBe(false)
-    await makeGm(env, 'org-2', 'second')
-    expect(await isAdministered(env, 'second')).toBe(true)
   })
 })
 

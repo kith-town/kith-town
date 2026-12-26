@@ -1,5 +1,3 @@
-import { settlePlace } from '../src/campaigns/place.ts'
-import { INVITE_JOB } from '../src/jobs/invite.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -16,7 +14,7 @@ import { addPerson, bothIds } from './rows.ts'
  */
 const app = createApp()
 
-/** The game sites' doors (`src/sites.ts`), as a test sets them. */
+/** The game sites' doors (`src/sites/index.ts`), as a test sets them. */
 let sites: Partial<Pick<Env, 'SALVAGEUNION' | 'DUALITY_TOWN'>> = {}
 
 const bindings = () => testEnv({ ...NO_SITES, ...sites })
@@ -48,7 +46,7 @@ beforeEach(async () => {
     .values({ id: 'second', name: 'Second', slug: 'second' })
     .onConflictDoNothing()
   await env.DB.prepare(
-    "UPDATE circles SET owner_user_id = 'owner-2', guild_id = NULL, staging = 0 WHERE id = 'second'"
+    "UPDATE circles SET owner_user_id = 'owner-2', guild_id = NULL WHERE id = 'second'"
   ).run()
   for (const id of ['owner-1', 'owner-2', 'gm-1', 'p-1']) {
     await db(env)
@@ -167,22 +165,19 @@ describe('making a campaign without naming a circle', () => {
     expect(await listing.json()).toMatchObject({ listing: { circle: { name: '', slug: null } } })
   })
 
-  it('goes in the circle somebody has already, unless it is a test one', async () => {
+  it('goes in the circle somebody has already', async () => {
     expect((await make('owner-2', 'Over Here'))?.circleId).toBe('second')
-    await env.DB.prepare("UPDATE circles SET staging = 1 WHERE id = 'second'").run()
-    const real = await make('owner-2', 'Over There')
-    expect(real?.circleId).not.toBe('second')
-    expect(real?.staging).toBe(0)
   })
 })
 
-describe('a campaign made on a game site too (src/sites.ts)', () => {
+describe('a campaign made on a game site too (src/sites/index.ts)', () => {
   const asked: unknown[] = []
   const answering = (answer: () => Promise<unknown>) =>
     ({
-      provision: (input: unknown) => {
-        asked.push(input)
-        return answer()
+      link: async (ask: unknown) => {
+        asked.push(ask)
+        const said = await answer()
+        return { siteCampaignId: 'g-1', takes: null, players: [], ...(said as object) }
       }
     }) as never
 
@@ -198,7 +193,6 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
     sites = {
       SALVAGEUNION: answering(async () => ({
         ok: true,
-        gameId: 'g-1',
         url: 'https://salvageunion.io/campaigns/g-1'
       }))
     }
@@ -213,13 +207,16 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
     })
     expect(asked).toEqual([
       {
-        accountId: expect.any(String),
-        discordId: 'owner-1',
-        username: 'uowner-1',
-        name: 'Owner One',
-        avatarUrl: null,
         kithCampaignId: 'union-crawl',
-        campaignName: 'Union Crawl'
+        name: 'Union Crawl',
+        gm: {
+          person: 'owner-1',
+          accountId: expect.any(String),
+          discordId: 'owner-1',
+          username: 'uowner-1',
+          name: 'Owner One',
+          avatarUrl: null
+        }
       }
     ])
     const links = await db(env)
@@ -263,7 +260,7 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
     sites = {
       DUALITY_TOWN: answering(async () => {
         during = await making()
-        throw new Error('provision_failed')
+        throw new Error('link_failed')
       })
     }
     const away = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
@@ -311,44 +308,10 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
     expect(asked).toEqual([])
   })
 
-  it('never makes a test campaign on a live game site, nor answers a page that is not https', async () => {
-    sites = { SALVAGEUNION: answering(async () => ({ ok: true, url: 'http://plain.example/' })) }
-    await env.DB.prepare("UPDATE circles SET staging = 1 WHERE id = 'second'").run()
-    const test = await api('POST', '/circles/second/campaigns', await as('owner-2'), {
-      name: 'Trial Run',
-      alsoOn: 'salvageunion'
-    })
-    expect(await test.json()).toMatchObject({
-      also: { site: 'salvageunion', refusal: 'A test campaign is made on Kith.town only.' }
-    })
-    expect(asked).toEqual([])
-    const plain = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
-      name: 'Plain There',
-      alsoOn: 'salvageunion'
-    })
-    expect(await plain.json()).toMatchObject({
-      also: { refusal: expect.stringContaining('made the campaign, but its page') }
-    })
-  })
-
-  it('makes a campaign its GM has already, and seats its players there; once, and never a test', async () => {
+  it('makes a campaign its GM has already, once', async () => {
     const page = 'https://salvageunion.io/campaigns/g-7'
-    // Whether the site holds it, and which GM's it says it is.
-    let held = false
-    let gm: string | null = null
     sites = {
-      SALVAGEUNION: {
-        ...(answering(async () => {
-          // Renamed here while the site was at it.
-          if (held)
-            await env.DB.prepare("UPDATE campaigns SET name = 'Longer Road' WHERE id = ?")
-              .bind(id)
-              .run()
-          return { ok: true, gameId: 'g-7', url: page }
-        }) as object),
-        seated: async () => ({ seated: false, gm }),
-        linked: async () => held
-      } as never
+      SALVAGEUNION: answering(async () => ({ ok: true, siteCampaignId: 'g-7', url: page }))
     }
     const owner = await as('owner-1')
     const { id } = (await (
@@ -379,18 +342,6 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
     expect((await make(owner)).status).toBe(409)
     await making(125)
     expect(await may()).toBe(true)
-    // One the site holds as somebody else's, which only it knows.
-    held = true
-    expect((await make(owner)).status).toBe(409)
-    expect(asked).toEqual([])
-    // The one it made once, which its GM has linked elsewhere since: not linked here again.
-    held = false
-    expect(await (await make(owner)).json()).toMatchObject({
-      refusal: expect.stringContaining('isn’t linked to this one any more')
-    })
-    held = true
-    // Held as theirs, it is an earlier try whose answer never came: linked now.
-    gm = 'owner-1'
     await env.DB.prepare("INSERT INTO site_gone (campaign_id, site) VALUES (?, 'duality-town')")
       .bind(id)
       .run()
@@ -406,32 +357,18 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
     const made = await make(owner)
     expect(made.status).toBe(200)
     expect(await made.json()).toEqual({ site: 'salvageunion', url: page })
-    const job = await env.DB.prepare('SELECT payload FROM jobs WHERE id = ?')
-      .bind(`campaign.place:linked:player-7:${id}`)
-      .first<{ payload: string }>()
-    expect(JSON.parse(job?.payload ?? '{}')).toEqual({
-      userId: 'player-7',
-      campaignId: id,
-      change: 'linked'
-    })
-    // Their place is no news: no invite to the circle's server, which they may have left.
-    await settlePlace(env, JSON.parse(job?.payload ?? '{}'))
-    const invites = await env.DB.prepare('SELECT count(*) AS n FROM jobs WHERE kind = ?')
-      .bind(INVITE_JOB)
-      .first<{ n: number }>()
-    expect(invites?.n).toBe(0)
     const count = async (sql: string) =>
       (await env.DB.prepare(`SELECT count(*) AS n FROM ${sql}`).bind(id).first<{ n: number }>())?.n
     // In use again, and theirs before the site's: never one to go with the site's.
     expect(await count('site_gone WHERE campaign_id = ?')).toBe(0)
     expect(await count("audit_log WHERE target_id = ? AND action = 'campaign.pick'")).toBe(1)
-    expect(await count("site_renames WHERE campaign_id = ? AND name = 'Longer Road'")).toBe(1)
+    expect(await count('site_links WHERE campaign_id = ?')).toBe(1)
     expect(await count('links WHERE target_id = ?')).toBe(1)
     expect(await count('site_making WHERE campaign_id = ?')).toBe(0)
     expect(await count('site_backports WHERE campaign_id = ?')).toBe(0)
     expect(await may()).toBe(false)
     expect((await make(owner)).status).toBe(409)
-    expect(asked).toHaveLength(2)
+    expect(asked).toHaveLength(1)
   })
 
   it('refuses a site it does not know', async () => {

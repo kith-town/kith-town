@@ -1,14 +1,13 @@
 import type { PersonId } from '../people.ts'
-import { DurableObject } from 'cloudflare:workers'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { OneAtATime } from './one-at-a-time.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_CONFIRMED, SESSION_VETOED } from '../db/audit.ts'
 import { type Actor, actingPerson, rememberUser } from '../db/users.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { crossesThreshold, quorumOf, vetoed } from '../attendance/quorum.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
-import { moveSession } from '../polls/move.ts'
 import { markCame } from '../attendance/came.ts'
 import { RESCHEDULE_JOB, STILL_TO_OPEN } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, gmAskJob, gmAsked, withdrawGmAsk } from '../sessions/gm-call.ts'
@@ -26,20 +25,10 @@ import type { InteractionUser } from '../discord/types.ts'
  * tally and each render a different one: the click that crosses quorum has to
  * be the click that renders the confirmed state.
  *
- * The Durable Object's input gate alone is not enough here — it reopens across
- * non-storage I/O, and every read and write in these methods is a D1 call. So
- * the work is chained explicitly, and each method returns the state it just
- * wrote, which is what the interaction response renders.
+ * Each method returns the state it just wrote, which is what the interaction
+ * response renders.
  */
-export class SessionLock extends DurableObject<Env> {
-  private chain: Promise<unknown> = Promise.resolve()
-
-  private serialise<T>(work: () => Promise<T>): Promise<T> {
-    const next = this.chain.then(work)
-    this.chain = next.catch(() => undefined)
-    return next as Promise<T>
-  }
-
+export class SessionLock extends OneAtATime {
   /** What this person now says, and everything the post must show afterwards. */
   async setIntent({
     sessionId,

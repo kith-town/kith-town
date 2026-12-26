@@ -54,28 +54,14 @@ export async function feedFor(
   const holder = await holderOf(env, feedToken)
   if (!holder) return undefined
 
-  // A test table reaches nobody's calendar but its GMs': players on its roster
-  // are testers, and a subscribed feed is a calendar, not the site.
   const seats = await db(env)
-    .select({
-      id: schema.campaignMembers.campaignId,
-      role: schema.campaignMembers.role,
-      staging: schema.campaigns.staging
-    })
+    .select({ id: schema.campaignMembers.campaignId })
     .from(schema.campaignMembers)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.campaignMembers.campaignId))
     .where(eq(schema.campaignMembers.userId, holder.discordId))
     .all()
   const places = await placesOf(env, holder.discordId)
-  const onRosters = [
-    ...seats,
-    ...places.map(place => ({ id: place.campaignId, role: 'player', staging: place.staging }))
-  ]
-  const campaigns = onRosters.filter(feedShows).map(row => row.id)
-  // A test table's own feed, subscribed to before it was kept off, still answers (an old address never 404s), empty.
-  if (campaignId !== undefined && onRosters.some(row => row.id === campaignId && !feedShows(row))) {
-    return { name: `Kith.town — ${campaignId}`, events: [] }
-  }
+  const campaigns = [...seats.map(seat => seat.id), ...places.map(place => place.campaignId)]
 
   // One campaign's feed is for whoever the site would show the campaign to:
   // its roster, or anybody at all once it is public. Read as a plain member,
@@ -119,21 +105,20 @@ export async function feedFor(
 
 /**
  * One table's own calendar, for anybody (`/ics/table/<id>.ics`, phase 11): the
- * calendar its Settings and Overview offer. Only a public table that
- * is no test has one; any other is not found, as on the site. Members of a
+ * calendar its Settings and Overview offer. Only a public table
+ * has one; any other is not found, as on the site. Members of a
  * members-only table subscribe through their own token's feed instead.
  */
 export async function tableFeedFor(env: Env, campaignId: string): Promise<Feed | undefined> {
   const campaign = await db(env)
     .select({
       name: schema.campaigns.name,
-      visibility: schema.campaigns.visibility,
-      staging: schema.campaigns.staging
+      visibility: schema.campaigns.visibility
     })
     .from(schema.campaigns)
     .where(and(eq(schema.campaigns.id, campaignId), isNull(schema.campaigns.offAt)))
     .get()
-  if (!campaign || campaign.visibility !== 'public' || campaign.staging === 1) return undefined
+  if (!campaign || campaign.visibility !== 'public') return undefined
   const sessionIds = await db(env)
     .select({ id: schema.sessions.id })
     .from(schema.sessions)
@@ -149,11 +134,6 @@ export async function tableFeedFor(env: Env, campaignId: string): Promise<Feed |
   return { name: campaign.name, events }
 }
 
-/** Whether a roster place puts a table in someone's feeds: any table but a test one, which only its GMs get. */
-export function feedShows(row: { role: string; staging: number }): boolean {
-  return row.staging === 0 || row.role === 'gm'
-}
-
 /**
  * The whole response, text and headers.
  *
@@ -163,23 +143,11 @@ export function feedShows(row: { role: string; staging: number }): boolean {
 /**
  * A board game's feed (`/ics/<token>/game/<id>.ics`) listed its game days.
  * Game days are gone, but calendars already subscribed to one keep asking, so
- * a real token gets a valid, empty calendar under the game's name rather than
- * a 404 that some clients report as a broken subscription.
+ * a real token gets a valid, empty calendar rather than a
+ * 404 that some clients report as a broken subscription.
  */
-export async function retiredGameFeedFor(
-  env: Env,
-  feedToken: string,
-  gameId: string
-): Promise<Feed | undefined> {
-  const holder = await holderOf(env, feedToken)
-  if (!holder) return undefined
-  const game = await db(env)
-    .select({ name: schema.games.name })
-    .from(schema.games)
-    .where(eq(schema.games.id, gameId))
-    .get()
-  if (!game) return undefined
-  return { name: `Kith.town — ${game.name}`, events: [] }
+export async function retiredGameFeedFor(env: Env, feedToken: string): Promise<Feed | undefined> {
+  return (await holderOf(env, feedToken)) && { name: 'Kith.town', events: [] }
 }
 
 export async function icsResponse(

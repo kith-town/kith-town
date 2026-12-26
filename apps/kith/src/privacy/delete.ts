@@ -9,12 +9,13 @@ import { PERSON_NO_EMAIL } from '../db/audit.ts'
 import { personAvailability } from '../db/availability-table.ts'
 import { personConduct } from '../db/conduct-tables.ts'
 import { db, schema } from '../db/index.ts'
+import * as retired from '../db/retired-tables.ts'
 import { discordOf } from '../db/users.ts'
 import { type DiscordId, type PersonId, personIdFor } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 import { nextInQueue } from '../campaigns/forming-signup.ts'
 import { signInAccountOf } from '../console/session.ts'
-import { SEAT_JOBS } from '../site-seats.ts'
+import { PLACE_JOB } from '../jobs/place.ts'
 import { settleCampaigns } from './switch-off.ts'
 import { emailedTo } from '../notify/email-reminders.ts'
 
@@ -67,18 +68,10 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(schema.joinRequests)
     .where(eq(schema.joinRequests.userId, person))
     .returning({ id: schema.joinRequests.id })
-  const seatAsks = await d
-    .delete(schema.seatAsks)
-    .where(eq(schema.seatAsks.userId, person))
-    .returning({ campaignId: schema.seatAsks.campaignId })
   const news = await d
     .delete(unreadNews)
     .where(eq(unreadNews.userId, person))
     .returning({ sessionId: unreadNews.sessionId })
-  const siteSeats = await d
-    .delete(schema.siteSeats)
-    .where(eq(schema.siteSeats.userId, person))
-    .returning({ campaignId: schema.siteSeats.campaignId })
 
   // A recap is somebody's own words about an evening, not a fact about the
   // campaign the way an `audit_log` row is — so forgetting the person removes
@@ -110,7 +103,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   const endOf = (
     game: Parameters<typeof oweSites>[1],
     alerted: Parameters<typeof resumedLater>[2][number]
-  ) => [...oweSites(env, game), ...resumedLater(env, game, [alerted])]
+  ) => [oweSites(env, game), ...resumedLater(env, game, [alerted])]
   const up = await d
     .select({ kind: schema.stopSigns.gameKind, id: schema.stopSigns.gameId, ...ALERTED })
     .from(schema.stopSigns)
@@ -155,22 +148,22 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .where(eq(schema.users.id, person))
     .get()
   const claims = await d
-    .delete(schema.interestClaims)
+    .delete(retired.interestClaims)
     .where(
       user?.username
         ? or(
-            eq(schema.interestClaims.confirmedBy, person),
-            eq(schema.interestClaims.username, user.username.toLowerCase())
+            eq(retired.interestClaims.confirmedBy, person),
+            eq(retired.interestClaims.username, user.username.toLowerCase())
           )
-        : eq(schema.interestClaims.confirmedBy, person)
+        : eq(retired.interestClaims.confirmedBy, person)
     )
-    .returning({ id: schema.interestClaims.id })
+    .returning({ id: retired.interestClaims.id })
 
   // Their steps on the way in (signed in, signed up, let in, ...).
   const funnel = await d
-    .delete(schema.funnelEvents)
-    .where(eq(schema.funnelEvents.userId, person))
-    .returning({ id: schema.funnelEvents.id })
+    .delete(retired.funnelEvents)
+    .where(eq(retired.funnelEvents.userId, person))
+    .returning({ id: retired.funnelEvents.id })
 
   // Their sign-in: every browser they are signed in on is signed out, and the
   // account goes (the kit's tables, src/console/session.ts). Again after the
@@ -184,9 +177,9 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
 
   // Their API tokens: every program they handed one to stops getting in.
   const apiTokens = await d
-    .delete(schema.apiTokens)
-    .where(eq(schema.apiTokens.userId, person))
-    .returning({ id: schema.apiTokens.id })
+    .delete(retired.apiTokens)
+    .where(eq(retired.apiTokens.userId, person))
+    .returning({ id: retired.apiTokens.id })
 
   // The record of reminders Kith emailed them.
   const emailed = (await emailedTo(env, person)).map(row => row.id)
@@ -242,7 +235,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .where(eq(schema.circleVisits.userId, person))
     .returning({ circleId: schema.circleVisits.circleId })
 
-  // Their campaigns on the game sites, brought onto Kith (src/backport.ts):
+  // Their campaigns on the game sites, brought onto Kith (src/sites/backport.ts):
   // never linked now. A table never shown (they never signed in, so it never
   // became theirs) was made for them by the back-port run and nobody has seen
   // or touched it: it goes too, with the rows, in one batch.
@@ -258,13 +251,11 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .where(and(eq(schema.siteBackports.gmUserId, person), isNull(schema.siteBackports.uncoveredAt)))
   await d.batch([
     // Kept by its id alone, which the next campaign of that name may take.
-    d.delete(schema.seatAsks).where(inArray(schema.seatAsks.campaignId, unseen)),
-    d.delete(schema.siteSeats).where(inArray(schema.siteSeats.campaignId, unseen)),
     d
       .delete(schema.jobs)
       .where(
         and(
-          sql.raw(SEAT_JOBS),
+          eq(schema.jobs.kind, PLACE_JOB),
           inArray(sql`json_extract(${schema.jobs.payload}, '$.campaignId')`, unseen)
         )
       ),
@@ -273,7 +264,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   ])
 
   // The circles made for them to hold those tables ("My campaigns", slug `tables-…`, made by
-  // src/site-campaigns.ts and the back-port run), once nothing is left in them. A circle
+  // src/sites/campaigns.ts and the back-port run), once nothing is left in them. A circle
   // they started themselves, or one with pages or organisers, outlives them.
   const emptyCircles = await env.DB.prepare(
     `DELETE FROM circles
@@ -295,7 +286,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   // Every circle they still run passes to the GM of one of its live tables
   // who has been there longest, a person and never a bot: a circle is run by
   // its GM alone, so one left with a gone owner could never be run again. Their own "My campaigns" circle
-  // (no server, not a test: how src/site-campaigns.ts tells it apart) passes to
+  // (no server, not a test: how src/sites/campaigns.ts tells it apart) passes to
   // nobody, since each table in it keeps its own GMs. A circle with no such GM
   // keeps the owner it had, as before. Not a removal, so not on the receipt.
   const heir = `SELECT m.user_id FROM campaign_members m
@@ -343,8 +334,6 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       campaign_members: campaignMembers.length,
       signups: signups.length,
       join_requests: joinRequests.length,
-      seat_asks: seatAsks.length,
-      site_seats: siteSeats.length,
       unread_news: news.length,
       session_logs: logs.length,
       wiki_pages: wiki.length,

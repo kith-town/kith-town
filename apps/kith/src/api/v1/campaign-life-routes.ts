@@ -2,7 +2,7 @@ import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { backOnRefused, changeBackOn } from '../../campaigns/break.ts'
 import { IllegalTransition, transition } from '../../campaigns/lifecycle.ts'
 import { materialiseHorizon } from '../../campaigns/materialise.ts'
-import { DAY, NOT_YOURS, planOf, seatOnSites } from './campaign-routes.ts'
+import { DAY, NOT_YOURS, planOf } from './campaign-routes.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { CampaignPlan } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
@@ -101,7 +101,6 @@ export function campaignLifeRoutes(v1: OpenAPIHono<V1Env>) {
     if (refused) return refuse(c, 'invalid', refused)
     try {
       const moved = await transition(c.env, campaign.id, to, userId, backOn ?? null)
-      seatOnSites(c, campaign.id, moved.joined)
       // Its sessions now, rather than on the hour: whoever brought it back is looking for them.
       if (moved.changed && moved.to === 'RUNNING')
         // It has started whatever happens here: the hourly clock makes them if this can't.

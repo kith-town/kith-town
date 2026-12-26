@@ -23,12 +23,7 @@ import { owedSince, REGULAR_MOVED_JOB, regularMovesOwed, type RegularMove } from
 import { withdrawGmAsk } from './gm-call.ts'
 import { CANCELLED_NOTICE_JOB, cancelledNoticeRef } from './lifecycle.ts'
 import { unreadStatements } from './unread-news.ts'
-import {
-  dropOnNotices,
-  GOES_AHEAD_JOB,
-  onNoticesWaiting,
-  RESTORED_NOTICE_JOB
-} from './on-notices.ts'
+import { dropOnNotices, onNoticesWaiting, RESTORED_NOTICE_JOB } from './on-notices.ts'
 
 /**
  * "Put it back on": a session called off by mistake, or too soon.

@@ -32,46 +32,10 @@ export async function agendaOf(
   // `organiser`, so the home circle's viewer is safe here; a wider scope would
   // need the viewer of each row's own circle.
   const viewer = await viewerIn(env, userId, HOME_CIRCLE)
-  const agenda = await agendaFor(env, viewer, 'mine', now)
-  const tests = await testsHiddenFrom(env, userId, agenda.rows)
-  return Agenda.parse({ ...agenda, rows: agenda.rows.filter(r => !tests.has(r.sessionId)) })
+  return Agenda.parse(await agendaFor(env, viewer, 'mine', now))
 }
 
-/**
- * The sessions of test games among these rows that this person doesn't run
- * the circle of: a test never reaches anybody but its organisers (AGENTS.md),
- * a seat on it included.
- */
-async function testsHiddenFrom(
-  env: Env,
-  userId: PersonId,
-  rows: { sessionId: string; campaignId: string | null }[]
-): Promise<Set<string>> {
-  const d = db(env)
-  const campaignIds = [...new Set(rows.flatMap(r => (r.campaignId ? [r.campaignId] : [])))]
-  const testCircle = new Map<string, string>()
-  if (campaignIds.length) {
-    for (const c of await d
-      .select({
-        id: schema.campaigns.id,
-        staging: schema.campaigns.staging,
-        circleId: schema.campaigns.circleId
-      })
-      .from(schema.campaigns)
-      .where(inArray(schema.campaigns.id, campaignIds))
-      .all()) {
-      if (c.staging === 1) testCircle.set(`c:${c.id}`, circleOf(c))
-    }
-  }
-  const hidden = new Set<string>()
-  for (const row of rows) {
-    const circleId = row.campaignId ? testCircle.get(`c:${row.campaignId}`) : undefined
-    if (circleId && !(await viewerIn(env, userId, circleId)).organiser) hidden.add(row.sessionId)
-  }
-  return hidden
-}
-
-/** The campaigns you sit at or run, newest first. A test campaign only for whoever runs its circle. */
+/** The campaigns you sit at or run, newest first. */
 export async function campaignsOf(
   env: Env,
   userId: PersonId
@@ -83,16 +47,7 @@ export async function campaignsOf(
     .where(and(eq(schema.campaignMembers.userId, userId), isNull(schema.campaigns.offAt)))
     .orderBy(desc(schema.campaigns.createdAt))
     .all()
-  const shown = []
-  for (const row of rows) {
-    if (
-      row.campaign.staging === 1 &&
-      !(await viewerIn(env, userId, circleOf(row.campaign))).organiser
-    )
-      continue
-    shown.push(row)
-  }
-  return shown.map(({ campaign, role }) =>
+  return rows.map(({ campaign, role }) =>
     CampaignSummary.parse({
       id: campaign.id,
       circleId: circleOf(campaign),
@@ -112,9 +67,7 @@ async function homeOf(
   now: Date
 ) {
   const viewer = await viewerIn(env, userId, await circleOfCampaign(env, id))
-  // homeBase answers a board game by the same slug when no campaign has it.
-  const home = await homeBase(env, id, viewer, origin, now)
-  return home?.kind === 'campaign' ? home : undefined
+  return homeBase(env, id, viewer, origin, now)
 }
 
 export async function campaignOf(
@@ -182,7 +135,7 @@ export async function sessionOf(
   const campaignId = session.campaignId
   if (!campaignId) return undefined
   const viewer = await viewerIn(env, userId, await circleOfCampaign(env, campaignId))
-  // Seeing the table at all comes first: a test game stays an organiser's.
+  // Seeing the table at all comes first.
   if (!(await listingFor(env, 'campaign', campaignId, viewer))) return undefined
   // At the table means playing in it: the roster, or an In seat. Not somebody
   // Interested or on the waitlist.

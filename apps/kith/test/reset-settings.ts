@@ -1,4 +1,7 @@
 import { env } from 'cloudflare:test'
+import { db } from '../src/db/index.ts'
+import { type SettingKey, settingWrites } from '../src/db/settings.ts'
+import type { Env } from '../src/env.ts'
 
 /**
  * Every setting gone, Kith's own and the first circle's, and the first circle
@@ -12,4 +15,9 @@ export async function resetSettings(): Promise<void> {
     env.DB.prepare('DELETE FROM circle_organisers'),
     env.DB.prepare("UPDATE circles SET guild_id = NULL, owner_user_id = NULL WHERE id = 'kith'")
   ])
+}
+
+/** Takes one of a circle's settings away. */
+export async function clearSetting(env: Env, key: SettingKey, circleId: string): Promise<void> {
+  await db(env).batch(settingWrites(env, key, null, circleId))
 }

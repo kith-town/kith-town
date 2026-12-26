@@ -27,10 +27,6 @@ const START = Math.floor(Date.now() / 86_400_000 + 7) * 86_400 + 19 * 3600
 let dates: string[] = []
 
 async function seed(over: Partial<typeof schema.datePolls.$inferInsert> = {}) {
-  await db(env)
-    .insert(schema.games)
-    .values({ id: 'blades', name: 'Blades in the Dark', minPlayers: 3, maxPlayers: 6 })
-    .onConflictDoNothing()
   await addCampaign('age-of-umbra')
   await addPerson('opener')
   await db(env)
@@ -45,8 +41,6 @@ async function seed(over: Partial<typeof schema.datePolls.$inferInsert> = {}) {
       // refuses one that does not — `needs-game`, `needs-kind`. A fixture
       // without them is a row the product cannot produce, and it made this
       // file the only exercise of the mint path.
-      gameId: 'blades',
-      gameDayKind: 'single' as const,
       ...over
     })
 

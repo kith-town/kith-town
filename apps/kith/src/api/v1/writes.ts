@@ -1,5 +1,5 @@
 import type { PersonId } from '../../people.ts'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { listingFor, type Listing } from '../../hub/listings.ts'

@@ -120,7 +120,7 @@ export const useFeeds = () =>
     retry: false
   })
 
-/** One game site, as `/console/me/sites` answers it (`src/sites.ts`, `SiteAccount`). */
+/** One game site, as `/console/me/sites` answers it (`src/sites/index.ts`, `SiteAccount`). */
 type SiteRow =
   | { site: string; name: string; held: boolean; url: string }
   | { site: string; name: string; unreachable: true }

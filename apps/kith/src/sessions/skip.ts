@@ -199,7 +199,7 @@ async function notMade(
     // A year of them and one over, which is as far as a range goes.
     count: Math.ceil(53 / intervalWeeks) + 1,
     timezone: zone,
-    durationMinutes: await usualMinutes(env, campaign)
+    durationMinutes: usualMinutes(campaign)
   })
   return (
     ahead

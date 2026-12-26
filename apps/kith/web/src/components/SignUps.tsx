@@ -152,7 +152,7 @@ export function SignUps({
   forming: boolean
   players: number
   signups: RosterSignup[]
-  /** Whether it has an invite link: a test campaign has none. */
+  /** Whether it has an invite link. */
   link: boolean
   busy: boolean
   /** What came of the last time somebody was taken out here. */

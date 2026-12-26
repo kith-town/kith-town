@@ -122,6 +122,12 @@
         "default": "./dist/react/held.js"
       }
     },
+    "./caret": {
+      "import": {
+        "types": "./dist/caret.d.ts",
+        "default": "./dist/caret.js"
+      }
+    },
     "./say": {
       "import": {
         "types": "./dist/say.d.ts",

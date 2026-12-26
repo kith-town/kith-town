@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { eq, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { circleOfGuild } from './index.ts'

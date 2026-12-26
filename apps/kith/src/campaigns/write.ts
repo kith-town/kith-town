@@ -1,11 +1,10 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, gt, inArray, isNotNull, isNull, or, max, ne, notExists, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNotNull, isNull, or, ne, notExists, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
 import { refusedOn } from '../db/refused.ts'
-import { slugify } from '../db/seed-sql.ts'
-import { circleIsStaging, stagingIsSettled } from '../projection/staging.ts'
+import { slugify } from '../slug.ts'
 import { isTimeZone } from '../db/settings.ts'
 import { anchorKept } from './anchor-kept.ts'
 import { campaignZone } from './clock.ts'
@@ -19,24 +18,10 @@ import { InvalidCampaign } from './invalid.ts'
 import type { Moving } from './new-slot.ts'
 import { regularMove, type Moves } from './regular-move.ts'
 import { slotChange } from './slot-change.ts'
-import {
-  heldTimes,
-  isHeld,
-  PLACEHOLDER_LOCATION,
-  placeholderLocation,
-  slotId
-} from './materialise.ts'
-import {
-  isGameTime,
-  nextEvening,
-  occurrencesFrom,
-  startsLike,
-  type Cadenced
-} from './recurrence.ts'
+import { PLACEHOLDER_LOCATION, placeholderLocation, slotId } from './materialise.ts'
+import { isGameTime, nextEvening, startsLike, type Cadenced } from './recurrence.ts'
 import { startsOf, type Rezoned } from './starts.ts'
-import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
-import { GAME_SITES } from '../db/site-tables.ts'
-import { KITH_ID } from '../sites.ts'
+import { HOME_CIRCLE } from '../circles/index.ts'
 
 /**
  * Creating and editing a campaign, with the audit row in the same batch as the
@@ -53,7 +38,6 @@ import { KITH_ID } from '../sites.ts'
  */
 export interface CampaignInput {
   name: string
-  gameId?: string | null
   discordChannelId?: string | null
   discordRoleId?: string | null
   discordVoiceChannelId?: string | null
@@ -63,7 +47,7 @@ export interface CampaignInput {
   usualPlace?: string | null
   recurrenceAnchor?: number | null
   intervalWeeks?: number | null
-  /** How long a regular session runs, or null for its game's usual length. */
+  /** How long a regular session runs, or null for four hours. */
   durationMinutes?: number | null
   /** Its own time zone, or null for its circle's. */
   timezone?: string | null
@@ -71,9 +55,6 @@ export interface CampaignInput {
   capacity?: number | null
   maxSessions?: number | null
   firstSessionNumber?: number
-  /** Whether a date poll for this campaign may close itself. Off by default. */
-  /** A test campaign: its posts go to the Staging channels (src/projection/staging.ts). */
-  staging?: boolean
   /** The day-of reminder's hour, 0 to 23, or null for its circle's. */
   dayOfHour?: number | null
   /** Whether its players are DMed too (`src/attendance/player-dm.ts`). */
@@ -149,12 +130,6 @@ export async function createCampaign(
     throw new InvalidCampaign('a campaign needs a name')
   }
   validate(input)
-  // Everything made in a test circle is a test.
-  if (await circleIsStaging(env, circleId)) {
-    if (input.staging === false)
-      throw new InvalidCampaign('its circle is a test circle, so it stays a test')
-    input = { ...input, staging: true }
-  }
 
   const id = slugify(input.name)
   const existing = await db(env)
@@ -229,22 +204,10 @@ export async function updateCampaign(
       ? undefined
       : { from: zoneWas, sameStart: kept !== undefined || startStays(before, zoneWas, after, zone) }
   const now = Math.floor(Date.now() / 1000)
-  const seconds = (await usualMinutes(env, after)) * 60
+  const seconds = usualMinutes(after) * 60
   const slot = await slotChange(env, before, after, input, { zone, moving, now, seconds })
   Object.assign(changes, slot.changes)
   if (Object.keys(changes).length === 0) return
-  if (changes.staging === 0 && (await circleIsStaging(env, circleOf(before)))) {
-    throw new InvalidCampaign('its circle is a test circle, so it stays a test')
-  }
-  if (
-    changes.staging !== undefined &&
-    changes.staging !== before.staging &&
-    (await stagingIsSettled(env, { campaignId: id }))
-  ) {
-    throw new InvalidCampaign(
-      'a campaign with sessions or polls cannot become a test or stop being one; make a new one instead'
-    )
-  }
 
   const d = db(env)
   const closing =
@@ -288,22 +251,7 @@ export async function updateCampaign(
     ...rearmStatements(d, roles),
     ...closing,
     ...moves,
-    ...(await newUsualPlace(env, before, after)),
-    // The game sites show the name too, and are told it (`src/site-changed.ts`): never
-    // of an id too long for them, which none is linked to.
-    ...(changes.name === undefined || changes.name === before.name || !KITH_ID.test(id)
-      ? []
-      : GAME_SITES.map(site => {
-          const name = changes.name as string
-          return d
-            .insert(schema.siteRenames)
-            .values({ campaignId: id, site, name, triedAt: 0 })
-            .onConflictDoUpdate({
-              target: [schema.siteRenames.campaignId, schema.siteRenames.site],
-              // Its wait stays: the last name may still be on its way there, to land after this one.
-              set: { name }
-            })
-        }))
+    ...(await newUsualPlace(env, before, after))
   ])
   try {
     await batch
@@ -365,7 +313,7 @@ async function newClosingTime(
   const was = { anchor: before.recurrenceAnchor, zone: rezoned?.from ?? now.zone }
   if (!(rezoned?.sameStart ?? startsLike(now, was.anchor))) return []
   const starts = [now, ...(await startsOf(env, before.id, was))]
-  const seconds = (await usualMinutes(env, after)) * 60
+  const seconds = usualMinutes(after) * 60
   const nowUnix = Math.floor(Date.now() / 1000)
   const d = db(env)
   const ahead = await d
@@ -490,7 +438,6 @@ async function newUsualPlace(
  */
 const WRITABLE = [
   'name',
-  'gameId',
   'discordChannelId',
   'discordRoleId',
   'discordVoiceChannelId',
@@ -505,7 +452,6 @@ const WRITABLE = [
   'capacity',
   'maxSessions',
   'firstSessionNumber',
-  'staging',
   'dayOfHour',
   'playerDms',
   'acceptingSignups'
@@ -520,11 +466,7 @@ function columns(input: Partial<CampaignInput>): CampaignColumns {
     // The console sends a checkbox; the column is an integer, like every other
     // boolean in this schema.
     ;(out as Record<string, unknown>)[field] =
-      field === 'staging' || field === 'playerDms' || field === 'acceptingSignups'
-        ? input[field]
-          ? 1
-          : 0
-        : input[field]
+      field === 'playerDms' || field === 'acceptingSignups' ? (input[field] ? 1 : 0) : input[field]
   }
   if (typeof out.usualPlace === 'string') out.usualPlace = out.usualPlace.trim() || null
   return out

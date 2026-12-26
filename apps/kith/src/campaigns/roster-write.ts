@@ -8,13 +8,12 @@ import { isWithoutPlace } from './claims.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob } from '../jobs/place.ts'
 import { roleJob } from '../hub/game-role.ts'
-import { asksForSeat } from './seat-asks.ts'
 import { forgetPlace, nextInQueue } from './forming-signup.ts'
 import { characterFromSignup } from './signup-character.ts'
 import { takenOff } from './seat-record.ts'
 import { dropLostAnswers, settleUpcoming } from './starting.ts'
 import { InvalidCampaign } from './write.ts'
-import { SITES, type Site } from '../sites.ts'
+import { SITES, type Site } from '../sites/index.ts'
 
 /**
  * The roster, edited from the console. Same shape as every other write here: the
@@ -249,15 +248,13 @@ export async function putMember(
     ...(campaign.state === 'FORMING' && (role === 'gm' || ghost || bornGhost)
       ? nextInQueue(d, campaignId)
       : []),
-    // Playing here now, and not before (new, a GM made a player, a ghost brought back):
-    // playing on its linked game sites' campaigns too.
+    // Playing here now, and not before: new, a GM made a player, or a ghost brought back.
     ...(role === 'player' && !(ghost ?? (before ? before.ghost === 1 : bornGhost)) && !played
       ? [
           rearmStatement(d, [
-            placeJob(input.userId, campaignId, 'counted'),
+            placeJob(input.userId, campaignId),
             ...(hadRole ? [] : [roleJob(input.userId, campaignId)])
-          ]),
-          asksForSeat(d, campaignId, input.userId)
+          ])
         ]
       : [])
   ])
@@ -339,8 +336,7 @@ export async function removeMember(
     ...(campaign?.state === 'FORMING' ? nextInQueue(d, campaignId) : []),
     // A running table counts a guest's answer, so theirs would still say they are coming.
     ...(running ? dropLostAnswers(env, campaignId, userId, { ahead: true }) : []),
-    // Off its linked game sites too, whatever becomes of the rest of this.
-    rearmStatement(d, [placeJob(userId, campaignId, 'gaveUp')]),
+    rearmStatement(d, [placeJob(userId, campaignId)]),
     ...(keepGm && existing.role === 'gm' ? [stillHasGm(env, campaignId, userId)] : [])
   ])
   await orLastGm(write)
@@ -374,28 +370,4 @@ function leavePolls(env: Env, campaignId: string, userId: PersonId) {
       .set({ openedBy: null })
       .where(and(open, eq(datePolls.openedBy, userId)))
   ] as const
-}
-
-/**
- * Leaving the roster is not the same as never having been on it. Their
- * attendance rows for what was played stay — they answered, and that answer is still true of them —
- * which is the same reasoning `attendanceRows` uses when it keeps somebody who
- * answered and then left.
- */
-export function rosterRows(env: Env, campaignId: string) {
-  return db(env)
-    .select({
-      userId: schema.campaignMembers.userId,
-      role: schema.campaignMembers.role,
-      characterName: schema.campaignMembers.characterName,
-      ghost: schema.campaignMembers.ghost,
-      joinedAt: schema.campaignMembers.joinedAt,
-      username: schema.users.username,
-      globalName: schema.users.globalName
-    })
-    .from(schema.campaignMembers)
-    .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
-    .where(eq(schema.campaignMembers.campaignId, campaignId))
-    .orderBy(schema.campaignMembers.joinedAt)
-    .all()
 }

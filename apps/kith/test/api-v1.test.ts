@@ -40,10 +40,8 @@ async function wipe() {
     'attendance',
     'sessions',
     'signups',
-    'game_days',
     'campaign_members',
     'campaigns',
-    'games',
     'sign_in_sessions',
     'sign_in_accounts',
     'users'
@@ -134,7 +132,6 @@ describe('GET /api/v1/me', () => {
         timezone: 'Europe/London',
         timezoneSet: false,
         role: 'owner',
-        staging: false,
         connected: true
       },
       {
@@ -144,7 +141,6 @@ describe('GET /api/v1/me', () => {
         timezone: 'America/New_York',
         timezoneSet: true,
         role: 'owner',
-        staging: false,
         connected: false
       }
     ])
@@ -213,7 +209,6 @@ describe('GET /api/v1/openapi.json', () => {
       '/campaigns/{id}/poll',
       '/campaigns/{id}/record',
       '/campaigns/{id}/roster',
-      '/campaigns/{id}/seat',
       '/campaigns/{id}/sessions',
       '/campaigns/{id}/signup',
       '/campaigns/{id}/site-gone',
@@ -229,20 +224,15 @@ describe('GET /api/v1/openapi.json', () => {
       '/circles/{id}/campaigns',
       '/circles/{id}/changes',
       '/circles/{id}/connect',
-      '/circles/{id}/organisers',
-      '/circles/{id}/organisers/{userId}',
       '/circles/{id}/people',
       '/circles/{id}/server',
       '/circles/{id}/server/people',
       '/circles/{id}/settings',
       '/circles/{id}/settings/{key}',
-      '/circles/{id}/staging',
-      '/copy',
       '/directory/campaigns',
       '/directory/campaigns/{slug}',
       '/feedback',
       '/forget-characters',
-      '/games',
       '/homes',
       '/homes/{slug}',
       '/homes/{slug}/character',
@@ -305,11 +295,9 @@ describe('GET /api/v1/openapi.json', () => {
       '/surveys/{id}',
       '/surveys/{id}/answers',
       '/surveys/{id}/close',
-      '/tables/{kind}/{id}',
       '/tables/{kind}/{id}/links',
       '/tables/{kind}/{id}/links/{linkId}',
-      '/tables/{kind}/{id}/listing',
-      '/tables/{kind}/{id}/pages/{slug}'
+      '/tables/{kind}/{id}/listing'
     ])
     expect(Object.keys(doc.components.schemas)).toEqual(
       expect.arrayContaining(['Me', 'Circle', 'Person', 'Error'])
@@ -393,15 +381,6 @@ describe('campaigns and sessions', () => {
           state: 'RUNNING',
           visibility: 'members',
           circleId: FIRST_CIRCLE_ID
-        },
-        {
-          id: 'trial',
-          name: 'Trial',
-          kind: 'run',
-          state: 'RUNNING',
-          visibility: 'public',
-          staging: 1,
-          circleId: FIRST_CIRCLE_ID
         }
       ])
     await db(env)
@@ -409,8 +388,7 @@ describe('campaigns and sessions', () => {
       .values([
         { campaignId: 'umbra', userId: '1001', role: 'gm', characterName: null },
         { campaignId: 'umbra', userId: '1003', role: 'player', characterName: 'Wren' },
-        { campaignId: 'quiet', userId: '1003', role: 'player' },
-        { campaignId: 'trial', userId: '1003', role: 'player' }
+        { campaignId: 'quiet', userId: '1003', role: 'player' }
       ])
     await db(env)
       .insert(schema.sessions)
@@ -436,13 +414,6 @@ describe('campaigns and sessions', () => {
           id: 'q-next',
           kind: 'campaign_session',
           campaignId: 'quiet',
-          startsAt: later,
-          endsAt: later + 3600
-        },
-        {
-          id: 't-next',
-          kind: 'campaign_session',
-          campaignId: 'trial',
           startsAt: later,
           endsAt: later + 3600
         }
@@ -489,12 +460,6 @@ describe('campaigns and sessions', () => {
       listing: { name: string }
     }
     expect(quiet).toMatchObject({ id: 'quiet', member: true, listing: { name: 'Quiet' } })
-  })
-
-  it('keeps a test game to whoever runs its circle', async () => {
-    expect((await get('/campaigns/trial', await as('1003'))).status).toBe(404)
-    await makeGm(env, '1002')
-    expect((await get('/campaigns/trial', await as('1002'))).status).toBe(200)
   })
 
   it("answers no campaign for a board game's slug", async () => {
@@ -590,22 +555,6 @@ describe('campaigns and sessions', () => {
     expect((await get('/sessions/missing', await as('1002'))).status).toBe(404)
   })
 
-  it("keeps a test campaign out of a player's list and agenda, and in its organiser's", async () => {
-    const ids = async (path: string, key: 'campaigns' | 'rows', field: 'id' | 'sessionId') =>
-      (
-        (await (await get(path, await as('1003'))).json()) as Record<
-          string,
-          Record<string, string>[]
-        >
-      )[key]!.map(r => r[field])
-    expect(await ids('/campaigns', 'campaigns', 'id')).not.toContain('trial')
-    expect(await ids('/me/agenda', 'rows', 'sessionId')).not.toContain('t-next')
-
-    await makeGm(env, '1003')
-    expect(await ids('/campaigns', 'campaigns', 'id')).toContain('trial')
-    expect(await ids('/me/agenda', 'rows', 'sessionId')).toContain('t-next')
-  })
-
   it('never says who is holding a session up', async () => {
     const anon = (await (await get('/campaigns/umbra/sessions')).json()) as {
       upcoming: { quorum: Record<string, unknown> }[]
@@ -692,12 +641,6 @@ describe('polls', () => {
   const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
   beforeEach(async () => {
-    await db(env)
-      .insert(schema.games)
-      .values([
-        { id: 'arcs', name: 'Arcs', category: 'board', maxPlayers: 4, circleId: FIRST_CIRCLE_ID },
-        { id: 'proto', name: 'Proto', category: 'board', staging: 1, circleId: FIRST_CIRCLE_ID }
-      ])
     await addCampaign('umbra', { name: 'Umbra', visibility: 'public', circleId: FIRST_CIRCLE_ID })
     await db(env)
       .insert(schema.campaignMembers)
@@ -706,25 +649,17 @@ describe('polls', () => {
       .insert(schema.datePolls)
       .values([
         { id: 'p-camp', campaignId: 'umbra', circleId: FIRST_CIRCLE_ID },
-        { id: 'p-game', gameId: 'arcs', circleId: FIRST_CIRCLE_ID },
-        { id: 'p-proto', gameId: 'proto', circleId: FIRST_CIRCLE_ID },
-        { id: 'p-multi', gameDayKind: 'multi', circleId: FIRST_CIRCLE_ID },
-        { id: 'p-orphan', circleId: FIRST_CIRCLE_ID },
-        { id: 'p-away', gameId: 'arcs', circleId: 'fourth' }
+        { id: 'p-orphan', circleId: FIRST_CIRCLE_ID }
       ])
     await db(env)
       .insert(schema.pollDates)
       .values([
         { id: 'pd1', pollId: 'p-camp', startsAt: later, endsAt: later + 3600 },
-        { id: 'pd2', pollId: 'p-camp', startsAt: later + 86_400, endsAt: later + 90_000 },
-        { id: 'pg1', pollId: 'p-game', startsAt: later, endsAt: later + 3600 }
+        { id: 'pd2', pollId: 'p-camp', startsAt: later + 86_400, endsAt: later + 90_000 }
       ])
     await db(env)
       .insert(schema.pollResponses)
-      .values([
-        { pollDateId: 'pd1', userId: '1001', available: 1 },
-        { pollDateId: 'pg1', userId: '1002', available: 1 }
-      ])
+      .values({ pollDateId: 'pd1', userId: '1001', available: 1 })
   })
 
   it("takes a player's dates all at once, and nobody else's", async () => {

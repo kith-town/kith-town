@@ -658,17 +658,6 @@ st-button:not([disabled])[variant='danger']::part(control):hover {
   border-color: var(--out);
   color: var(--text);
 }
-/* The Stop Sign's own red (--stop), on nothing else. */
-st-button.stop-confirm::part(control) {
-  background: var(--stop);
-  border-color: var(--stop);
-  color: #fff;
-}
-st-button:not([disabled]).stop-confirm::part(control):hover {
-  filter: brightness(1.1);
-  border-color: var(--stop);
-  color: #fff;
-}
 /* Picking a view: the picked option is raised, with the tabs' ember line under it. Ember fills are for the main button (Jrvs, Dec 22). */
 st-segmented {
   --st-raised: var(--raised);
@@ -2335,10 +2324,6 @@ p[role='status']:empty {
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
-.error-text {
-  color: var(--out);
-  margin: 0;
-}
 
 /* "Something broken? Text … to get Jarvis" on every error (GetJarvis.tsx). */
 .get-jarvis {
@@ -2871,12 +2856,6 @@ a.month-session:hover {
   overflow: hidden;
   white-space: pre-line;
   overflow-wrap: anywhere;
-}
-/* One of the parts Settings has, each a few panels. */
-.tab-part {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
 }
 /* A page of words, to a line's comfortable length. */
 .reading > * {

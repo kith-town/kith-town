@@ -6,7 +6,6 @@ import { GAME_WORD_LIMITS, gameWordsOf } from '../cms/game-words.ts'
 import { HOME_CIRCLE } from '../circles/index.ts'
 import { withoutLinks } from '../wiki-words.ts'
 import { canAct } from '../hub/visibility.ts'
-import { siteVisibility } from '../projection/staging.ts'
 import { MAX_CHOICES } from './whos-in.ts'
 
 /**
@@ -73,8 +72,7 @@ export async function campaignCard(
   const words = await gameWordsOf(env, campaign)
   const home = campaign.discordChannelId
   const ownChannel = home !== null && channels.includes(home)
-  // A test campaign reads as GM-only, as everywhere on the site (src/projection/staging.ts).
-  const visibility = siteVisibility(campaign.visibility, campaign.staging)
+  const { visibility } = campaign
   if (visibility !== 'public' && !ownChannel) return { kind: 'elsewhere' }
   if (
     visibility === 'organisers' &&

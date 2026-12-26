@@ -121,22 +121,6 @@ describe('the event body', () => {
 })
 
 describe('projecting a session to Discord', () => {
-  it('takes a test session’s event down once it leaves its voice channel', async () => {
-    await seed()
-    await env.DB.prepare('UPDATE campaigns SET staging = 1').run()
-    await env.DB.prepare(
-      "UPDATE sessions SET discord_event_id = 'evt-1', location_type = 'external'"
-    ).run()
-    reply(204, null)
-
-    await upsert()
-
-    expect(calls.map(c => [c.method, c.path])).toEqual([
-      ['DELETE', `/guilds/${guildId}/scheduled-events/evt-1`]
-    ])
-    expect((await storedSession())?.discordEventId).toBeNull()
-  })
-
   it('creates the event and stores its id and fingerprint', async () => {
     await seed()
     reply(200, { id: 'evt-1', name: 'Age of Umbra — Session 12', status: 1 })

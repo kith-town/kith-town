@@ -34,29 +34,6 @@ export function lastSeatChange(env: Env, campaignId: string, userId: PersonId) {
     .get()
 }
 
-/**
- * When they were last put on it, in Unix seconds, by themselves or whoever runs it: not Kith's
- * own doing with a place they had (seated from a signup, or two accounts made one), nor a ghost.
- * Whoever runs it giving somebody signed up their first roster row counts: they say who plays.
- */
-export async function lastPutOn(env: Env, campaignId: string, userId: PersonId) {
-  const { auditLog } = schema
-  const row = await db(env)
-    .select({ at: sql<number | null>`max(${auditLog.createdAt})` })
-    .from(auditLog)
-    .where(
-      and(
-        seatChange(campaignId, userId),
-        eq(auditLog.action, 'member.add'),
-        sql`json_extract(${auditLog.detail}, '$.after.fromSignup') IS NULL`,
-        sql`json_extract(${auditLog.detail}, '$.after.merged') IS NULL`,
-        sql`coalesce(json_extract(${auditLog.detail}, '$.after.ghost'), 0) = 0`
-      )
-    )
-    .get()
-  return row?.at ?? 0
-}
-
 /** Their own leaving: `self` in its row, since the actor goes with an account that is deleted. */
 export const byThemselves = (
   last: { actor: string | null; self: number | null },
@@ -129,14 +106,4 @@ export async function backOnIt(env: Env, d: Db, campaignId: string, userId: Pers
       detail: { userId, before: null, after: { signup: true } }
     })
   ]
-}
-
-/** When they came off a table, in Unix seconds, if that is the last thing on record of their seat. */
-export async function lastLeft(
-  env: Env,
-  campaignId: string,
-  userId: PersonId
-): Promise<number | undefined> {
-  const last = await lastSeatChange(env, campaignId, userId)
-  return last?.action === 'member.remove' ? last.at : undefined
 }

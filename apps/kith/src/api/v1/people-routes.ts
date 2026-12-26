@@ -9,7 +9,7 @@ import { json, refusal, refuse, type V1Env } from './http.ts'
 import { Person } from './schemas.ts'
 import { tablesOf } from './table-routes.ts'
 import { placesAt } from '../../campaigns/claims.ts'
-import { NOBODY, type Played, charactersOn, keptAt } from '../../site-characters.ts'
+import { NOBODY, type Played, charactersOn, keptAt } from '../../sites/characters.ts'
 import { learnBots } from '../../campaigns/ghosts.ts'
 
 /**

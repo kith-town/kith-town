@@ -170,19 +170,6 @@ describe('sending a survey', () => {
   })
 })
 
-describe("a test campaign's survey", () => {
-  it('DMs nobody and waits in no Inbox', async () => {
-    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'umbra'").run()
-    const { id } = await send()
-    await dmSurvey(testEnv(), id)
-    expect(dms).toEqual([])
-    const items = (
-      (await (await call('GET', '/me/inbox', ADA)).json()) as { items: { kind: string }[] }
-    ).items
-    expect(items.some(i => i.kind === 'survey')).toBe(false)
-  })
-})
-
 describe('answering one', () => {
   it("waits in a player's Inbox until they answer, and only theirs", async () => {
     const { id } = await send()

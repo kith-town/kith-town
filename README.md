@@ -10,7 +10,7 @@ The Kith Framework holds code only: never game text, art or rules. Each site bri
 | --- | --- | --- |
 | [SalvageUnion.io](https://salvageunion.io) | The Salvage Union SRD as cited pages, a JSON API, a character builder and game manager, and a Discord bot | `kithtown`: ui, astro, worker, api, bot, core, rules, gates |
 | [Duality.town](https://duality.town) | A searchable, linkable reference for the Daggerheart SRD | `kithtown`: ui, astro, worker, api, bot, core, rules, gates |
-| [Kith.town](https://kith.town) | Campaigns and game days for a group, shown in Discord ([`apps/kith`](apps/kith), here) | Its own workspace's ui, worker, bot, core, client |
+| [Kith.town](https://kith.town) | Campaigns for a group, shown in Discord ([`apps/kith`](apps/kith), here) | Its own workspace's ui, worker, bot, core, client |
 | [RANDSUM](https://randsum.dev) | Dice notation and rollers | `kithtown`: ui, astro, worker |
 
 <!-- Links to Vellum are hidden for now (Jrvs, 16 Dec 2026). To show it again, put this row back above RANDSUM's:

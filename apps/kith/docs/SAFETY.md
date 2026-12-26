@@ -27,17 +27,15 @@ once ("Press the stop sign?"), then:
 1. writes a `stop_signs` row (who, which game, when), which is up until
    `lifted_at` is set;
 2. posts a short alert, with no name, in the campaign's own Discord channel. A
-   campaign with none is told on its pages alone; a board game uses the
-   scheduling channel. A test game's goes to the Staging channel, by the usual
-   rule in `src/projection/staging.ts`. Somebody else pressing within two minutes
+   campaign with none is told on its pages alone. Somebody else pressing within two minutes
    posts no second alert;
 3. tells the campaign's GM who it was: in their Inbox always, by DM when the bot
    can reach them, and by email at the confirmed address they sign in with, if
    they have one, email reminders on or off. When neither reaches them, somebody
    else who runs the circle is emailed, without the name;
 4. tells each game site (`KithSite.stopped`): every press that is up, whole, with
-   a rising `rev`, so a late or repeated call does no harm. A site is asked first whether
-   the campaign is linked there (`KithSite.linked`): one it isn't hears nothing of who. A site that doesn't
+   a rising `rev`, so a late or repeated call does no harm. Only a site the campaign is
+   linked to in `site_links` hears of it. A site that doesn't
    answer is asked again every minute from `site_stops`. It answers with any
    press taken down there, which Kith.town takes down too.
 

@@ -74,8 +74,7 @@ const sites: readonly FamilySite[] = [
     href: 'https://kith.town/',
     theme: 'kith',
     kind: 'Campaign hub',
-    pitch:
-      'Campaigns and game days for a group, kept in one place and shown in Discord.',
+    pitch: 'Campaigns for a group, kept in one place and shown in Discord.',
     parts: ['ui']
   },
   {

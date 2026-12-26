@@ -1,4 +1,4 @@
-import type { DiscordId, PersonId } from '../people.ts'
+import type { PersonId } from '../people.ts'
 import { and, asc, count, desc, eq, inArray, lte, notInArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { chunks } from '../db/chunks.ts'
@@ -9,9 +9,8 @@ import { campaignCards, listingFor, type Listing } from './listings.ts'
 import { isMemberOf, isPlayingIn } from './membership.ts'
 import { personFrom, type Person } from './people.ts'
 import { canAct, runsCircle, type Viewer } from './visibility.ts'
-import { SITE_IDS, type Site } from '../sites.ts'
-import { type Played, charactersOn } from '../site-characters.ts'
-import { charactersFor, type CmsCharacter } from '../cms/content.ts'
+import { SITE_IDS, type Site } from '../sites/index.ts'
+import { type Played, charactersOn } from '../sites/characters.ts'
 import { playedBy } from '../logs/own-recap.ts'
 import { withoutLinks } from '../wiki-words.ts'
 import { type Reader, wikiAsIs, wordsFor } from './wiki-pages.ts'
@@ -357,10 +356,8 @@ export async function campaignRoster(
   viewerId: string | undefined
 ): Promise<Seat[]> {
   const d = db(env)
-  // A character is its game site's to say, where the campaign has one. One written by hand is in
-  // the words table, per game and player (docs/CMS.md), or is the player's own from this page:
-  // theirs wins once they've written it; until then the CMS's wins over the name given at signup.
-  const [members, characters, now] = await Promise.all([
+  // A character is its game site's to say, where the campaign has one, or the player's own from this page.
+  const [members, now] = await Promise.all([
     d
       .select({ member: schema.campaignMembers, user: schema.users })
       .from(schema.campaignMembers)
@@ -368,19 +365,8 @@ export async function campaignRoster(
       .where(eq(schema.campaignMembers.campaignId, listing.id))
       .orderBy(asc(schema.campaignMembers.joinedAt))
       .all(),
-    charactersFor(env, listing.id),
     charactersOn(env, listing.id)
   ])
-  const characterOf = (
-    user: { id: PersonId; discordId: DiscordId | null; username: string | null },
-    fallback: string | null
-  ) => {
-    const c: CmsCharacter | undefined =
-      characters.get(user.id) ??
-      (user.discordId ? characters.get(user.discordId) : undefined) ??
-      (user.username ? characters.get(user.username.toLowerCase()) : undefined)
-    return { character: c?.name ?? fallback, sheetUrl: c?.sheetUrl ?? null }
-  }
   // A ghost keeps the seat only in the GM's roster: the table's page never shows one.
   const seatOf = (
     row: typeof schema.campaignMembers.$inferSelect | typeof schema.signups.$inferSelect,
@@ -390,9 +376,7 @@ export async function campaignRoster(
     const person = showPeople || role === 'gm' ? personFrom(user) : null
     // One a GM played before they ran it is kept, not shown: they may play again one day.
     const played: Played = role === 'gm' ? { name: null, sheetUrl: null } : now.of(user.id, row)
-    const { character, sheetUrl } = played.unsaid
-      ? characterOf(user, played.name)
-      : { character: played.name, sheetUrl: played.sheetUrl }
+    const { name: character, sheetUrl } = played
     const mine = viewerId !== undefined && row.userId === viewerId && role === 'player'
     const savedFrom =
       played.site ?? (character ? SITE_IDS.find(site => site === row.characterSite) : undefined)
@@ -481,7 +465,7 @@ export async function gamesFor(
         slug: card.id,
         name: card.name,
         state: card.state,
-        label: card.system ?? card.game?.name ?? null,
+        label: card.system ?? null,
         tagline: card.tagline,
         pitch: card.pitch,
         imageUrl: card.heroUrl ?? card.logoUrl,

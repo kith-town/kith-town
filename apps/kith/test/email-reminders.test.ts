@@ -143,7 +143,7 @@ describe('email reminders', () => {
     expect(text('c@example.com')).toContain('Sun, Sep 20, 3:00 PM EDT')
   })
 
-  it('never send a rung twice, even one that errored, and skip a locked night or a test campaign', async () => {
+  it('never send a rung twice, even one that errored, and skip a locked night', async () => {
     await player('00000000-0000-4000-8000-0000000000a1', {
       reminders: true,
       address: 'bea@example.com'
@@ -162,10 +162,6 @@ describe('email reminders', () => {
     await sendReminder(bindings(), await target(), 72)
     expect(emails).toHaveLength(1)
 
-    await env.DB.prepare('UPDATE campaigns SET staging = 1').run()
-    await sendReminder(bindings(), await target(), 2)
-    expect(emails).toHaveLength(1)
-    await env.DB.prepare('UPDATE campaigns SET staging = 0').run()
     await env.DB.prepare("UPDATE sessions SET state = 'LOCKED'").run()
     await sendReminder(bindings(), await target(), 2)
     expect(emails).toHaveLength(1)
@@ -337,13 +333,9 @@ describe('the Inbox asks too', () => {
     expect(emails).toHaveLength(0)
   })
 
-  it('never on a locked night, nor for a test campaign', async () => {
+  it('never on a locked night', async () => {
     await player('00000000-0000-4000-8000-0000000000a1', { reminders: false })
     const at = new Date((STARTS_AT - 3600) * 1000)
-    await env.DB.prepare('UPDATE campaigns SET staging = 1').run()
-    const staged = await inboxOf(bindings(), '00000000-0000-4000-8000-0000000000a1', at)
-    expect(staged.items.filter(item => item.kind === 'answer')).toEqual([])
-    await env.DB.prepare('UPDATE campaigns SET staging = 0').run()
     await env.DB.prepare("UPDATE sessions SET state = 'LOCKED'").run()
     const locked = await inboxOf(bindings(), '00000000-0000-4000-8000-0000000000a1', at)
     expect(locked.items.filter(item => item.kind === 'answer')).toEqual([])

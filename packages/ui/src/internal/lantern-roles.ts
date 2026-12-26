@@ -164,7 +164,7 @@ export function lanternCss(): string {
  * coal ground, ember for actions, brass for who runs a game. Written from
  * packages/ui/src/internal/lantern-roles.ts by \`bun scripts/lantern-css.ts\`; never edit it by hand.
  *
- *   import '@kithtown/ui/themes/lantern.css'
+ *   import 'kithtown/ui/themes/lantern.css'
  *
  * Dark by default and light when the system asks, on :root. Force one with
  * data-st-mode="dark" or "light" on <html> (or any element, for a section).

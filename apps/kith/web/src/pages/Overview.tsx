@@ -209,14 +209,7 @@ function Links({ home, runs }: { home: CampaignHome; runs: boolean }) {
     <section className="panel" id="links">
       <h2 className="panel-head label">Links</h2>
       {links.map(link => (
-        <LinkRow
-          key={link.id}
-          link={link}
-          canEdit={runs}
-          removable={!link.id.startsWith('cms:')}
-          kind="campaign"
-          id={listing.id}
-        />
+        <LinkRow key={link.id} link={link} canEdit={runs} kind="campaign" id={listing.id} />
       ))}
       {runs ? <NewLink kind="campaign" id={listing.id} runsCircle={home.canEdit} /> : null}
     </section>
@@ -234,7 +227,7 @@ function About({
   outsider: boolean
 }) {
   const { tagline, lead, soundUrl, pitch, circle } = listing
-  const facts = [listing.system ?? listing.game?.name, ...meets(listing)].filter(Boolean)
+  const facts = [listing.system, ...meets(listing)].filter(Boolean)
   const says = Boolean(
     tagline || lead || soundUrl || pitch || (circle.id !== 'kith' && circle.name)
   )

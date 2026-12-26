@@ -36,8 +36,7 @@ export function restNotice(
   to: CampaignState
 ) {
   const back = campaign.state === 'HIATUS' && to === 'RUNNING'
-  if (campaign.discordChannelId === null || campaign.staging === 1 || !(back || to === 'HIATUS'))
-    return []
+  if (campaign.discordChannelId === null || !(back || to === 'HIATUS')) return []
   const { jobs } = schema
   const d = db(env)
   const unsent = unsentFor(campaign.id)
@@ -55,7 +54,7 @@ export function restNotice(
 
 /** For the batch that gives a break another return date: the word that says when. One still waiting reads it itself. */
 export async function newDateNotice(env: Env, campaign: typeof schema.campaigns.$inferSelect) {
-  if (campaign.discordChannelId === null || campaign.staging === 1) return []
+  if (campaign.discordChannelId === null) return []
   const waiting = await db(env)
     .select({ id: schema.jobs.id })
     .from(schema.jobs)
@@ -116,7 +115,7 @@ export async function postRestNotice(env: Env, jobId: string, payload: unknown):
     .where(eq(schema.campaigns.id, campaignId))
     .get()
   const channel = campaign?.discordChannelId
-  if (!campaign || !channel || campaign.staging === 1 || campaign.state !== to) return
+  if (!campaign || !channel || campaign.state !== to) return
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(campaign))
   // Its circle has no server any more.
   if (!guildId) return

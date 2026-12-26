@@ -153,7 +153,6 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       state: 'RUNNING',
       visibility: state.membersOnly ? 'members' : 'public',
       open: false,
-      game: null,
       tagline: null,
       pitch: null,
       heroUrl: null,

@@ -64,7 +64,7 @@ export function SkipDates({
   }
   const falling = asking?.falling ?? []
   // Only one already planned is news to the party: nobody has seen the rest.
-  const told = falling.some(one => one.sessionId) && plan.discordChannelId && !plan.staging
+  const told = falling.some(one => one.sessionId) && plan.discordChannelId
   const failed = ask.error ?? skip.error
   return (
     <section className="panel" id="skip-dates">

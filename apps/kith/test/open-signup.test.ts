@@ -85,8 +85,7 @@ describe('starting a circle', () => {
     expect(circle).toMatchObject({
       slug: 'the-den',
       role: 'owner',
-      connected: false,
-      staging: false
+      connected: false
     })
     const audit = await env.DB.prepare(
       'SELECT action, actor_user_id FROM audit_log WHERE target_id = ?'

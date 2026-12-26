@@ -17,7 +17,7 @@ export default defineConfig(async () => {
           // The built site: where it is comes from wrangler.config.ts, which this doesn't read.
           assets: { directory: './dist' },
           bindings: { TEST_MIGRATIONS: migrations },
-          // The game sites (src/sites.ts) are other Workers, not run here: a test
+          // The game sites (src/sites/index.ts) are other Workers, not run here: a test
           // that needs one sets its own stand-in on the env it passes.
           serviceBindings: {
             SALVAGEUNION: () => new Response(null, { status: 503 }),

@@ -8,7 +8,7 @@ import { type Actor, actingPerson } from '../db/users.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { quorumOf } from '../attendance/quorum.ts'
-import { armPollClose, CLOSE_JOB } from './schedule.ts'
+import { armPollClose } from './schedule.ts'
 import type { ParsedDate } from './parse-dates.ts'
 import type { WinRule } from './win-rule.ts'
 import { circleForPoll } from '../circles/index.ts'
@@ -38,7 +38,6 @@ export async function openPoll(
     actor,
     targetSessionId,
     campaignId,
-    gameId,
     winRule,
     winThreshold,
     channelId,
@@ -48,7 +47,6 @@ export async function openPoll(
     actor: Actor
     targetSessionId?: string | undefined
     campaignId?: string | undefined
-    gameId?: string | undefined
     winRule?: WinRule | undefined
     winThreshold?: number | undefined
     /** Where Discord shows it too. Without one, it is asked and settled on Kith.town. */
@@ -70,16 +68,7 @@ export async function openPoll(
 
   const openedBy = await actingPerson(env, actor)
 
-  /**
-   * What "winning" means, when nobody said.
-   *
-   * `min_players` off the game's own minimum, because that number is already the
-   * answer to "how many does it take" and having it in two places is having it
-   * wrong in one. A game that does not state a minimum falls back to
-   * `best_available` — a threshold invented here would be a threshold nobody
-   * agreed to.
-   */
-  const derived = await defaultRuleFor(env, { targetSessionId, gameId, winRule, winThreshold })
+  const derived = await defaultRuleFor(env, { targetSessionId, winRule, winThreshold })
 
   /**
    * A poll about a session belongs to that session's campaign, whether the caller
@@ -94,7 +83,7 @@ export async function openPoll(
    * read from the row that holds it.
    */
   const parent = campaignId ?? (await campaignOf(env, targetSessionId))
-  const circleId = await circleForPoll(env, parent, gameId, targetSessionId)
+  const circleId = await circleForPoll(env, parent, targetSessionId)
 
   const windowHours =
     (await getSetting<number>(env, SETTING_KEYS.pollWindowHours, circleId)) ?? DEFAULT_WINDOW_HOURS
@@ -125,7 +114,6 @@ export async function openPoll(
         ...(targetSessionId ? { targetSessionId } : {}),
         ...(parent ? { campaignId: parent } : {}),
         circleId,
-        ...(gameId ? { gameId } : {}),
         // A campaign looks for its first day once at a time: with a poll open for that already,
         // the null takes the whole batch back.
         winRule: targetSessionId
@@ -223,24 +211,14 @@ function isDuplicateOpenPoll(error: unknown): boolean {
   return false
 }
 
-/** For the console and the tests: cancel a poll's timers without deleting it. */
-export function disarmPollClose(env: Env, pollId: string): Promise<unknown> {
-  return db(env)
-    .update(schema.jobs)
-    .set({ state: 'cancelled', claimedUntil: null, lastError: null })
-    .where(eq(schema.jobs.id, `${CLOSE_JOB}:${pollId}`))
-}
-
 async function defaultRuleFor(
   env: Env,
   {
     targetSessionId,
-    gameId,
     winRule,
     winThreshold
   }: {
     targetSessionId?: string | undefined
-    gameId?: string | undefined
     winRule?: WinRule | undefined
     winThreshold?: number | undefined
   }
@@ -268,22 +246,8 @@ async function defaultRuleFor(
    * quorum — keeps `best_available`, which is what a poll about a table still being
    * found should have.
    */
-  if (targetSessionId) {
-    return (await isUnanimous(env, targetSessionId))
-      ? { winRule: 'quorum_of_roster', winThreshold: WHOLE_ROSTER }
-      : { winRule: 'best_available' }
-  }
-
-  const game = gameId
-    ? await db(env)
-        .select({ minPlayers: schema.games.minPlayers })
-        .from(schema.games)
-        .where(eq(schema.games.id, gameId))
-        .get()
-    : undefined
-
-  return game?.minPlayers
-    ? { winRule: 'min_players', winThreshold: game.minPlayers }
+  return targetSessionId && (await isUnanimous(env, targetSessionId))
+    ? { winRule: 'quorum_of_roster', winThreshold: WHOLE_ROSTER }
     : { winRule: 'best_available' }
 }
 

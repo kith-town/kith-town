@@ -5,6 +5,7 @@ import { withoutLinks } from '../wiki-words.ts'
 import { and, eq, gt, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import * as retired from '../db/retired-tables.ts'
 import { discordOf } from '../db/users.ts'
 import { conductOf } from '../hub/conduct.ts'
 import type { PersonId } from '../people.ts'
@@ -68,9 +69,7 @@ export async function exportUserData(
     signIn,
     siteBackports,
     siteLinks,
-    seatAsks,
     unreadNews,
-    siteSeats,
     wiki,
     feedback,
     whenYouCanPlay
@@ -83,26 +82,26 @@ export async function exportUserData(
     d.select().from(schema.suggestions).where(eq(schema.suggestions.authorUserId, person)).all(),
     d
       .select()
-      .from(schema.interestClaims)
+      .from(retired.interestClaims)
       .where(
         user.username
           ? or(
-              eq(schema.interestClaims.confirmedBy, person),
-              eq(schema.interestClaims.username, user.username.toLowerCase())
+              eq(retired.interestClaims.confirmedBy, person),
+              eq(retired.interestClaims.username, user.username.toLowerCase())
             )
-          : eq(schema.interestClaims.confirmedBy, person)
+          : eq(retired.interestClaims.confirmedBy, person)
       )
       .all(),
-    d.select().from(schema.funnelEvents).where(eq(schema.funnelEvents.userId, person)).all(),
+    d.select().from(retired.funnelEvents).where(eq(retired.funnelEvents.userId, person)).all(),
     d
       .select({
-        id: schema.apiTokens.id,
-        name: schema.apiTokens.name,
-        createdAt: schema.apiTokens.createdAt,
-        lastUsedAt: schema.apiTokens.lastUsedAt
+        id: retired.apiTokens.id,
+        name: retired.apiTokens.name,
+        createdAt: retired.apiTokens.createdAt,
+        lastUsedAt: retired.apiTokens.lastUsedAt
       })
-      .from(schema.apiTokens)
-      .where(eq(schema.apiTokens.userId, person))
+      .from(retired.apiTokens)
+      .where(eq(retired.apiTokens.userId, person))
       .all(),
     d.select().from(schema.surveyAnswers).where(eq(schema.surveyAnswers.userId, person)).all(),
     d.select().from(schema.surveyTemplates).where(eq(schema.surveyTemplates.userId, person)).all(),
@@ -112,8 +111,8 @@ export async function exportUserData(
     d.select().from(schema.pollResponses).where(eq(schema.pollResponses.userId, person)).all(),
     d
       .select()
-      .from(schema.circleOrganisers)
-      .where(eq(schema.circleOrganisers.userId, person))
+      .from(retired.circleOrganisers)
+      .where(eq(retired.circleOrganisers.userId, person))
       .all(),
     // Their sign-in account, and when each browser's session runs out; never a
     // session's id, which is the hash a cookie is checked against.
@@ -135,7 +134,7 @@ export async function exportUserData(
       )
       .where(signInAccountOf(person, discordId))
       .all(),
-    // Their campaigns on the game sites, brought onto Kith (src/backport.ts).
+    // Their campaigns on the game sites, brought onto Kith (src/sites/backport.ts).
     d
       .select({
         site: schema.siteBackports.site,
@@ -149,7 +148,7 @@ export async function exportUserData(
       .from(schema.siteBackports)
       .where(eq(schema.siteBackports.gmUserId, person))
       .all(),
-    // The game sites that keep a copy of a campaign they run (src/campaign-copy.ts).
+    // The game sites that keep a copy of a campaign they run (src/sites/copies.ts).
     d
       .select({
         site: schema.siteLinks.site,
@@ -160,10 +159,7 @@ export async function exportUserData(
       .from(schema.siteLinks)
       .where(eq(schema.siteLinks.gmUserId, person))
       .all(),
-    // When they last asked for each of their places, and which game sites Kith has seat them.
-    d.select().from(schema.seatAsks).where(eq(schema.seatAsks.userId, person)).all(),
     d.select().from(newsTable).where(eq(newsTable.userId, person)).all(),
-    d.select().from(schema.siteSeats).where(eq(schema.siteSeats.userId, person)).all(),
     // Each save they made of a page in a campaign's wiki.
     d
       .select({
@@ -236,9 +232,7 @@ export async function exportUserData(
     circlesYouOrganise,
     siteBackports,
     siteLinks,
-    seatAsks,
     unreadNews,
-    siteSeats,
     feedback,
     // Which reminders Kith emailed them, so none went twice (email reminders, Account).
     emailedReminders: (await emailedTo(env, person)).map(row => ({

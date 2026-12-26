@@ -5,7 +5,6 @@ import { db, schema } from '../db/index.ts'
 import { campaignConduct, personConduct } from '../db/conduct-tables.ts'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
-import { siteVisibility } from '../projection/staging.ts'
 import { personFrom } from './people.ts'
 import { canSee, type Viewer } from './visibility.ts'
 
@@ -147,13 +146,11 @@ export async function conductWherePlaying(env: Env, viewer: Viewer): Promise<Pla
     )
     .orderBy(asc(campaigns.name))
     .all()
-  // A test or hidden campaign is its GMs' to see, not every player's. Asked of the rows, not
+  // A hidden campaign is its GMs' to see, not every player's. Asked of the rows, not
   // `listingFor`, which would ask Discord about each.
   const runs = new Set(seats.filter(seat => seat.role === 'gm').map(seat => seat.id))
   const seen = rows.filter(
-    row =>
-      runs.has(row.id) ||
-      canSee(siteVisibility(row.visibility, row.staging), viewer, true, circleOf(row))
+    row => runs.has(row.id) || canSee(row.visibility, viewer, true, circleOf(row))
   )
   const all = await Promise.all(
     seen.map(async ({ id: slug, name }) => {

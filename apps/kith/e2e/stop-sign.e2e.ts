@@ -9,7 +9,6 @@ const TABLE = {
   state: 'RUNNING',
   role: 'gm',
   circle: { id: 'a', name: 'Circle a', slug: 'circle-a' },
-  staging: false,
   hidden: false
 }
 /** Kith.town with one campaign and its sign, for the player who presses or the GM who is told. */

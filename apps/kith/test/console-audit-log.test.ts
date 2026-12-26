@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { auditActors, auditPage, type AuditRow } from '../src/console/audit.ts'
+import { auditPage, type AuditRow } from '../src/console/audit.ts'
 import { changeLine, type Names } from '../src/console/change-words.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -132,20 +132,6 @@ describe('filtering', () => {
 
     expect((await auditPage(env, { targetType: 'game' })).rows.map(r => r.id)).toEqual(['game'])
   })
-
-  it('lists the actors that appear, and never the clock', async () => {
-    await addPerson('2002', 'bea')
-    await entry('mine', 0)
-    await entry('theirs', 1, { actorUserId: '2002' })
-    await entry('clock', 2, { actorUserId: null })
-
-    // Null is the clock. It acts on nobody's behalf, so it is not somebody you
-    // can filter by.
-    expect(await auditActors(env)).toEqual([
-      { userId: '1001', name: 'alx' },
-      { userId: '2002', name: 'bea' }
-    ])
-  })
 })
 
 describe('the line', () => {
@@ -161,7 +147,6 @@ describe('the line', () => {
   }
   const names: Names = {
     campaigns: new Map([['rust', 'The Rust Road']]),
-    games: new Map(),
     sessions: new Map([['s5', { name: 'Session 5', campaignId: 'rust' }]]),
     people: new Map([
       ['1001', 'Morgan'],

@@ -101,9 +101,7 @@ export async function tellAsk(env: Env, askId: string): Promise<void> {
     if (sent.outcome !== 'closed') reached = true
   }
   if (reached) return
-  const channelId =
-    (await getSetting<string>(env, SETTING_KEYS.approvalsChannelId, circleId)) ??
-    (await getSetting<string>(env, SETTING_KEYS.stagingChannelId, circleId))
+  const channelId = await getSetting<string>(env, SETTING_KEYS.approvalsChannelId, circleId)
   if (channelId) await postOnce(env, channelId, { targetId, label: 'ask', payload, circleId })
 }
 
@@ -139,7 +137,7 @@ async function stillThere(env: Env, { askId, place }: Told): Promise<AskFacts | 
 /** The job: DM somebody the answer, if they take the bot's DMs. */
 export async function dmPlace(env: Env, told: Told): Promise<void> {
   const facts = await stillThere(env, told)
-  if (!facts || facts.campaign.staging === 1) return
+  if (!facts) return
   const to = facts.ask.userId
   const user = await db(env)
     .select({ botDms: schema.users.botDms, dmState: schema.users.dmState })
@@ -161,8 +159,7 @@ export async function dmPlace(env: Env, told: Told): Promise<void> {
 
 const about = ({ ask, campaign }: AskFacts) => ({
   targetId: `join-ask:${ask.id}`,
-  circleId: circleOf(campaign),
-  staging: campaign.staging === 1
+  circleId: circleOf(campaign)
 })
 
 /** Somebody asks to join: to whoever answers it. */

@@ -81,31 +81,20 @@ export async function pollView(
 }
 
 /**
- * What the post calls itself. A poll about a session names the campaign; a poll
- * looking for a day names the game, if one was chosen. Either way it is somebody
- * else's text and the renderer escapes it.
+ * What the post calls itself. It names its campaign, which is somebody
+ * else's text, so the renderer escapes it.
  */
 async function titleOf(
   env: Env,
   poll: typeof schema.datePolls.$inferSelect
 ): Promise<string | null> {
-  if (poll.campaignId) {
-    const campaign = await db(env)
-      .select({ name: schema.campaigns.name })
-      .from(schema.campaigns)
-      .where(eq(schema.campaigns.id, poll.campaignId))
-      .get()
-    if (campaign) return campaign.name
-  }
-  if (poll.gameId) {
-    const game = await db(env)
-      .select({ name: schema.games.name })
-      .from(schema.games)
-      .where(eq(schema.games.id, poll.gameId))
-      .get()
-    if (game) return game.name
-  }
-  return null
+  if (!poll.campaignId) return null
+  const campaign = await db(env)
+    .select({ name: schema.campaigns.name })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, poll.campaignId))
+    .get()
+  return campaign?.name ?? null
 }
 
 /** Who answered what, for the win rule. */

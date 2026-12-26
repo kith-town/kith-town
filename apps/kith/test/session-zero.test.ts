@@ -588,13 +588,10 @@ describe('a Session 0 before the table starts', () => {
     })
   })
 
-  it('leaves out a ghost who signed up, and still shows its GM a test table', async () => {
+  it('leaves out a ghost who signed up', async () => {
     const id = await sessionZero()
     await addMember('umbra', 'ada', { ghost: 1 })
     expect((await attendanceRows(env, id)).map(row => row.userId)).toEqual(['gm'])
-    await joinForming(env, 'umbra', 'gm')
-    await db(env).update(schema.campaigns).set({ staging: 1 })
-    expect((await feedFor(env, 't-gm', 'umbra'))?.events.length).toBe(1)
   })
 
   it('DMs whoever signed up about a first day with no channel to ask in, until they are a ghost', async () => {

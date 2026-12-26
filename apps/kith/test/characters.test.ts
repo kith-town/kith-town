@@ -11,7 +11,7 @@ import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
 import { putOwnCharacter } from '../src/hub/characters.ts'
 import { mergePeople } from '../src/people-move.ts'
 import type { PersonId } from '../src/people.ts'
-import type { Site } from '../src/sites.ts'
+import type { Site } from '../src/sites/index.ts'
 import { addCampaign, addMember, addPerson, discord, keepFrom } from './rows.ts'
 
 /** A player's character on their seat or signup, from the day they sign up. */

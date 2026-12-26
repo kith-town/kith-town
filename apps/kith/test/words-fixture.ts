@@ -1,5 +1,4 @@
 import { env } from 'cloudflare:test'
-import { resetCmsCache } from '../src/cms/client.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
@@ -8,7 +7,7 @@ export type WordsEntry = { id?: string; slug: string; data: Record<string, unkno
 
 /**
  * Replaces every collection's words with these entries, in order (null clears
- * them all), and forgets the cached reads, so the next page sees them.
+ * them all).
  */
 export async function setWords(entries: Record<string, WordsEntry[]> | null): Promise<void> {
   const d = db(env as Env)
@@ -25,5 +24,4 @@ export async function setWords(entries: Record<string, WordsEntry[]> | null): Pr
       })
     }
   }
-  resetCmsCache()
 }

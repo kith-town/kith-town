@@ -4,7 +4,6 @@ import { dmOnce } from '../discord/admin-dm.ts'
 import { placeText } from '../discord/markdown.ts'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
-import { circleIsStaging } from '../projection/staging.ts'
 import { DM_ALWAYS } from './dm-choice.ts'
 import type { EmailAbout } from './email-reminders.ts'
 
@@ -25,7 +24,6 @@ export async function dmNews(
   again: boolean
 ): Promise<'sent' | 'off' | 'failed' | 'missed'> {
   try {
-    if (about.staging || (await circleIsStaging(env, about.circleId))) return 'off'
     const user = await db(env)
       .select({ botDms: schema.users.botDms, dmState: schema.users.dmState })
       .from(schema.users)

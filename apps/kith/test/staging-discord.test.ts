@@ -104,7 +104,7 @@ describe('Discord on staging', () => {
       "SELECT count(*) AS n, count(DISTINCT value) AS d FROM circle_settings WHERE key LIKE 'discord.%'"
     ).first<{ n: number; d: number }>()
     expect(ids?.d).toBe(ids?.n)
-    // A game site's own circle is found by having no server (src/site-campaigns.ts).
+    // A game site's own circle is found by having no server (src/sites/campaigns.ts).
     await env.DB.prepare(
       "INSERT INTO circles (id, name, slug) VALUES ('t1', 'My campaigns', 'tables-abc123')"
     ).run()

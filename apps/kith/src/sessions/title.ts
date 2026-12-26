@@ -77,25 +77,6 @@ export async function canNameSessionsOf(
   return canAct(env, userId, { circleId: await circleOfCampaign(env, campaignId), campaignId })
 }
 
-export async function isGmOf(
-  env: Env,
-  campaignId: string,
-  userId: PersonId | undefined
-): Promise<boolean> {
-  if (!userId) return false
-  const row = await db(env)
-    .select({ role: schema.campaignMembers.role })
-    .from(schema.campaignMembers)
-    .where(
-      and(
-        eq(schema.campaignMembers.campaignId, campaignId),
-        eq(schema.campaignMembers.userId, userId)
-      )
-    )
-    .get()
-  return row?.role === 'gm'
-}
-
 /**
  * Whether a session that has started counts as an evening that happened. A
  * cancelled one did not, and neither did one still in JEOPARDY: somebody on

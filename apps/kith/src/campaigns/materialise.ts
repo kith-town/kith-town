@@ -1,15 +1,4 @@
-import {
-  and,
-  countDistinct,
-  desc,
-  eq,
-  gt,
-  gte,
-  inArray,
-  isNull,
-  notInArray,
-  sql
-} from 'drizzle-orm'
+import { and, countDistinct, desc, eq, gt, inArray, isNull, notInArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { SESSION_CANCELLED, SESSION_MOVED } from '../db/audit.ts'
 import { refusedOn } from '../db/refused.ts'
@@ -61,21 +50,21 @@ export async function materialiseHorizon(
   const made: MaterialisedSession[] = []
   const settings = new Map<string, CircleSettings>()
 
-  for (const row of await published(env, only)) {
+  for (const campaign of await published(env, only)) {
     // One campaign's bad cadence must not stop the others' from being made.
     try {
       // Each campaign runs on its own circle's horizon and clock.
-      const circleId = circleOf(row.campaign)
+      const circleId = circleOf(campaign)
       // Read once a circle, so a circle's tenth campaign costs no more reads of them.
       const circle = settings.get(circleId) ?? (await circleSettings(env, circleId))
       settings.set(circleId, circle)
-      made.push(...(await materialiseOne(env, row, { now, ...circle })))
-      await healDayOf(env, row.campaign.id, now, circleId, circle)
+      made.push(...(await materialiseOne(env, campaign, { now, ...circle })))
+      await healDayOf(env, campaign.id, now, circleId, circle)
       // Every one of them, not only the ones that gained a session: the
       // Discord horizon moves when a session *passes*, not only when one is made.
-      await enforceEventCap(env, row.campaign.id, now)
+      await enforceEventCap(env, campaign.id, now)
     } catch (error) {
-      console.error('materialising', row.campaign.id, error)
+      console.error('materialising', campaign.id, error)
     }
   }
 
@@ -127,14 +116,11 @@ interface Settings extends CircleSettings {
   now: Date
 }
 
-type CampaignRow = {
-  campaign: typeof schema.campaigns.$inferSelect
-  defaultDurationMinutes: number | null
-}
+type CampaignRow = typeof schema.campaigns.$inferSelect
 
 async function materialiseOne(
   env: Env,
-  { campaign, defaultDurationMinutes }: CampaignRow,
+  campaign: CampaignRow,
   { now, horizon, timezone }: Settings
 ): Promise<MaterialisedSession[]> {
   // One still forming has only what its GM adds, a Session 0: the clock starts with the table.
@@ -153,7 +139,7 @@ async function materialiseOne(
     from: Math.floor(now.getTime() / 1000),
     count: horizon,
     timezone: campaign.timezone ?? timezone,
-    durationMinutes: campaign.durationMinutes ?? defaultDurationMinutes ?? DEFAULT_DURATION_MINUTES
+    durationMinutes: campaign.durationMinutes ?? DEFAULT_DURATION_MINUTES
   })
 
   const held = await heldTimes(env, campaign.id, now)
@@ -483,12 +469,8 @@ export function numberedSessions(env: Env, campaignId: string): Promise<number> 
 /** Those whose sessions go out (`isProjectable`), with a cadence or without. */
 function published(env: Env, only?: string): Promise<CampaignRow[]> {
   return db(env)
-    .select({
-      campaign: schema.campaigns,
-      defaultDurationMinutes: schema.games.defaultDurationMinutes
-    })
+    .select()
     .from(schema.campaigns)
-    .leftJoin(schema.games, eq(schema.campaigns.gameId, schema.games.id))
     .where(
       and(
         inArray(schema.campaigns.state, PUBLISHED),

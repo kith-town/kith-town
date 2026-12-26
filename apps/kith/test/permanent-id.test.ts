@@ -5,7 +5,7 @@ import { openKithSession, personOfAccount, sessionFrom } from '../src/console/se
 import { currentPerson, discordOf } from '../src/db/users.ts'
 import { discordIdIn } from '../src/people.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
-import { kithPersonOf, siteNamesOf } from '../src/site-names.ts'
+import { kithPersonOf, siteNamesOf } from '../src/sites/names.ts'
 import { openSession } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import { SIGN_IN_TABLES } from '../src/console/session.ts'

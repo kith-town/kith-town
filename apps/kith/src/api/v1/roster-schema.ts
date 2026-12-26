@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi'
-import { Person, orNull } from './schemas.ts'
+import { Person } from './schemas.ts'
 
 /** Who somebody plays, as the campaign's game site says now, or as written on Kith. */
 const Playing = {

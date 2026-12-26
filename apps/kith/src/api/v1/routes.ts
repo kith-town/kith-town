@@ -30,7 +30,7 @@ import {
   type V1Env,
   type Via
 } from './http.ts'
-import { sendCopiesAfter } from '../../campaign-copy.ts'
+import { sendCopiesAfter } from '../../sites/copies.ts'
 import { circleFor, meFor } from './me.ts'
 import { describeSites } from './site-contract.ts'
 import { siteRoutes } from './site.ts'
@@ -222,7 +222,7 @@ const rsvpRoute = createRoute({
       z.object({
         intent: z.enum(['in', 'out', 'maybe']),
         session: orNull(Session).openapi({
-          description: 'Null when you may answer it but not read it back: a test game’s roster.'
+          description: 'Null when you may answer it but not read it back.'
         })
       }),
       'Your answer, saved, and the session with it'
@@ -296,7 +296,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
     c.set('userId', await door.viewer(c))
     await next()
     // Whatever a write changed about a campaign, its game sites have right after its answer
-    // (`src/campaign-copy.ts`); the clock sends what this one didn't.
+    // (`src/sites/copies.ts`); the clock sends what this one didn't.
     const keepAlive = keepAliveOf(c)
     if (keepAlive && c.res.ok && c.req.method !== 'GET' && c.req.method !== 'HEAD')
       sendCopiesAfter(c.env, keepAlive)

@@ -31,7 +31,7 @@ function move(
     return {
       label: 'Take a break',
       heading: `Put ${plan.name} on a break?`,
-      confirm: `${come} until ${backOn ? plainDay(backOn) : 'you bring it back'}.${plan.discordChannelId && !plan.staging ? ' Its Discord channel is told in a couple of minutes.' : ''}`
+      confirm: `${come} until ${backOn ? plainDay(backOn) : 'you bring it back'}.${plan.discordChannelId ? ' Its Discord channel is told in a couple of minutes.' : ''}`
     }
   return {
     label: 'Conclude campaign',

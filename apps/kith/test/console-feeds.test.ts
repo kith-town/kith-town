@@ -102,27 +102,6 @@ describe('the panel', () => {
     expect(body.links[1]?.url).toBe('https://kith.test/ics/tok-ada/campaign/umbra.ics')
   })
 
-  it("leaves a test campaign's feed off a player's panel", async () => {
-    await signedIn('ada', 'tok-ada')
-    await db(env)
-      .insert(schema.campaigns)
-      .values([
-        { id: 'umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' },
-        { id: 'trial', name: 'Trial run', kind: 'run', state: 'RUNNING', staging: 1 }
-      ])
-    await db(env)
-      .insert(schema.campaignMembers)
-      .values([
-        { campaignId: 'umbra', userId: 'ada' },
-        { campaignId: 'trial', userId: 'ada' }
-      ])
-
-    const body = (await (await send('GET', '/console/me/feeds', 'ada')).json()) as {
-      links: { label: string }[]
-    }
-    expect(body.links.map(link => link.label)).toEqual(['All your sessions', 'Age of Umbra'])
-  })
-
   it('leaves a concluded campaign off, whose old address still answers', async () => {
     await signedIn('ada', 'tok-ada')
     await addCampaign('umbra')

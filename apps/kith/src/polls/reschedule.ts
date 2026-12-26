@@ -165,7 +165,7 @@ export async function openRescheduleFor(
     campaignId: campaign.id,
     winRule: 'quorum_of_roster',
     winThreshold: WHOLE_ROSTER_THRESHOLD,
-    channelId: await channelOf(env, target),
+    channelId: channelOf(target),
     dates,
     now
   })

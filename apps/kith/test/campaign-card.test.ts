@@ -6,6 +6,7 @@ import { InteractionResponseType, InteractionType, MessageFlags } from '../src/d
 import { fakeDiscord } from './discord.ts'
 import { campaignCard, renderCampaignCard } from '../src/commands/campaign-card.ts'
 import { addCampaign, addMember, addPerson, addSession } from './rows.ts'
+import { setWords } from './words-fixture.ts'
 
 /**
  * `/campaign`: a campaign's card, posted for the channel. The questions are
@@ -18,12 +19,15 @@ const ASOF = new Date('2026-09-14T12:00:00Z')
 const NOW = Math.floor(ASOF.getTime() / 1000)
 const DAY = 86_400
 
-const campaign = (
+const campaign = async (
   id: string,
   name: string,
   channel: string | null = null,
   visibility: 'public' | 'members' | 'organisers' = 'public'
-) => addCampaign(id, { name, discordChannelId: channel, tagline: 'Rust *and* ruin', visibility })
+) => {
+  await addCampaign(id, { name, discordChannelId: channel, visibility })
+  await setWords({ games: [{ slug: id, data: { tagline: 'Rust *and* ruin' } }] })
+}
 
 async function member(campaignId: string, userId: string) {
   await addPerson(userId, userId)
@@ -97,14 +101,6 @@ describe('which campaign', () => {
   it('posts a campaign kept to its GM only for the GM', async () => {
     await campaign('umbra', 'Age of Umbra', 'c-umbra', 'organisers')
     await member('umbra', 'ada')
-    expect((await campaignCard(env, 'ada', 'umbra', ['c-umbra'], ASOF)).kind).toBe('not-yours')
-  })
-
-  it('keeps a public test campaign out of other channels', async () => {
-    await campaign('umbra', 'Age of Umbra', 'c-umbra')
-    await db(env).update(schema.campaigns).set({ staging: 1 })
-    await member('umbra', 'ada')
-    expect((await campaignCard(env, 'ada', 'umbra', ['c-other'], ASOF)).kind).toBe('elsewhere')
     expect((await campaignCard(env, 'ada', 'umbra', ['c-umbra'], ASOF)).kind).toBe('not-yours')
   })
 

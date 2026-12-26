@@ -22,10 +22,7 @@ beforeEach(async () => {
   await resetSettings()
   await db(env)
     .insert(schema.circles)
-    .values([
-      { id: 'mechs', name: 'Thursday Mechs', slug: 'thursday-mechs' },
-      { id: 'lab', name: 'Lab', slug: 'lab', staging: 1 }
-    ])
+    .values([{ id: 'mechs', name: 'Thursday Mechs', slug: 'thursday-mechs' }])
   await db(env)
     .insert(schema.campaigns)
     .values([
@@ -84,8 +81,7 @@ describe("a circle's public page", () => {
     expect(circle.hidden).toBe(1)
   })
 
-  it('is a 404 for a test circle or no circle', async () => {
-    expect((await page('lab')).status).toBe(404)
+  it('is a 404 for no circle', async () => {
     expect((await page('nobody')).status).toBe(404)
   })
 })

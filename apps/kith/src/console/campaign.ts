@@ -57,8 +57,6 @@ export interface CampaignPage {
   nextStates: CampaignState[]
   /** On a break, the day it comes back by itself. */
   backOn: string | null
-  gameId: string | null
-  gameName: string | null
   quorum: number | null
   capacity: number | null
   maxSessions: number | null
@@ -69,8 +67,6 @@ export interface CampaignPage {
   /** Assembled from ids. Never a reason to call Discord. */
   channelUrl: string | null
   roleId: string | null
-  /** A test campaign: posts go to Staging (src/projection/staging.ts). */
-  staging: boolean
   roster: RosterMember[]
   upcoming: AgendaRow[]
   /** The ones to come that were called off, apart from what is coming: they can go back on. */
@@ -92,15 +88,13 @@ export async function campaignPage(
   campaignId: string,
   asOf: Date
 ): Promise<CampaignPage | undefined> {
-  const row = await db(env)
-    .select({ campaign: schema.campaigns, gameName: schema.games.name })
+  const campaign = await db(env)
+    .select()
     .from(schema.campaigns)
-    .leftJoin(schema.games, eq(schema.campaigns.gameId, schema.games.id))
     .where(eq(schema.campaigns.id, campaignId))
     .get()
-  if (!row) return undefined
+  if (!campaign) return undefined
 
-  const { campaign } = row
   const circleId = circleOf(campaign)
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId)
   const timeZone = await campaignZone(env, campaign)
@@ -125,8 +119,6 @@ export async function campaignPage(
     state: campaign.state,
     nextStates: nextStatesOf(campaign.state),
     backOn: campaign.backOn,
-    gameId: campaign.gameId,
-    gameName: row.gameName,
     quorum: campaign.quorum,
     capacity: campaign.capacity,
     maxSessions: campaign.maxSessions,
@@ -138,7 +130,6 @@ export async function campaignPage(
         ? `https://discord.com/channels/${guildId}/${campaign.discordChannelId}`
         : null,
     roleId: campaign.discordRoleId,
-    staging: campaign.staging === 1,
     // `rosterOf` and not a second query: a FORMING campaign's roster is its
     // claimants and a started one's is its members, and that rule lives in one
     // place. A page that re-cut it would be the console disagreeing with the

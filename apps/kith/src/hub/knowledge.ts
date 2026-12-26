@@ -3,12 +3,10 @@ import { and, asc, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID, type Visibility } from '../db/schema.ts'
-import { personFrom, type Person } from './people.ts'
+import type { Person } from './people.ts'
 import { canSee, isVisibility, type Viewer } from './visibility.ts'
 import { targetType } from './membership.ts'
-import { linksForGame } from '../cms/content.ts'
-import { withoutLinks } from '../wiki-words.ts'
-import { type WikiPage, wikiAsIs } from './wiki-pages.ts'
+import type { WikiPage } from './wiki-pages.ts'
 
 /**
  * A campaign's links: reads for the site, writes for whoever runs it. Each row is
@@ -47,23 +45,6 @@ export class InvalidKnowledge extends Error {
   }
 }
 
-/**
- * A campaign's links brought over from EmDash are in the words table (docs/CMS.md),
- * under the campaign's id as their `game`; those added here are shown after them.
- */
-async function cmsLinks(env: Env, kind: Kind, id: string): Promise<TableLink[]> {
-  if (kind !== 'campaign') return []
-  return (await linksForGame(env, id)).map(
-    ({ id: linkId, label, url, kind: linkKind, visibility }) => ({
-      id: `cms:${linkId}`,
-      label,
-      url,
-      kind: linkKind,
-      visibility
-    })
-  )
-}
-
 export async function linksFor(
   env: Env,
   kind: Kind,
@@ -72,55 +53,20 @@ export async function linksFor(
   member: boolean,
   circleId: string = FIRST_CIRCLE_ID
 ): Promise<TableLink[]> {
-  const [fromCms, rows] = await Promise.all([
-    cmsLinks(env, kind, id),
-    db(env)
-      .select()
-      .from(schema.links)
-      .where(and(eq(schema.links.targetType, targetType(kind)), eq(schema.links.targetId, id)))
-      .orderBy(asc(schema.links.position), asc(schema.links.createdAt))
-      .all()
-  ])
-  const fromD1 = rows.map(({ id: linkId, label, url, kind: linkKind, visibility }) => ({
+  const rows = await db(env)
+    .select()
+    .from(schema.links)
+    .where(and(eq(schema.links.targetType, targetType(kind)), eq(schema.links.targetId, id)))
+    .orderBy(asc(schema.links.position), asc(schema.links.createdAt))
+    .all()
+  const links = rows.map(({ id: linkId, label, url, kind: linkKind, visibility }) => ({
     id: linkId,
     label,
     url,
     kind: linkKind,
     visibility
   }))
-  return [...fromCms, ...fromD1].filter(link => canSee(link.visibility, viewer, member, circleId))
-}
-
-/** The campaign's wiki as `/v1` has always told of its pages. Nobody outside it has any. */
-export async function pagesFor(
-  env: Env,
-  campaign: { id: string; circleId: string },
-  viewer: PersonId | undefined
-): Promise<PageSummary[]> {
-  const reader = viewer && (await wikiAsIs(env, campaign, viewer))
-  return reader ? reader.pages.map(summaryOf) : []
-}
-
-export async function pageFor(
-  env: Env,
-  campaign: { id: string; circleId: string },
-  slug: string,
-  viewer: PersonId | undefined
-): Promise<Page | undefined> {
-  const reader = viewer && (await wikiAsIs(env, campaign, viewer))
-  const page = reader && reader.pages.find(one => one.slug === slug)
-  if (!page) return undefined
-  const by = page.changedBy
-  const user = by
-    ? await db(env).select().from(schema.users).where(eq(schema.users.id, by)).get()
-    : undefined
-  return {
-    ...summaryOf(page),
-    // Whoever asks here has no wiki to follow its links in.
-    body: withoutLinks(page.body),
-    updatedBy: user ? personFrom(user) : null,
-    source: 'kith'
-  }
+  return links.filter(link => canSee(link.visibility, viewer, member, circleId))
 }
 
 export const summaryOf = (page: WikiPage): PageSummary => ({
@@ -131,16 +77,6 @@ export const summaryOf = (page: WikiPage): PageSummary => ({
 })
 
 const LINK_KINDS = ['vtt', 'sheet', 'rules', 'doc', 'discord', 'other'] as const
-
-/** Whether the campaign a link or page would hang off exists. */
-export async function tableExists(env: Env, _kind: Kind, id: string): Promise<boolean> {
-  const row = await db(env)
-    .select({ id: schema.campaigns.id })
-    .from(schema.campaigns)
-    .where(eq(schema.campaigns.id, id))
-    .get()
-  return row !== undefined
-}
 
 export async function addLink(
   env: Env,
@@ -184,8 +120,6 @@ export async function addLink(
 }
 
 export async function removeLink(env: Env, linkId: string, actor: PersonId): Promise<boolean> {
-  if (linkId.startsWith('cms:'))
-    throw new InvalidKnowledge('this link came from EmDash and can’t be removed here yet')
   const d = db(env)
   const before = await d.select().from(schema.links).where(eq(schema.links.id, linkId)).get()
   if (!before) return false

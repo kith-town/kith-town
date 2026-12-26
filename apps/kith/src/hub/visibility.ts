@@ -109,17 +109,3 @@ export async function circlesRunBy(
     .all()
   return new Set(owned.map(circle => circle.id))
 }
-
-/**
- * Whether anybody at all can run a circle: its GM, the owner. A circle with
- * none is a missing setting rather than a refused person, so the console
- * answers 503 for it.
- */
-export async function isAdministered(env: Env, circleId: string): Promise<boolean> {
-  const circle = await db(env)
-    .select({ ownerUserId: schema.circles.ownerUserId })
-    .from(schema.circles)
-    .where(eq(schema.circles.id, circleId))
-    .get()
-  return Boolean(circle?.ownerUserId)
-}

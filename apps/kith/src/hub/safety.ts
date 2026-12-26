@@ -4,7 +4,7 @@ import { and, desc, eq, gt, isNotNull, isNull } from 'drizzle-orm'
 import { type StopSignNaming, stopSignContent } from '@kithtown/bot/stop-sign'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { FIRST_CIRCLE_ID, circleOf } from '../circles/index.ts'
+import { circleOf } from '../circles/index.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import { asDiscordFailure, postMessage } from '../discord/rest.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
@@ -20,7 +20,6 @@ import {
   whoHears
 } from './stop-sign-gm.ts'
 import { alertPlace } from './alert-place.ts'
-import { catalog } from './catalog.ts'
 import { listingFor } from './listings.ts'
 import { ALERTED, gmsOf, namingOf, oweSites, resumedLater } from './stop-now.ts'
 import type { Viewer } from './visibility.ts'
@@ -29,10 +28,9 @@ import type { Viewer } from './visibility.ts'
  * Two things every game has for the people in it: a stop sign (here, and
  * `./stop-now.ts` while it is up) and a suggestion box (`./suggestions.ts`).
  *
- * Both belong to one game, named the way the home base names it (a campaign by
- * its id, a board game by the game's id), and both are open to anybody signed
- * in who can see that game. Who may see a game is never decided here: it is
- * `listingFor` and `catalog`, as for the home base itself.
+ * Both belong to one campaign, and both are open to anybody signed
+ * in who can see it. Who may see it is never decided here: it is `listingFor`,
+ * as for the home base itself.
  */
 export type GameKind = (typeof schema.GAME_KINDS)[number]
 
@@ -40,7 +38,6 @@ export interface GameRef {
   kind: GameKind
   id: string
   name: string
-  staging: boolean
   /** The game's own Discord channel, when it has one. */
   channelId: string | null
   /** The circle the game belongs to: whose channels, clock and admin it uses. */
@@ -56,40 +53,22 @@ export async function gameFor(
   viewer: Viewer
 ): Promise<GameRef | undefined> {
   const listing = await listingFor(env, 'campaign', slug, viewer)
-  if (listing) {
-    const row = await db(env)
-      .select({
-        channelId: schema.campaigns.discordChannelId,
-        staging: schema.campaigns.staging,
-        circleId: schema.campaigns.circleId
-      })
-      .from(schema.campaigns)
-      .where(eq(schema.campaigns.id, slug))
-      .get()
-    if (!row) return undefined
-    return {
-      kind: 'campaign',
-      id: slug,
-      name: listing.name,
-      staging: row.staging === 1,
-      channelId: row.channelId,
-      circleId: circleOf(row)
-    }
-  }
-  const game = (await catalog(env, viewer)).find(g => g.id === slug && g.category === 'board')
-  if (!game) return undefined
+  if (!listing) return undefined
   const row = await db(env)
-    .select({ staging: schema.games.staging, circleId: schema.games.circleId })
-    .from(schema.games)
-    .where(eq(schema.games.id, slug))
+    .select({
+      channelId: schema.campaigns.discordChannelId,
+      circleId: schema.campaigns.circleId
+    })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, slug))
     .get()
+  if (!row) return undefined
   return {
-    kind: 'board',
+    kind: 'campaign',
     id: slug,
-    name: game.name,
-    staging: row?.staging === 1,
-    channelId: null,
-    circleId: row ? circleOf(row) : FIRST_CIRCLE_ID
+    name: listing.name,
+    channelId: row.channelId,
+    circleId: circleOf(row)
   }
 }
 
@@ -203,7 +182,7 @@ export async function pressStopSign(
         runAt: now + 60
       }
     ]),
-    ...oweSites(env, game)
+    oweSites(env, game)
   ])
   const [sent] = await Promise.all([deliverStopSign(env, id), up()])
   return outcomeOf(sent)
@@ -223,7 +202,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<Delivery> {
   const press = () => d.select().from(schema.stopSigns).where(eq(schema.stopSigns.id, id)).get()
   const found = await press()
   const [game, naming] = await Promise.all([
-    found && gameNamed(env, found.gameKind, found.gameId),
+    found && gameNamed(env, found.gameId),
     found && nameFor(env, found)
   ])
   // Read again: the site's answer can take a moment, and the press may be over or shared by then.
@@ -508,30 +487,14 @@ export async function retryStopSign(env: Env, id: string): Promise<void> {
   }
 }
 
-/** A game by kind and id, whatever the viewer: the sender is Kith, not a person looking. */
-export async function gameNamed(
-  env: Env,
-  kind: GameKind,
-  id: string
-): Promise<Omit<GameRef, 'id'>> {
-  const d = db(env)
-  if (kind === 'campaign') {
-    const row = await d.select().from(schema.campaigns).where(eq(schema.campaigns.id, id)).get()
-    return {
-      kind,
-      name: row?.name ?? id,
-      staging: row?.staging === 1,
-      channelId: row?.discordChannelId ?? null,
-      timezone: row?.timezone ?? null,
-      circleId: row ? circleOf(row) : FIRST_CIRCLE_ID
-    }
-  }
-  const row = await d.select().from(schema.games).where(eq(schema.games.id, id)).get()
+/** A campaign by its id, whatever the viewer: the sender is Kith, not a person looking. */
+export async function gameNamed(env: Env, id: string): Promise<Omit<GameRef, 'id'>> {
+  const row = await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, id)).get()
   return {
-    kind,
+    kind: 'campaign',
     name: row?.name ?? id,
-    staging: row?.staging === 1,
-    channelId: null,
-    circleId: row ? circleOf(row) : FIRST_CIRCLE_ID
+    channelId: row?.discordChannelId ?? null,
+    timezone: row?.timezone ?? null,
+    circleId: circleOf({ circleId: row?.circleId ?? null })
   }
 }

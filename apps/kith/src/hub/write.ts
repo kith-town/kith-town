@@ -31,8 +31,7 @@ export async function updateListing(
   actor: PersonId
 ): Promise<boolean> {
   const set: Record<string, unknown> = {}
-  // A table's words are its words entry now (src/cms/game-words.ts); writing
-  // D1's older columns here would be hidden behind it.
+  // A campaign's words are its words entry (src/cms/game-words.ts), never its row's.
   if ([input.tagline, input.pitch, input.heroUrl, input.soundUrl].some(v => v !== undefined)) {
     throw new InvalidListing(
       'A campaign’s tagline, pitch, image and sound are written in its Settings'

@@ -63,7 +63,6 @@ export function useSignup(listing: Pick<Listing, 'kind' | 'id'>) {
       // Read the listing again rather than trust the answer: a write sees its table's own circle, the page the site's.
       void client.invalidateQueries({ queryKey: ['listing', listing.kind, listing.id] })
       void client.invalidateQueries({ queryKey: ['agenda'] })
-      void client.invalidateQueries({ queryKey: ['table', listing.kind, listing.id] })
       void client.invalidateQueries({ queryKey: ['home'] })
       void client.invalidateQueries({ queryKey: ['homes'] })
       void client.invalidateQueries({ queryKey: ['me'] })
@@ -100,7 +99,6 @@ export function useListingEdit(listing: Pick<Listing, 'kind' | 'id'>) {
         now => now && { ...now, listing: { ...now.listing, ...patch } }
       )
       void client.invalidateQueries({ queryKey: ['listing', listing.kind, listing.id] })
-      void client.invalidateQueries({ queryKey: ['table', listing.kind, listing.id] })
       void client.invalidateQueries({ queryKey: ['campaign-plan', listing.id] })
       // Its card, on the same tab, is drawn from the directory.
       for (const what of ['home', 'homes', 'directory'])
@@ -111,25 +109,11 @@ export function useListingEdit(listing: Pick<Listing, 'kind' | 'id'>) {
 
 export type TableLink = Schemas['TableLink']
 
-export type PageSummary = Schemas['PageSummary']
-
-export type Page = Schemas['Page']
-
-export type Table = Schemas['TableView']
-
-export const useTable = (kind: string, id: string) =>
-  useQuery({
-    queryKey: ['table', kind, id],
-    queryFn: () => api<Table>(`/api/v1/tables/${kind}/${encodeURIComponent(id)}`),
-    retry: false
-  })
-
 /** Writes to a table's links, for whoever runs it. */
 export function useTableEdits(kind: string, id: string) {
   const client = useQueryClient()
   const base = `/api/v1/tables/${kind}/${encodeURIComponent(id)}`
   const refresh = () => {
-    void client.invalidateQueries({ queryKey: ['table', kind, id] })
     void client.invalidateQueries({ queryKey: ['home'] })
   }
   return {
@@ -233,7 +217,6 @@ export function useGameWordsEdit(id: string) {
       client.setQueryData(['game-words', id], words)
       // Everywhere its page's words show: its home base, its listing, the hub's cards.
       void client.invalidateQueries({ queryKey: ['listing', 'campaign', id] })
-      void client.invalidateQueries({ queryKey: ['table', 'campaign', id] })
       void client.invalidateQueries({ queryKey: ['home'] })
       void client.invalidateQueries({ queryKey: ['homes'] })
       void client.invalidateQueries({ queryKey: ['directory'] })
@@ -325,7 +308,7 @@ function afterCampaignChange(
       what,
       id
     ]),
-    ...['listing', 'table'].map(what => [what, 'campaign', id]),
+    ['listing', 'campaign', id],
     // Its state or visibility decides whether it has a public card.
     ...['session-plan', 'my-tables', 'people', 'agenda', 'directory'].map(what => [what]),
     // The page around its tabs, and its card.
@@ -486,26 +469,6 @@ export function useConnectServer(id: string) {
   return useMutation({
     mutationFn: () => api<{ url: string }>(`/api/v1/circles/${encodeURIComponent(id)}/connect`),
     onSuccess: ({ url }) => window.location.assign(url)
-  })
-}
-
-/** Make a circle a test circle, or a real one again. */
-export function useCircleStaging(id: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (staging: boolean) =>
-      api<{ staging: boolean }>(`/api/v1/circles/${encodeURIComponent(id)}/staging`, {
-        method: 'PUT',
-        body: { staging }
-      }),
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: ['circles'] })
-      void client.invalidateQueries({ queryKey: ['circle-changes', id] })
-      // Every table in it changed too.
-      for (const key of ['campaign-plan', 'table', 'home', 'homes', 'my-tables', 'agenda']) {
-        void client.invalidateQueries({ queryKey: [key] })
-      }
-    }
   })
 }
 

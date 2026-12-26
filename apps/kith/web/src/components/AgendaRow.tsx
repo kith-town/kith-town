@@ -4,7 +4,7 @@ import { comingDay, listed, sessionOf, spoken } from '../format.ts'
 import { Refused } from './Refused.tsx'
 import { SessionLine } from './SessionLine.tsx'
 import { countWords, TallySquares } from './Squares.tsx'
-import { ToTable } from './To.tsx'
+import { ToCampaign } from './To.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
 
@@ -266,9 +266,9 @@ export function AgendaRow({
         <strong>{session ?? row.title}</strong>
       )
     ) : row.campaignId ? (
-      <ToTable kind="campaign" id={row.campaignId} className="title-link">
+      <ToCampaign id={row.campaignId} className="title-link">
         {row.campaignName ?? row.title}
-      </ToTable>
+      </ToCampaign>
     ) : (
       <strong>{row.title}</strong>
     )

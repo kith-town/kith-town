@@ -310,6 +310,12 @@
         "default": "./dist/ui/react/held.js"
       }
     },
+    "./ui/caret": {
+      "import": {
+        "types": "./dist/ui/caret.d.ts",
+        "default": "./dist/ui/caret.js"
+      }
+    },
     "./ui/say": {
       "import": {
         "types": "./dist/ui/say.d.ts",

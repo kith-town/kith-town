@@ -27,6 +27,6 @@ export async function fillSeats(env: Env, campaignId: string): Promise<void> {
   if (results.length > 0)
     await rearm(
       db(env),
-      results.map(({ user_id }) => placeJob(user_id, campaignId, 'counted'))
+      results.map(({ user_id }) => placeJob(user_id, campaignId))
     )
 }

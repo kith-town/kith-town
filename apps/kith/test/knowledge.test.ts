@@ -37,9 +37,7 @@ beforeEach(async () => {
     'signups',
     'campaign_members',
     'sessions',
-    'game_days',
     'campaigns',
-    'games',
     'audit_log',
     'sign_in_sessions',
     'sign_in_accounts',
@@ -57,38 +55,17 @@ beforeEach(async () => {
   await addPerson('1003', 'Rowan')
 
   await db(env)
-    .insert(schema.games)
-    .values([
-      { id: 'daggerheart', name: 'Daggerheart', maxPlayers: 5 },
-      { id: 'arcs', name: 'Arcs', category: 'board', maxPlayers: 4 }
-    ])
-  await db(env)
     .insert(schema.campaigns)
     .values([
       {
         id: 'hollowmere',
         name: 'Hollowmere',
         kind: 'run',
-        gameId: 'daggerheart',
         capacity: 1,
-        visibility: 'public',
-        tagline: 'Fog on the water.'
+        visibility: 'public'
       },
-      { id: 'secret', name: 'Secret campaign', kind: 'run', gameId: 'daggerheart' }
+      { id: 'secret', name: 'Secret campaign', kind: 'run' }
     ])
-  await db(env)
-    .insert(schema.gameDays)
-    .values({
-      id: 'arcs-afternoon',
-      kind: 'single',
-      gameId: 'arcs',
-      title: 'Arcs afternoon',
-      state: 'SEATING',
-      startsAt: later,
-      endsAt: later + 4 * 3600,
-      capacity: 2,
-      visibility: 'public'
-    })
 })
 
 describe('links and pages', () => {
@@ -118,38 +95,30 @@ describe('links and pages', () => {
     })
   })
 
+  const home = async (cookie?: string) =>
+    (
+      (await (await call('GET', '/api/v1/homes/hollowmere', cookie)).json()) as {
+        home: {
+          links: { id: string; label: string; kind: string }[]
+          pages: { slug: string }[]
+          member: boolean
+        }
+      }
+    ).home
+
   it('shows a public reader only the public rows', async () => {
-    const table = (await (await call('GET', '/api/v1/tables/campaign/hollowmere')).json()) as {
-      links: { label: string }[]
-      pages: { slug: string }[]
-      member: boolean
-    }
-    expect(table.member).toBe(false)
-    expect(table.links.map(l => l.label)).toEqual(['Session zero form'])
-    expect(table.pages).toEqual([])
-    expect((await call('GET', '/api/v1/tables/campaign/hollowmere/pages/house-rules')).status).toBe(
-      404
-    )
+    const shown = await home()
+    expect(shown.member).toBe(false)
+    expect(shown.links.map(l => l.label)).toEqual(['Session zero form'])
+    expect(shown.pages).toEqual([])
   })
 
   it('shows the people in the campaign the members rows', async () => {
     await joinForming(env, 'hollowmere', '1001')
-    const table = (await (
-      await call('GET', '/api/v1/tables/campaign/hollowmere', await as('1001'))
-    ).json()) as {
-      links: { label: string; kind: string }[]
-      pages: { slug: string }[]
-      member: boolean
-    }
-    expect(table.member).toBe(true)
-    expect(table.links.map(l => l.kind)).toEqual(['other', 'vtt'])
-    expect(table.pages.map(p => p.slug)).toEqual(['house-rules'])
-    const page = (await (
-      await call('GET', '/api/v1/tables/campaign/hollowmere/pages/house-rules', await as('1001'))
-    ).json()) as {
-      page: { body: string; updatedBy: { name: string } }
-    }
-    expect(page.page).toMatchObject({ body: 'No PvP, says the GM.', updatedBy: { name: 'Rowan' } })
+    const shown = await home(await as('1001'))
+    expect(shown.member).toBe(true)
+    expect(shown.links.map(l => l.kind)).toEqual(['other', 'vtt'])
+    expect(shown.pages.map(p => p.slug)).toEqual(['house-rules'])
   })
 
   it('is written only by whoever runs the campaign, with https links', async () => {
@@ -180,9 +149,7 @@ describe('links and pages', () => {
       ).status
     ).toBe(404)
 
-    const { links } = (await (
-      await call('GET', '/api/v1/tables/campaign/hollowmere', boss)
-    ).json()) as { links: { id: string }[] }
+    const { links } = await home(boss)
     expect(
       (await call('DELETE', `/api/v1/tables/campaign/hollowmere/links/${links[0]!.id}`, boss, {}))
         .status

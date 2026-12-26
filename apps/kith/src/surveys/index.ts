@@ -20,8 +20,7 @@ import type { SafetyCredit } from '../safety-credits.ts'
  *
  * Who answers is the table's players as they are now: somebody who joins the
  * roster later sees an open survey too, and somebody who leaves it stops seeing it.
- * A test table's survey (`staging`) DMs nobody and waits in no Inbox, and a
- * concluded table's waits in none either.
+ * A concluded table's survey waits in no Inbox.
  */
 export const SURVEY_DM_JOB = 'survey.dm'
 export const MAX_QUESTIONS = 20
@@ -268,7 +267,6 @@ export async function surveysWaitingOn(env: Env, userId: PersonId) {
           places.map(s => s.campaignId)
         ),
         isNull(schema.surveys.closedAt),
-        eq(schema.campaigns.staging, 0),
         isNull(schema.campaigns.offAt),
         ne(schema.campaigns.state, 'CONCLUDED')
       )
@@ -305,15 +303,13 @@ export async function dmSurvey(env: Env, surveyId: string): Promise<void> {
   const row = await d
     .select({
       survey: schema.surveys,
-      table: schema.campaigns.name,
-      staging: schema.campaigns.staging
+      table: schema.campaigns.name
     })
     .from(schema.surveys)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.surveys.campaignId))
     .where(and(eq(schema.surveys.id, surveyId), isNull(schema.campaigns.offAt)))
     .get()
-  // A test table reaches nobody (AGENTS.md: test games never reach prod).
-  if (!row || row.survey.closedAt !== null || row.staging === 1) return
+  if (!row || row.survey.closedAt !== null) return
   const link = `${CURRENT_ORIGIN}/surveys/${row.survey.id}`
   let failed: unknown
   for (const to of await playersOf(env, row.survey.campaignId)) {

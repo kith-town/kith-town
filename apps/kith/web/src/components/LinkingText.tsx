@@ -2,7 +2,7 @@ import { useId, useRef, useState, type ComponentProps, type KeyboardEvent } from
 import { flushSync } from 'react-dom'
 import { Button } from '@kithtown/ui/react/button'
 import { KINDS, WIKI_MARKS, nameKey, sameName, wikiMark } from '../../../src/wiki-words.ts'
-import { caretAt } from '../caret.ts'
+import { caretAt } from '@kithtown/ui/caret'
 import { kindOne, useWikiEdits, type WikiRow } from '../wiki.ts'
 import { Failed } from './Notice.tsx'
 import { WikiPicture } from './WikiBits.tsx'

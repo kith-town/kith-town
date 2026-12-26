@@ -8,7 +8,7 @@ import { type PastEntry, shiftMonth, usePastMonth } from '../past.ts'
 import { AgendaRow, statusOf } from './AgendaRow.tsx'
 import { Unloaded } from './Notice.tsx'
 import { SessionLine } from './SessionLine.tsx'
-import { ToTable } from './To.tsx'
+import { ToCampaign } from './To.tsx'
 
 /**
  * How far ahead the agenda reads (src/hub/agenda.ts), so the month view does
@@ -117,12 +117,7 @@ export function AgendaMonth({
             >
               {words =>
                 row.campaignId ? (
-                  <ToTable
-                    slot={dayOf(row.startsAt)}
-                    kind="campaign"
-                    id={row.campaignId}
-                    {...words}
-                  />
+                  <ToCampaign slot={dayOf(row.startsAt)} id={row.campaignId} {...words} />
                 ) : (
                   <span slot={dayOf(row.startsAt)} {...words} />
                 )
@@ -222,9 +217,9 @@ function Played({ row }: { row: PastEntry }) {
       monthly
       title={
         <>
-          <ToTable kind="campaign" id={row.campaignId} className="title-link">
+          <ToCampaign id={row.campaignId} className="title-link">
             {row.campaignName}
-          </ToTable>
+          </ToCampaign>
           {row.role === 'gm' ? <span className="gm-word"> GM</span> : null}
         </>
       }

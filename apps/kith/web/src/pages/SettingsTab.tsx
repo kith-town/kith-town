@@ -103,7 +103,7 @@ function Discord({ kept, plan }: { kept: string; plan: CampaignPlan }) {
   return (
     <>
       {connected ? null : <ConnectServer id={plan.circleId} />}
-      {connected || plan.staging ? <SettingsForm kept={kept} plan={plan} part="discord" /> : null}
+      {connected ? <SettingsForm kept={kept} plan={plan} part="discord" /> : null}
     </>
   )
 }

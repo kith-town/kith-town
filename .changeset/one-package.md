@@ -17,3 +17,5 @@ The kit is one package, and what no site used is gone.
 | `syncKithSeat`, `KithSeatCharacter` | Nothing: Kith.town asks the site who plays whom |
 
 `KithSite.characters` is required. `provision`, `adopt`, `seat`, `unseat`, `seated`, `shown`, `renamed` and `linked` are optional: Kith.town no longer calls them, so a site drops its handlers, and the next major drops them from the type.
+
+New: `kithtown/ui/caret`, where a place in a text area's words is drawn.

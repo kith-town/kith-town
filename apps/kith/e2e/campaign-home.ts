@@ -10,7 +10,6 @@ export const CAMPAIGN_HOME = {
     state: 'RUNNING',
     visibility: 'public',
     open: false,
-    game: null,
     tagline: 'Walk softly, carry a lamp.',
     pitch: 'A road, a lamp, and whatever keeps its distance from it.',
     heroUrl: null,

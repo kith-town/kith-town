@@ -481,18 +481,6 @@ describe('a character’s page', () => {
     await Promise.all([titles(ADA), titles(BRAM), titles(MORGAN)])
     expect(await titles(MORGAN)).toEqual(['Rook', 'Wren'])
   })
-
-  it('is not made while the imported characters can’t be read', async () => {
-    await setWords({})
-    await env.DB.prepare('ALTER TABLE words RENAME TO words_away').run()
-    try {
-      await plays(ADA, 'Rook')
-      expect(await titles(BRAM)).toEqual([])
-    } finally {
-      await env.DB.prepare('ALTER TABLE words_away RENAME TO words').run()
-    }
-    expect(await titles(BRAM)).toEqual(['Rook'])
-  })
 })
 
 describe('its history', () => {

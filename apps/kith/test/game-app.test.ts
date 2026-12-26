@@ -14,13 +14,13 @@ import { addPerson } from './rows.ts'
 /**
  * Each game as its own installable app (src/hub/game-app.ts). What matters:
  * one manifest per game, scoped to that game alone; a game nobody may see has
- * none, test games above all; and a game's pages load with it already linked.
+ * none; and a game's pages load with it already linked.
  */
 const app = createApp()
 const ORGANISER_ROLE = 'role-organiser'
 let roles: Record<string, string[]> = {}
 
-/** The game words these tests need (src/cms/client.ts). */
+/** The game words these tests need (src/cms/game-words.ts). */
 const GAMES = [
   // The logo (cover) is not the icon; the hero is.
   {
@@ -29,17 +29,8 @@ const GAMES = [
     data: {
       title: 'The Age of Umbra',
       tagline: 'Shadows fall.',
-      hero: { id: 'h', src: '/_emdash/api/media/file/01AB.01CD.png' },
-      cover: { id: 'm', src: '/_emdash/api/media/file/01AB.LOGO.png' }
-    }
-  },
-  {
-    id: 'e1',
-    slug: 'arcs',
-    data: {
-      title: 'Arcs',
-      hero: { id: 'h2', src: '/_emdash/api/media/file/01AB.ARCS.png' },
-      cover: { id: 'm2', src: '/_emdash/api/media/file/01AB.BOX.png' }
+      hero: '/media/01AB.01CD.png',
+      cover: '/media/01AB.LOGO.png'
     }
   }
 ]
@@ -81,7 +72,6 @@ beforeEach(async () => {
   for (const table of [
     'campaign_members',
     'campaigns',
-    'games',
     'sign_in_sessions',
     'sign_in_accounts',
     'users',
@@ -100,22 +90,13 @@ beforeEach(async () => {
   }
   await env.DB.batch([
     env.DB.prepare(
-      "INSERT INTO games (id, name, category, staging) VALUES ('arcs', 'Arcs', 'board', 0)"
+      "INSERT INTO campaigns (id, name, kind, state, visibility) VALUES ('umbra', 'The Age of Umbra', 'run', 'RUNNING', 'public')"
     ),
     env.DB.prepare(
-      "INSERT INTO games (id, name, category, staging) VALUES ('test-ti', 'Test TI', 'board', 1)"
+      "INSERT INTO campaigns (id, name, kind, state, visibility) VALUES ('bare', 'Bare', 'run', 'RUNNING', 'public')"
     ),
     env.DB.prepare(
-      "INSERT INTO games (id, name, category, staging) VALUES ('ti', 'Twilight Imperium', 'board', 0)"
-    ),
-    env.DB.prepare(
-      "INSERT INTO campaigns (id, name, kind, state, visibility, staging) VALUES ('umbra', 'The Age of Umbra', 'run', 'RUNNING', 'public', 0)"
-    ),
-    env.DB.prepare(
-      "INSERT INTO campaigns (id, name, kind, state, visibility, staging) VALUES ('test-rpg', 'Test RPG', 'run', 'RUNNING', 'public', 1)"
-    ),
-    env.DB.prepare(
-      "INSERT INTO campaigns (id, name, kind, state, visibility, staging) VALUES ('secret', 'Secret table', 'run', 'RUNNING', 'members', 0)"
+      "INSERT INTO campaigns (id, name, kind, state, visibility) VALUES ('secret', 'Secret table', 'run', 'RUNNING', 'members')"
     )
   ])
 })
@@ -157,31 +138,15 @@ describe("a game's manifest", () => {
     })
   })
 
-  it("gives a board game one too, its icon cut from its hero, or Kith's icon with no hero", async () => {
-    const arcs = (await (await get('/games/arcs/manifest.webmanifest')).json()) as {
-      scope: string
-      icons: { src: string }[]
-    }
-    expect(arcs.scope).toBe('/games/arcs')
-    expect(arcs.icons.map(i => i.src)).toEqual([
-      '/media/01AB.ARCS.png/app-icon/192',
-      '/media/01AB.ARCS.png/app-icon/512'
-    ])
-    const ti = (await (await get('/games/ti/manifest.webmanifest')).json()) as {
-      icons: { src: string }[]
-    }
-    expect(ti.icons.map(i => i.src)).toEqual(['/icon-192.png', '/icon-512.png'])
-  })
-
-  it('has none for a test game, or a hidden one, except for whoever may see it', async () => {
+  it('has none for a hidden game, except for whoever may see it', async () => {
     const missing = await (await get('/games/nope/manifest.webmanifest')).json()
-    for (const slug of ['test-rpg', 'test-ti', 'secret']) {
+    for (const slug of ['secret']) {
       const res = await get(`/games/${slug}/manifest.webmanifest`, await as('1001'))
       expect(res.status).toBe(404)
       expect(await res.json()).toEqual(missing)
     }
     await makeGm(env, '1003')
-    for (const slug of ['test-rpg', 'test-ti']) {
+    for (const slug of ['secret']) {
       expect((await get(`/games/${slug}/manifest.webmanifest`, await as('1003'))).status).toBe(200)
     }
   })
@@ -206,11 +171,11 @@ describe("a game's pages", () => {
     }
   })
 
-  it('say nothing of a test game to anyone who may not see it', async () => {
-    const html = await (await get('/games/test-rpg', await as('1001'))).text()
+  it('say nothing of a hidden game to anyone who may not see it', async () => {
+    const html = await (await get('/games/secret', await as('1001'))).text()
     expect(html).toContain('<div id="root">')
     expect(html).not.toContain('manifest')
-    expect(html).not.toContain('Test RPG')
+    expect(html).not.toContain('Secret table')
   })
 })
 
@@ -270,23 +235,23 @@ describe("a game's link preview", () => {
   })
 
   it('wears the plain Kith.town card for a game with no art', async () => {
-    const tags = meta(await (await get('/games/ti')).text())
-    expect(tags['og:title']).toBe('Twilight Imperium')
+    const tags = meta(await (await get('/games/bare')).text())
+    expect(tags['og:title']).toBe('Bare')
     expect(tags['og:image']).toBe('https://kith.test/og-campaign.png')
     // No words of its own: nothing, rather than Kith's.
     expect(tags['og:description']).toBeUndefined()
   })
 
-  it('is the public card whoever pastes the link: a test or members-only game unfurls as Kith', async () => {
+  it('is the public card whoever pastes the link: a members-only game unfurls as Kith', async () => {
     await makeGm(env, '1003')
-    for (const slug of ['test-rpg', 'test-ti', 'secret', 'nope']) {
+    for (const slug of ['secret', 'nope']) {
       const html = await (await get(`/games/${slug}`, await as('1003'))).text()
       const tags = meta(html)
       expect(tags['og:title']).toBe('Kith.town: scheduling for tabletop campaigns')
       expect(tags['og:image']).toBe('https://kith.town/og.png')
       // (The organiser's own <title> and home-screen name are theirs; a crawler never carries their cookie.)
       const preview = Object.entries(tags).filter(([k]) => /^(og:|twitter:|description$)/.test(k))
-      expect(JSON.stringify(preview)).not.toMatch(/Test|Secret/)
+      expect(JSON.stringify(preview)).not.toMatch(/Secret/)
     }
   })
 

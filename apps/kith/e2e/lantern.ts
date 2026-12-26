@@ -123,7 +123,6 @@ export const plan = (sessions: object[], calledOff: object[] = []) => ({
   discordRoleId: null,
   discordVoiceChannelId: null,
   channelUrl: null,
-  staging: false,
   runsCircle: false,
   games: [],
   regular: { made: [], others: [], off: [], highest: 0, byHand: [] },

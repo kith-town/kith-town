@@ -21,12 +21,8 @@ const ORGANISER_ROLE = 'role-organiser'
 
 const DATES = '2026-10-01 19:00\n2026-10-08 19:00'
 
-async function game(id: string, name: string, minPlayers: number | null) {
-  await db(env).insert(schema.games).values({ id, name, minPlayers, maxPlayers: 6 })
-}
-
 const campaign = (id: string, state: 'FORMING' | 'RUNNING') =>
-  addCampaign(id, { name: id, gameId: 'blades', state, circleId: FIRST_CIRCLE_ID })
+  addCampaign(id, { name: id, state, circleId: FIRST_CIRCLE_ID })
 
 function polls() {
   return db(env).select().from(schema.datePolls).all()
@@ -54,7 +50,6 @@ beforeEach(async () => {
     'jobs',
     'sessions',
     'campaigns',
-    'games',
     'users',
     'settings',
     'circle_settings'
@@ -70,18 +65,14 @@ beforeEach(async () => {
 
 describe('a poll with no session', () => {
   it('is refused when it names no campaign', async () => {
-    await game('blades', 'Blades in the Dark', 3)
-    expect(await openPollFromConsole(env, { gameId: 'blades', dates: DATES }, 'ada')).toMatchObject(
-      {
-        ok: false,
-        status: 400
-      }
-    )
+    expect(await openPollFromConsole(env, { dates: DATES }, 'ada')).toMatchObject({
+      ok: false,
+      status: 400
+    })
     expect(await polls()).toEqual([])
   })
 
   it('is refused for a campaign that is already running', async () => {
-    await game('blades', 'Blades in the Dark', 3)
     await campaign('umbra', 'RUNNING')
     expect(
       await openPollFromConsole(env, { campaignId: 'umbra', dates: DATES }, 'ada')
@@ -93,21 +84,17 @@ describe('a poll with no session', () => {
   })
 
   it('opens for a forming campaign, which is looking for its slot', async () => {
-    await game('blades', 'Blades in the Dark', 3)
     await campaign('umbra', 'FORMING')
     expect(
-      await openPollFromConsole(env, { campaignId: 'umbra', gameId: 'blades', dates: DATES }, 'ada')
+      await openPollFromConsole(env, { campaignId: 'umbra', dates: DATES }, 'ada')
     ).toMatchObject({ ok: true })
     expect((await polls())[0]).toMatchObject({
       campaignId: 'umbra',
-      targetSessionId: null,
-      winRule: 'min_players',
-      winThreshold: 3
+      targetSessionId: null
     })
   })
 
   it('is refused without dates', async () => {
-    await game('blades', 'Blades in the Dark', 3)
     await campaign('umbra', 'FORMING')
     expect(await openPollFromConsole(env, { campaignId: 'umbra' }, 'ada')).toMatchObject({
       ok: false,
@@ -116,7 +103,6 @@ describe('a poll with no session', () => {
   })
 
   it('refuses a rule Kith does not have', async () => {
-    await game('blades', 'Blades in the Dark', 3)
     await campaign('umbra', 'FORMING')
     expect(
       await openPollFromConsole(env, { campaignId: 'umbra', dates: DATES, winRule: 'vibes' }, 'ada')

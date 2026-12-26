@@ -14,7 +14,6 @@ import { type GameRef, gameNamed, pressStopSign, type StopSignOutcome } from '..
 import { gmsOf, isIn, liftStopSign, type StopNow, stopNow, tellSites } from '../hub/stop-now.ts'
 import { canAct } from '../hub/visibility.ts'
 import type { PersonId } from '../people.ts'
-import { siteVisibility } from '../projection/staging.ts'
 import { MAX_CHOICES } from './whos-in.ts'
 
 /**
@@ -57,14 +56,14 @@ async function mayPress(
   id: string
 ): Promise<boolean | undefined> {
   const row = await db(env)
-    .select({ visibility: schema.campaigns.visibility, staging: schema.campaigns.staging })
+    .select({ visibility: schema.campaigns.visibility })
     .from(schema.campaigns)
     .where(and(eq(schema.campaigns.id, id), isNull(schema.campaigns.offAt)))
     .get()
   if (!row) return false
   const game = await gameOf(env, id)
   // One hidden from its players is its GM's alone, as on the site.
-  if (siteVisibility(row.visibility, row.staging) === 'organisers')
+  if (row.visibility === 'organisers')
     return canAct(env, person, { circleId: game.circleId, campaignId: id })
   if (await isIn(env, game, person)) return true
   const { guild_id: guildId, member } = interaction
@@ -73,7 +72,7 @@ async function mayPress(
 }
 
 const gameOf = async (env: Env, id: string): Promise<GameRef> => ({
-  ...(await gameNamed(env, 'campaign', id)),
+  ...(await gameNamed(env, id)),
   id
 })
 

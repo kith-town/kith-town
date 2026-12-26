@@ -60,7 +60,6 @@ async function wipe() {
     'sessions',
     'campaign_members',
     'campaigns',
-    'games',
     'audit_log',
     'circle_settings',
     'circle_organisers'
@@ -149,11 +148,11 @@ describe('moving a campaign to another circle', () => {
     expect(((await res.json()) as { circleId: string }).circleId).toBe(mech)
     expect(
       await env.DB.prepare(
-        'SELECT circle_id, discord_channel_id, discord_role_id, game_id FROM campaigns WHERE id = ?'
+        'SELECT circle_id, discord_channel_id, discord_role_id FROM campaigns WHERE id = ?'
       )
         .bind(id)
         .first()
-    ).toEqual({ circle_id: mech, discord_channel_id: null, discord_role_id: null, game_id: null })
+    ).toEqual({ circle_id: mech, discord_channel_id: null, discord_role_id: null })
     const audit = await env.DB.prepare(
       "SELECT detail FROM audit_log WHERE action = 'campaign.move' AND target_id = ?"
     )
@@ -201,13 +200,6 @@ describe('moving a campaign to another circle', () => {
       .run()
     expect((await move(id, mech)).status).toBe(409)
     await env.DB.prepare("DELETE FROM campaign_members WHERE user_id = '1002'").run()
-    await env.DB.prepare(
-      "INSERT INTO interest_claims (id, target_type, target_id, username) VALUES ('ic-1', 'campaign_forming', ?, 'grace')"
-    )
-      .bind(id)
-      .run()
-    expect((await move(id, mech)).status).toBe(409)
-    await env.DB.prepare("DELETE FROM interest_claims WHERE id = 'ic-1'").run()
     expect((await move(id, mech)).status).toBe(200)
     // The old circle's Changes keep a line saying it left.
     const left = await env.DB.prepare(
@@ -248,25 +240,16 @@ describe('moving a campaign to another circle', () => {
       ).bind(id),
       env.DB.prepare(
         "INSERT INTO sessions (id, kind, campaign_id, starts_at, ends_at) VALUES ('s-9', 'campaign_session', ?, 2000000000, 2000010000)"
-      ).bind(id),
-      // Its length was its game's, and its clock its circle's.
-      env.DB.prepare(
-        "INSERT INTO games (id, name, circle_id, default_duration_minutes) VALUES ('g-9', 'Mechs', ?, 180)"
-      ).bind(mine),
-      env.DB.prepare("UPDATE campaigns SET game_id = 'g-9' WHERE id = ?").bind(id)
+      ).bind(id)
     ])
     await setSetting(testEnv(), SETTING_KEYS.timezone, 'America/New_York', mech)
     await setSetting(testEnv(), SETTING_KEYS.dayOfHour, 18, mech)
     await env.DB.prepare('DELETE FROM jobs').run()
     expect((await move(id, mech)).status).toBe(200)
-    const moved = await env.DB.prepare(
-      'SELECT game_id, duration_minutes, timezone, day_of_hour FROM campaigns WHERE id = ?'
-    )
+    const moved = await env.DB.prepare('SELECT timezone, day_of_hour FROM campaigns WHERE id = ?')
       .bind(id)
       .first()
     expect(moved).toEqual({
-      game_id: null,
-      duration_minutes: 180,
       timezone: 'Europe/London',
       day_of_hour: 8
     })
@@ -308,27 +291,6 @@ describe('moving a campaign to another circle', () => {
     expect(back.results.map(row => row.person)).toEqual(['1007'])
   })
 
-  it('makes no test of one that has sessions or players, whatever circle it leaves', async () => {
-    const mine = await circle('My campaigns')
-    const tests = await circleOn('Tests', '777000000000000015')
-    const id = await table(mine, 'Salvage run')
-    await env.DB.batch([
-      env.DB.prepare('UPDATE circles SET staging = 1 WHERE id = ?').bind(tests),
-      env.DB.prepare(
-        "INSERT INTO sessions (id, kind, campaign_id, starts_at, ends_at) VALUES ('s-8', 'campaign_session', ?, 2000000000, 2000010000)"
-      ).bind(id)
-    ])
-    expect((await move(id, tests)).status).toBe(409)
-    await addPerson('1002', 'Grace')
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM sessions'),
-      env.DB.prepare(
-        "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, '1002', 'player')"
-      ).bind(id)
-    ])
-    expect((await move(id, tests)).status).toBe(409)
-  })
-
   it('refuses once it has a session, and a circle you do not run', async () => {
     const all = await circleOn('Every game', '777000000000000006')
     const mech = await circleOn('Mech crew', '777000000000000007')
@@ -347,15 +309,5 @@ describe('moving a campaign to another circle', () => {
       .bind(id)
       .first()
     expect(row).toEqual({ circle_id: all })
-  })
-
-  it('keeps a test campaign a test, wherever it goes', async () => {
-    const all = await circleOn('Every game', '777000000000000012')
-    const mech = await circleOn('Mech crew', '777000000000000013')
-    const id = await table(all, 'Salvage run')
-    await env.DB.prepare('UPDATE campaigns SET staging = 1 WHERE id = ?').bind(id).run()
-    expect((await move(id, mech)).status).toBe(200)
-    const row = await env.DB.prepare('SELECT staging FROM campaigns WHERE id = ?').bind(id).first()
-    expect(row).toEqual({ staging: 1 })
   })
 })

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from './api.ts'
 
-/** The game sites a table can be made on too. Mirrors `SITES` in src/sites.ts. */
+/** The game sites a table can be made on too. Mirrors `SITES` in src/sites/index.ts. */
 export const GAME_SITES = [
   { id: 'salvageunion', name: 'SalvageUnion.io', game: 'Salvage Union' },
   { id: 'duality-town', name: 'Duality.town', game: 'Daggerheart' }

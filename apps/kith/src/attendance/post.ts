@@ -38,7 +38,7 @@ export async function postAttendancePost(env: Env, sessionId: string): Promise<s
 
   // A campaign session's post is the message its thread hangs off, so it goes
   // in the channel — never into a thread, its own least of all.
-  const channelId = await channelOf(env, target)
+  const channelId = channelOf(target)
   if (!channelId) return undefined
 
   const ref = { surface: 'discord', kind: 'message', targetId: sessionId } as const

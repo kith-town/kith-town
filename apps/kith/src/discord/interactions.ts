@@ -12,8 +12,6 @@ import { intentClosed, takesIntent } from '../sessions/takes-intent.ts'
 import { adminUser, runnerOf } from './admin-dm.ts'
 import { channelOf } from '../attendance/thread.ts'
 import { loadProjectionTarget, sessionTitle, targetCircle } from '../projection/target.ts'
-import { circleOfGuild } from '../circles/index.ts'
-import { canAct } from '../hub/visibility.ts'
 import { loginLink } from '../console/link.ts'
 import { issueLoginToken } from '../console/cookies.ts'
 import { mayRecap, writeRecap } from '../logs/recap.ts'
@@ -234,7 +232,7 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
   if ('refused' in typed) return typed.refused
   const { dates } = typed
 
-  const channelId = await channelOf(env, target)
+  const channelId = channelOf(target)
   const opened = await openPoll(env, {
     actor: actor.user,
     targetSessionId: sessionId,
@@ -281,27 +279,6 @@ async function handleAutocomplete(interaction: Interaction, env: Env): Promise<J
     type: InteractionResponseType.APPLICATION_COMMAND_AUTOCOMPLETE_RESULT,
     data: { choices: choices.slice(0, MAX_CHOICES) }
   }
-}
-
-/**
- * Whether the person clicking may run `circleId`, the circle of the row they
- * are acting on (`canAct`): its GM, the owner. With no row, the circle whose
- * server the command came from; a server Kith has no circle for has no GM.
- */
-async function mayRunCircle(
-  env: Env,
-  interaction: Interaction,
-  circleId?: string,
-  campaignId?: string | null
-): Promise<boolean> {
-  const circle =
-    circleId ??
-    (interaction.guild_id ? (await circleOfGuild(env, interaction.guild_id))?.id : undefined)
-  if (!circle) return false
-  return canAct(env, (await whoActs(interaction, env))?.id, {
-    circleId: circle,
-    ...(campaignId ? { campaignId } : {})
-  })
 }
 
 const isStop = (name: string | undefined) => name === 'stop-sign' || name === 'x-card'

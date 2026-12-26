@@ -1,7 +1,8 @@
 import type { PersonId } from '../people.ts'
 import { lt } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { db, schema } from '../db/index.ts'
+import { db } from '../db/index.ts'
+import * as retired from '../db/retired-tables.ts'
 
 /** Every step on the way in, as one JSON line, so Workers Logs can be searched for `"funnel"`. */
 export type Step =
@@ -47,9 +48,9 @@ export async function pruneFunnel(env: Env, now = Math.floor(Date.now() / 1000))
   const before = now - KEEP_SECONDS
   const d = db(env)
   await d.batch([
-    d.delete(schema.funnelEvents).where(lt(schema.funnelEvents.at, before)),
+    d.delete(retired.funnelEvents).where(lt(retired.funnelEvents.at, before)),
     d
-      .delete(schema.pageViews)
-      .where(lt(schema.pageViews.day, new Date(before * 1000).toISOString().slice(0, 10)))
+      .delete(retired.pageViews)
+      .where(lt(retired.pageViews.day, new Date(before * 1000).toISOString().slice(0, 10)))
   ])
 }

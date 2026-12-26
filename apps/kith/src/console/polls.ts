@@ -3,13 +3,12 @@ import { eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { zoneById } from '../campaigns/clock.ts'
-import { SETTING_KEYS } from '../db/settings.ts'
 import { parseDates, type ParseResult } from '../polls/parse-dates.ts'
 import { openPoll } from '../polls/open.ts'
 import type { WinRule } from '../polls/win-rule.ts'
 import { YEAR_SECONDS } from '../sessions/add.ts'
-import { isStagingParent, campaignChannel, schedulingChannel } from '../projection/staging.ts'
 import { circleForPoll } from '../circles/index.ts'
+import { DEFAULT_DURATION_MINUTES } from '../campaigns/materialise.ts'
 
 /**
  * The console's way in to the same `openPoll` the modal uses.
@@ -24,7 +23,6 @@ export interface ConsolePollBody {
    * absent for a forming campaign's poll, which names its campaign instead.
    */
   targetSessionId?: unknown
-  gameId?: unknown
   campaignId?: unknown
   winRule?: unknown
   winThreshold?: unknown
@@ -45,9 +43,6 @@ const RULES = new Set<WinRule>([
   'organiser_picks'
 ])
 
-/** Four hours, when the game does not say and the form does not either. */
-const DEFAULT_DURATION_MINUTES = 240
-
 /** Why days picked with their hours can't be asked about, if they can't. */
 export function slotsRefused(slots: { startsAt: number; endsAt: number }[]): string | undefined {
   const now = Date.now() / 1000
@@ -65,7 +60,6 @@ export async function openPollFromConsole(
   body: ConsolePollBody,
   actorUserId: PersonId
 ): Promise<ConsolePollResult> {
-  const gameId = typeof body.gameId === 'string' ? body.gameId : undefined
   const winRule =
     typeof body.winRule === 'string' && RULES.has(body.winRule as WinRule)
       ? (body.winRule as WinRule)
@@ -81,15 +75,10 @@ export async function openPollFromConsole(
     return { ok: false, error: 'say which days might work, one per line', status: 400 }
   }
 
-  const game = gameId
-    ? await db(env).select().from(schema.games).where(eq(schema.games.id, gameId)).get()
-    : undefined
-
   // The poll's circle, found the way `openPoll` finds it.
   const circleId = await circleForPoll(
     env,
     typeof body.campaignId === 'string' ? body.campaignId : undefined,
-    gameId,
     typeof body.targetSessionId === 'string' ? body.targetSessionId : undefined
   )
   // A poll to move a session is its campaign's, whether or not the caller said so.
@@ -107,7 +96,6 @@ export async function openPollFromConsole(
   const timeZone = await zoneById(env, pollCampaignId, circleId)
   const minutes =
     (typeof body.durationMinutes === 'number' ? body.durationMinutes : undefined) ??
-    game?.defaultDurationMinutes ??
     DEFAULT_DURATION_MINUTES
 
   const wrong = slots && slotsRefused(slots)
@@ -137,28 +125,19 @@ export async function openPollFromConsole(
   if (!body.targetSessionId && parsed.dates.some(date => date.startsAt > furthest))
     return { ok: false, error: 'Pick days within a year from now.', status: 400 }
 
-  // A test campaign's or test game's poll goes to Staging, like its posts.
-  const staging = await isStagingParent(env, { campaignId: pollCampaignId, gameId })
-  // A campaign's poll, to move a session or to find its first day, goes in the
-  // campaign's own channel, or nowhere but Kith.town.
+  // In the campaign's own channel, or nowhere but Kith.town.
   const channelId = pollCampaignId
-    ? await campaignChannel(
-        env,
-        (
-          await db(env)
-            .select({ channelId: schema.campaigns.discordChannelId })
-            .from(schema.campaigns)
-            .where(eq(schema.campaigns.id, pollCampaignId))
-            .get()
-        )?.channelId,
-        staging,
-        circleId
-      )
-    : await schedulingChannel(env, staging, circleId)
+    ? ((
+        await db(env)
+          .select({ channelId: schema.campaigns.discordChannelId })
+          .from(schema.campaigns)
+          .where(eq(schema.campaigns.id, pollCampaignId))
+          .get()
+      )?.channelId ?? undefined)
+    : undefined
   const opened = await openPoll(env, {
     // Signed in, so Kith has a row for them already.
     actor: { person: actorUserId },
-    ...(gameId ? { gameId } : {}),
     ...(typeof body.campaignId === 'string' ? { campaignId: body.campaignId } : {}),
     ...(typeof body.targetSessionId === 'string' ? { targetSessionId: body.targetSessionId } : {}),
     ...(winRule ? { winRule } : {}),

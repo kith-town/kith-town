@@ -1,15 +1,9 @@
-import { resetSettings } from './reset-settings.ts'
+import { clearSetting, resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
-import {
-  SETTING_KEYS,
-  clearSetting,
-  getSetting,
-  requireGuildId,
-  setSetting
-} from '../src/db/settings.ts'
+import { SETTING_KEYS, requireGuildId, setSetting } from '../src/db/settings.ts'
 import { putSetting } from '../src/console/settings.ts'
 import {
   FIRST_CIRCLE_ID,
@@ -181,16 +175,14 @@ describe("a date poll's circle", () => {
       .onConflictDoNothing()
   })
 
-  it("is its campaign's circle, then its game's, then the first", async () => {
-    await db(env).insert(schema.games).values({ id: 'g-second', name: 'Game', circleId: 'second' })
+  it("is its campaign's circle, else the first", async () => {
     await db(env)
       .insert(schema.campaigns)
       .values({ id: 'c-second', name: 'Campaign', kind: 'run', circleId: 'second' })
 
     expect(await circleForPoll(env, 'c-second', undefined)).toBe('second')
-    expect(await circleForPoll(env, undefined, 'g-second')).toBe('second')
-    expect(await circleForPoll(env, 'c-missing', 'g-second')).toBe('second')
-    expect(await circleForPoll(env, undefined, undefined)).toBe(FIRST_CIRCLE_ID)
+    expect(await circleForPoll(env, 'c-missing')).toBe(FIRST_CIRCLE_ID)
+    expect(await circleForPoll(env, undefined)).toBe(FIRST_CIRCLE_ID)
   })
 
   it('is the circle of the session it moves, when it names no campaign', async () => {
@@ -208,15 +200,11 @@ describe("a date poll's circle", () => {
         endsAt: 2_000_003_600
       })
       .onConflictDoNothing()
-    expect(await circleForPoll(env, undefined, undefined, 's-moved')).toBe('second')
-    expect(await circleForPoll(env, undefined, undefined, 's-missing')).toBe(FIRST_CIRCLE_ID)
+    expect(await circleForPoll(env, undefined, 's-moved')).toBe('second')
+    expect(await circleForPoll(env, undefined, 's-missing')).toBe(FIRST_CIRCLE_ID)
   })
 
   it('is written on the poll when one is opened', async () => {
-    await db(env)
-      .insert(schema.games)
-      .values({ id: 'g-open', name: 'Game', circleId: 'second' })
-      .onConflictDoNothing()
     await db(env)
       .insert(schema.campaigns)
       .values({
@@ -224,14 +212,12 @@ describe("a date poll's circle", () => {
         name: 'Forming',
         kind: 'run',
         state: 'FORMING',
-        gameId: 'g-open',
         circleId: 'second'
       })
       .onConflictDoNothing()
     const result = await openPoll(env, {
       actor: clicker('opener'),
       campaignId: 'c-open',
-      gameId: 'g-open',
       channelId: 'chan',
       dates: [{ startsAt: 2_000_000_000, endsAt: 2_000_010_000, source: 'a day' }],
       now: new Date('2026-12-11T00:00:00Z')
@@ -240,7 +226,7 @@ describe("a date poll's circle", () => {
     const poll = await db(env)
       .select()
       .from(schema.datePolls)
-      .where(eq(schema.datePolls.gameId, 'g-open'))
+      .where(eq(schema.datePolls.campaignId, 'c-open'))
       .get()
     expect(poll?.circleId).toBe('second')
   })
@@ -261,8 +247,6 @@ describe("a row reads its own circle's settings", () => {
     await setSetting(env, SETTING_KEYS.guildId, 'g-second', 'second')
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'first-scheduling', FIRST_CIRCLE_ID)
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'second-scheduling', 'second')
-    await setSetting(env, SETTING_KEYS.stagingChannelId, 'first-staging', FIRST_CIRCLE_ID)
-    await setSetting(env, SETTING_KEYS.stagingChannelId, 'second-staging', 'second')
     await db(env)
       .insert(schema.campaigns)
       .values({ id: 'c-two', name: 'Two', kind: 'run', circleId: 'second' })
@@ -280,16 +264,13 @@ describe("a row reads its own circle's settings", () => {
   it("reads a second circle's session from its own server, and posts it in no shared channel", async () => {
     const target = (await loadProjectionTarget(env, 's-two'))!
     expect(targetCircle(target)).toBe('second')
-    expect(await channelOf(env, target)).toBeUndefined()
-    expect(await channelOf(env, { campaign: { ...target.campaign!, staging: 1 } })).toBe(
-      'second-staging'
-    )
+    expect(channelOf(target)).toBeUndefined()
     expect(await requireGuildId(env, targetCircle(target))).toBe('g-second')
     expect(await circleOfSession(env, 's-two')).toBe('second')
   })
 
   it("counts a row that names no circle yet as the first circle's", async () => {
-    // A raw SQL insert, as `seed-sql` makes: no circle until p9/6.
+    // A raw SQL insert: no circle until p9/6.
     await env.DB.prepare(
       "INSERT INTO campaigns (id, name, kind) VALUES ('c-none', 'None', 'run')"
     ).run()
@@ -305,8 +286,5 @@ describe("a row reads its own circle's settings", () => {
     const target = (await loadProjectionTarget(env, 's-none'))!
     expect(target.campaign?.circleId).toBeNull()
     expect(targetCircle(target)).toBe(FIRST_CIRCLE_ID)
-    expect(await channelOf(env, { campaign: { ...target.campaign!, staging: 1 } })).toBe(
-      'first-staging'
-    )
   })
 })

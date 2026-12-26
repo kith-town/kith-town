@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from '@tanstack/react-router'
-import { useTableEdits, type Table as TableData, type Visibility } from '../api.ts'
+import { useTableEdits, type TableLink, type Visibility } from '../api.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { Removable } from '../components/Removable.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
@@ -38,14 +38,11 @@ const LINK_KIND: Record<string, string> = {
 export function LinkRow({
   link,
   canEdit,
-  removable = canEdit,
   kind,
   id
 }: {
-  link: TableData['links'][number]
+  link: TableLink
   canEdit: boolean
-  /** False for a link kept in the words table: it can't be removed on the site yet. */
-  removable?: boolean
   kind: string
   id: string
 }) {
@@ -68,7 +65,7 @@ export function LinkRow({
   )
   return (
     <div className="link-row">
-      {canEdit && removable ? (
+      {canEdit ? (
         <Removable name={link.label} remove={() => edits.removeLink.mutateAsync(link.id)}>
           {words}
         </Removable>

@@ -1,6 +1,4 @@
 import type { Env } from '../env.ts'
-import { catalogWords } from '../cms/content.ts'
-import { catalog } from './catalog.ts'
 import { mediaKeyOf } from './game-app.ts'
 import { listingFor } from './listings.ts'
 import { ANONYMOUS } from './visibility.ts'
@@ -13,7 +11,7 @@ import { db, schema } from '../db/index.ts'
  *
  * A preview is shown to everybody in the room the link lands in, whoever
  * pasted it, so it is always read as a stranger would see the game: never as
- * the person asking for the page. A test game (staging) or a members-only one
+ * the person asking for the page. A members-only one
  * has no card at all, and its link unfurls as Kith itself, exactly as one to a
  * game that is not there.
  */
@@ -28,38 +26,26 @@ export interface SocialCard {
 /** About what Discord shows before it cuts a description off. */
 export const DESCRIPTION_MAX = 200
 
-/** The same two kinds of game that have a home base (src/hub/home-base.ts), and only the public ones. */
+/** Only for a public one. */
 export async function socialCard(env: Env, slug: string): Promise<SocialCard | undefined> {
   const campaign = await listingFor(env, 'campaign', slug, ANONYMOUS)
-  if (campaign) {
-    return {
-      slug,
-      title: campaign.name,
-      description: describe(campaign.tagline, campaign.pitch),
-      image: imageOf(campaign.heroUrl ?? campaign.logoUrl)
-    }
+  if (!campaign) return undefined
+  return {
+    slug,
+    title: campaign.name,
+    description: describe(campaign.tagline, campaign.pitch),
+    image: imageOf(campaign.heroUrl ?? campaign.logoUrl)
   }
-  const game = (await catalog(env, ANONYMOUS)).find(g => g.id === slug && g.category === 'board')
-  if (game) {
-    const words = await catalogWords(env, slug)
-    return {
-      slug,
-      title: game.name,
-      description: describe(game.summary, words?.pitch || null),
-      image: imageOf(words?.heroUrl ?? game.coverUrl)
-    }
-  }
-  return undefined
 }
 
-/** A circle's public page (`/c/<slug>`): its name, as anybody may read it there. A test circle has none. */
+/** A circle's public page (`/c/<slug>`): its name, as anybody may read it there. */
 export async function circleCard(env: Env, slug: string): Promise<SocialCard | undefined> {
   const circle = await db(env)
-    .select({ name: schema.circles.name, staging: schema.circles.staging })
+    .select({ name: schema.circles.name })
     .from(schema.circles)
     .where(eq(schema.circles.slug, slug))
     .get()
-  if (!circle || circle.staging === 1) return undefined
+  if (!circle) return undefined
   return {
     slug,
     title: circle.name,

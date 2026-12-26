@@ -1,6 +1,4 @@
-import { sendCopies } from '../campaign-copy.ts'
-import { tellRenames } from '../site-changed.ts'
-import { tellSites } from '../site-shown.ts'
+import { sendCopies } from '../sites/copies.ts'
 import { tellStops } from '../hub/stop-now.ts'
 import { settleCampaigns } from '../privacy/switch-off.ts'
 import type { Env } from '../env.ts'
@@ -9,7 +7,7 @@ import { endBreaks } from '../campaigns/break.ts'
 import { beginRegular } from '../campaigns/begin.ts'
 import { materialiseHorizon } from '../campaigns/materialise.ts'
 import { reconcileDiscordEvents } from '../discord/reconcile.ts'
-import { sweepBackports } from '../backport.ts'
+import { sweepBackports } from '../sites/backport.ts'
 import { sweepFeedback } from '../feedback.ts'
 import { tellMissingCopy } from '../obs/copies-alert.ts'
 
@@ -47,16 +45,6 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
           await tellStops(env, new Date(event.scheduledTime))
         } catch (error) {
           console.error('stop signs: sites not told', error)
-        }
-        try {
-          await tellSites(env, new Date(event.scheduledTime))
-        } catch (error) {
-          console.error('site-shown: sites not told', error)
-        }
-        try {
-          await tellRenames(env, new Date(event.scheduledTime))
-        } catch (error) {
-          console.error('site-changed: sites not told', error)
         }
         try {
           await sendCopies(env, new Date(event.scheduledTime))
@@ -113,7 +101,7 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
 
       case 'backports':
         // Game-site campaigns brought onto Kith whose GM signed in while their
-        // site was away (src/backport.ts). Hourly, apart from the other ticks.
+        // site was away (src/sites/backport.ts). Hourly, apart from the other ticks.
         await sweepBackports(env, new Date(event.scheduledTime))
         break
 

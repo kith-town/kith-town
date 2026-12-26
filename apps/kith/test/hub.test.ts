@@ -1,5 +1,4 @@
 import { env } from 'cloudflare:test'
-import { SITE_COPY } from '../src/site-copy.ts'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
@@ -31,6 +30,10 @@ const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
 let roles: Record<string, string[]> = {}
 
+const HOLLOWMERE = {
+  games: [{ slug: 'hollowmere', data: { tagline: 'Fog on the water.', system: 'Daggerheart' } }]
+}
+
 beforeEach(async () => {
   roles = {}
   globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -46,9 +49,7 @@ beforeEach(async () => {
     'join_requests',
     'campaign_members',
     'sessions',
-    'game_days',
     'campaigns',
-    'games',
     'audit_log',
     'sign_in_sessions',
     'sign_in_accounts',
@@ -66,38 +67,18 @@ beforeEach(async () => {
   await addPerson('1003', 'Rowan')
 
   await db(env)
-    .insert(schema.games)
-    .values([
-      { id: 'daggerheart', name: 'Daggerheart', maxPlayers: 5 },
-      { id: 'arcs', name: 'Arcs', category: 'board', maxPlayers: 4 }
-    ])
-  await db(env)
     .insert(schema.campaigns)
     .values([
       {
         id: 'hollowmere',
         name: 'Hollowmere',
         kind: 'run',
-        gameId: 'daggerheart',
         capacity: 1,
-        visibility: 'public',
-        tagline: 'Fog on the water.'
+        visibility: 'public'
       },
-      { id: 'secret', name: 'Secret campaign', kind: 'run', gameId: 'daggerheart' }
+      { id: 'secret', name: 'Secret campaign', kind: 'run' }
     ])
-  await db(env)
-    .insert(schema.gameDays)
-    .values({
-      id: 'arcs-afternoon',
-      kind: 'single',
-      gameId: 'arcs',
-      title: 'Arcs afternoon',
-      state: 'SEATING',
-      startsAt: later,
-      endsAt: later + 4 * 3600,
-      capacity: 2,
-      visibility: 'public'
-    })
+  await setWords(HOLLOWMERE)
 })
 
 describe('the visibility rule', () => {
@@ -182,16 +163,6 @@ describe('reading the hub', () => {
       taken: 0,
       open: true
     })
-  })
-
-  it('serves the catalog to anybody', async () => {
-    const { games } = (await (await call('GET', '/api/v1/games')).json()) as {
-      games: { id: string; category: string }[]
-    }
-    expect(games).toMatchObject([
-      { id: 'arcs', category: 'board' },
-      { id: 'daggerheart', category: 'ttrpg' }
-    ])
   })
 })
 
@@ -288,6 +259,10 @@ describe('when a campaign says it meets', () => {
 })
 
 describe('saying in or out from the site', () => {
+  const HOLLOWMERE = {
+    games: [{ slug: 'hollowmere', data: { tagline: 'Fog on the water.', system: 'Daggerheart' } }]
+  }
+
   beforeEach(async () => {
     await db(env)
       .update(schema.campaigns)
@@ -374,6 +349,10 @@ describe('what your campaigns have played', () => {
   const now = Math.floor(Date.now() / 1000)
   const read = async (who: string | null, from: number, to: number) =>
     call('GET', `/api/v1/agenda/past?from=${from}&to=${to}`, who ? await as(who) : undefined)
+
+  const HOLLOWMERE = {
+    games: [{ slug: 'hollowmere', data: { tagline: 'Fog on the water.', system: 'Daggerheart' } }]
+  }
 
   beforeEach(async () => {
     await db(env)
@@ -515,7 +494,7 @@ describe("each game's home base", () => {
     expect(home.upcoming.map(r => r.sessionId)).toEqual(['s1'])
   })
 
-  it("takes a game's words, characters and sheets from its words", async () => {
+  it("takes a campaign's words from its words entry", async () => {
     await runHollowmere()
     await setWords({
       games: [
@@ -525,31 +504,8 @@ describe("each game's home base", () => {
             title: 'Hollowmere',
             tagline: 'From the CMS',
             system: 'Daggerheart',
-            cover: { id: 'm', src: '/_emdash/api/media/file/01AB.01CD.png' },
-            pitch: [{ _type: 'block', style: 'normal', children: [{ text: 'Fog on the moor.' }] }]
-          }
-        }
-      ],
-      characters: [
-        {
-          slug: 'c',
-          data: {
-            name: 'Vess',
-            game: 'hollowmere',
-            player: 'ada',
-            sheet: 'https://sheets.example/vess'
-          }
-        }
-      ],
-      links: [
-        {
-          slug: 'l',
-          data: {
-            label: 'Foundry',
-            url: 'https://vtt.example',
-            game: 'hollowmere',
-            kind: 'vtt',
-            visibility: 'public'
+            cover: '/media/01AB.01CD.png',
+            pitch: 'Fog on the moor.'
           }
         }
       ]
@@ -566,23 +522,6 @@ describe("each game's home base", () => {
         games: { slug: string; pitch: string | null }[]
       }
       expect(games.find(g => g.slug === 'hollowmere')?.pitch).toBe('Fog on the moor.')
-      expect(home.roster?.[1]).toMatchObject({
-        character: 'Vess',
-        sheetUrl: 'https://sheets.example/vess'
-      })
-      expect(home.links?.map(l => l.label)).toContain('Foundry')
-    } finally {
-      await setWords(null)
-    }
-  })
-
-  it("serves the site's own copy from its code, whatever the words campaign holds", async () => {
-    await setWords({ sections: [{ slug: 'home', data: { title: 'An old EmDash heading' } }] })
-    try {
-      const { copy } = (await (await call('GET', '/api/v1/copy')).json()) as {
-        copy: Record<string, unknown>
-      }
-      expect(copy).toEqual(SITE_COPY)
     } finally {
       await setWords(null)
     }
@@ -860,38 +799,6 @@ describe('a player writing their own character', () => {
     })
   })
 
-  it('wins over a character written in the words once the player has written theirs', async () => {
-    await runHollowmere()
-    await setWords({
-      characters: [
-        {
-          slug: 'c',
-          data: {
-            name: 'From the CMS',
-            game: 'hollowmere',
-            player: 'ada',
-            sheet: 'https://cms.example/sheet'
-          }
-        }
-      ]
-    })
-    try {
-      const ada = await as('1001')
-      expect((await roster(ada))[1]).toMatchObject({
-        character: 'From the CMS',
-        sheetUrl: 'https://cms.example/sheet'
-      })
-      // The sheet is optional, and an empty one clears the CMS's link too.
-      expect((await put(ada, { name: 'Vess', sheetUrl: '' })).status).toBe(200)
-      expect((await roster(ada))[1]).toMatchObject({
-        character: 'Vess',
-        sheetUrl: null
-      })
-    } finally {
-      await setWords(null)
-    }
-  })
-
   it('needs a name and a real link', async () => {
     await runHollowmere()
     const ada = await as('1001')
@@ -924,7 +831,6 @@ describe("each game's calendar", () => {
     expect(text).toContain('BEGIN:VCALENDAR')
     expect(text).not.toContain('BEGIN:VEVENT')
     expect((await call('GET', '/ics/nope/game/arcs.ics')).status).toBe(404)
-    expect((await call('GET', '/ics/t-1001/game/nope.ics')).status).toBe(404)
   })
 
   it("gives a public campaign's feed to anyone signed in, and a members-only one to its roster only", async () => {
@@ -971,16 +877,13 @@ describe('the public campaigns feed', () => {
           id: 'ember',
           name: 'Ember',
           kind: 'run',
-          gameId: 'daggerheart',
           state: 'RUNNING',
-          visibility: 'public',
-          heroUrl: 'https://art.example/ember.jpg'
+          visibility: 'public'
         },
         {
           id: 'done',
           name: 'Done',
           kind: 'run',
-          gameId: 'daggerheart',
           state: 'CONCLUDED',
           visibility: 'public'
         },
@@ -988,20 +891,16 @@ describe('the public campaigns feed', () => {
           id: 'resting',
           name: 'Resting',
           kind: 'run',
-          gameId: 'daggerheart',
           state: 'HIATUS',
           visibility: 'public'
-        },
-        {
-          id: 'test-run',
-          name: 'Test run',
-          kind: 'run',
-          gameId: 'daggerheart',
-          state: 'RUNNING',
-          visibility: 'public',
-          staging: 1
         }
       ])
+    await setWords({
+      games: [
+        ...HOLLOWMERE.games,
+        { slug: 'ember', data: { hero: 'https://art.example/ember.jpg', system: 'Daggerheart' } }
+      ]
+    })
     await db(env)
       .insert(schema.campaignMembers)
       .values([
@@ -1127,6 +1026,10 @@ describe("the site's views under /api/v1", () => {
     return { status: res.status, json: (await res.json()) as Record<string, unknown> }
   }
 
+  const HOLLOWMERE = {
+    games: [{ slug: 'hollowmere', data: { tagline: 'Fog on the water.', system: 'Daggerheart' } }]
+  }
+
   beforeEach(async () => {
     await db(env)
       .insert(schema.campaignMembers)
@@ -1143,61 +1046,10 @@ describe("the site's views under /api/v1", () => {
     await db(env)
       .insert(schema.attendance)
       .values({ sessionId: 's1', userId: '1001', intent: 'out' })
-    await setWords({
-      games: [
-        {
-          slug: 'hollowmere',
-          data: {
-            title: 'Hollowmere',
-            tagline: 'From the CMS',
-            system: 'Daggerheart',
-            pitch: [{ _type: 'block', style: 'normal', children: [{ text: 'Fog.' }] }]
-          }
-        }
-      ],
-      characters: [
-        {
-          slug: 'c',
-          data: {
-            name: 'Vess',
-            game: 'hollowmere',
-            player: 'ada',
-            sheet: 'https://sheets.example/vess'
-          }
-        }
-      ],
-      links: [
-        {
-          slug: 'l',
-          data: {
-            label: 'Foundry',
-            url: 'https://vtt.example',
-            game: 'hollowmere',
-            kind: 'vtt',
-            visibility: 'public'
-          }
-        }
-      ],
-      sections: [
-        {
-          slug: 'home',
-          data: {
-            title: 'Every game we run',
-            kicker: 'Kith',
-            body: [{ _type: 'block', style: 'normal', children: [{ text: 'Pull up a chair.' }] }]
-          }
-        }
-      ]
-    })
   })
 
   afterEach(async () => {
     await setWords(null)
-  })
-
-  it("serves the site's copy", async () => {
-    const copy = (await body('/api/v1/copy')) as { json: { copy: Record<string, unknown> } }
-    expect(copy.json.copy.home).toMatchObject({ title: SITE_COPY.home.title })
   })
 
   it('never hands a renewed session to a response any cache may keep', async () => {
@@ -1429,6 +1281,10 @@ describe("the site's writes under /api/v1", () => {
 })
 
 describe("the hub, with every circle's campaigns (phase 14)", () => {
+  const HOLLOWMERE = {
+    games: [{ slug: 'hollowmere', data: { tagline: 'Fog on the water.', system: 'Daggerheart' } }]
+  }
+
   beforeEach(async () => {
     await env.DB.prepare('DELETE FROM circle_visits').run()
     await env.DB.prepare(`DELETE FROM circles WHERE id <> '${FIRST_CIRCLE_ID}'`).run()
@@ -1442,7 +1298,6 @@ describe("the hub, with every circle's campaigns (phase 14)", () => {
           id: 'den-open',
           name: 'Den open campaign',
           kind: 'run',
-          gameId: 'daggerheart',
           visibility: 'public',
           circleId: 'den'
         },
@@ -1450,17 +1305,7 @@ describe("the hub, with every circle's campaigns (phase 14)", () => {
           id: 'den-quiet',
           name: 'Den quiet campaign',
           kind: 'run',
-          gameId: 'daggerheart',
           visibility: 'organisers',
-          circleId: 'den'
-        },
-        {
-          id: 'den-trial',
-          name: 'Den trial',
-          kind: 'run',
-          gameId: 'daggerheart',
-          visibility: 'public',
-          staging: 1,
           circleId: 'den'
         }
       ])
@@ -1489,9 +1334,9 @@ describe("the hub, with every circle's campaigns (phase 14)", () => {
     expect(listings.find(l => l.id === 'hollowmere')?.circle.id).toBe(FIRST_CIRCLE_ID)
   })
 
-  it("shows a circle's hidden and test campaigns to whoever runs it, and to nobody else", async () => {
+  it("shows a circle's hidden campaigns to whoever runs it, and to nobody else", async () => {
     const owner = (await ids(await as('1002'))).map(l => l.id)
-    expect(owner).toEqual(expect.arrayContaining(['den-open', 'den-quiet', 'den-trial']))
+    expect(owner).toEqual(expect.arrayContaining(['den-open', 'den-quiet']))
     expect(owner).not.toContain('secret')
 
     // Running Kith's own circle is nobody special in another's.
@@ -1499,32 +1344,14 @@ describe("the hub, with every circle's campaigns (phase 14)", () => {
     const homeOrganiser = (await ids(await as('1003'))).map(l => l.id)
     expect(homeOrganiser).toContain('secret')
     expect(homeOrganiser).not.toContain('den-quiet')
-    expect(homeOrganiser).not.toContain('den-trial')
-  })
-
-  it("lets only the campaign's own circle edit it from its page", async () => {
-    const table = async (cookie: string) =>
-      (
-        (await (await call('GET', '/api/v1/tables/campaign/den-open', cookie)).json()) as {
-          canEdit: boolean
-        }
-      ).canEdit
-    expect(await table(await as('1002'))).toBe(true)
-    await makeGm(env, '1003')
-    expect(await table(await as('1003'))).toBe(false)
   })
 
   it('lets its GM add a link, as whoever runs its circle can', async () => {
     const gm = await as('1003')
     const at = '/api/v1/tables/campaign/den-open'
-    const canEdit = async () =>
-      ((await (await call('GET', at, gm)).json()) as { canEdit: boolean }).canEdit
-    expect(await canEdit()).toBe(false)
     await db(env)
       .insert(schema.campaignMembers)
       .values({ campaignId: 'den-open', userId: '1003', role: 'gm' })
-    expect(await canEdit()).toBe(true)
-
     const link = (cookie: string, visibility: string) =>
       call('POST', `${at}/links`, cookie, {
         label: 'Map',

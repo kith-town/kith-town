@@ -37,7 +37,7 @@ export async function tellKithOnce(env: Env, about: Omit<Notice, 'circleId'>): P
 
 /**
  * Tells whoever runs a circle that something broke, once per
- * `targetId`/`label`: by DM, or in the approvals channel (else Staging) when
+ * `targetId`/`label`: by DM, or in the approvals channel when
  * nobody is named in Settings or their DMs are closed.
  */
 export async function tellAdminOnce(
@@ -49,9 +49,7 @@ export async function tellAdminOnce(
     ? await dmOnce(env, { to: admin, targetId, label, payload, circleId })
     : { outcome: 'closed' as const }
   if (sent.outcome !== 'closed') return
-  const channelId =
-    (await getSetting<string>(env, SETTING_KEYS.approvalsChannelId, circleId)) ??
-    (await getSetting<string>(env, SETTING_KEYS.stagingChannelId, circleId))
+  const channelId = await getSetting<string>(env, SETTING_KEYS.approvalsChannelId, circleId)
   if (channelId) await postOnce(env, channelId, { targetId, label, payload, circleId })
 }
 

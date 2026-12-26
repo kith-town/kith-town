@@ -181,9 +181,7 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
     // Their DMs are closed to the bot. Ask in the organisers' own channel
     // instead, naming them; never in front of the table. The buttons answer to
     // the GM alone either way.
-    const channelId =
-      (await getSetting<string>(env, SETTING_KEYS.approvalsChannelId, circleId)) ??
-      (await getSetting<string>(env, SETTING_KEYS.stagingChannelId, circleId))
+    const channelId = await getSetting<string>(env, SETTING_KEYS.approvalsChannelId, circleId)
     // Nor there: it waits in their Inbox, as for a GM without Discord.
     if (!channelId) return askInInbox(env, ref, target, out)
     try {

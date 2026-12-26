@@ -67,7 +67,7 @@ export async function anchorFrom(
 
   // The hours people voted on are the hours it keeps.
   const minutes = Math.round((date.endsAt - date.startsAt) / 60)
-  const own = minutes === (await usualMinutes(env, campaign)) ? {} : { durationMinutes: minutes }
+  const own = minutes === usualMinutes(campaign) ? {} : { durationMinutes: minutes }
   await db(env)
     .update(schema.campaigns)
     .set({ recurrenceAnchor: date.startsAt, ...own, updatedAt: sql`(unixepoch())` })

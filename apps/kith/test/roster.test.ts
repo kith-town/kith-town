@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
-import { isExhausted, remainingSessions, rosterOf } from '../src/campaigns/roster.ts'
+import { remainingSessions, rosterOf } from '../src/campaigns/roster.ts'
 import { attendanceRows } from '../src/attendance/rows.ts'
 import { SESSION_12, addPerson, seedRun, discord } from './rows.ts'
 
@@ -177,12 +177,6 @@ describe('when a campaign stops producing sessions', () => {
 
   it('never exhausts a campaign with no cap', () => {
     expect(remainingSessions({ maxSessions: null }, 500)).toBeNull()
-    expect(isExhausted({ maxSessions: null }, 500)).toBe(false)
-  })
-
-  it('is exhausted exactly at the cap', () => {
-    expect(isExhausted({ maxSessions: 10 }, 9)).toBe(false)
-    expect(isExhausted({ maxSessions: 10 }, 10)).toBe(true)
   })
 })
 

@@ -1,5 +1,5 @@
 import { eq, isNotNull, sql } from 'drizzle-orm'
-import type { Env, OutboxMessage } from '../env.ts'
+import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import {
@@ -217,10 +217,6 @@ async function unproject(env: Env, target: ProjectionTarget, guildId: string): P
     .update(schema.sessions)
     .set({ discordEventId: null, discordEventFingerprint: null, updatedAt: sql`(unixepoch())` })
     .where(eq(schema.sessions.id, session.id))
-}
-
-export function isDiscordEventKind(kind: OutboxMessage['kind']): boolean {
-  return kind === 'discord.event.upsert' || kind === 'discord.event.delete'
 }
 
 function isoOf(unixSeconds: number): string {

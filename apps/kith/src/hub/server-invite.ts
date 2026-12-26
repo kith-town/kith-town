@@ -20,7 +20,6 @@ import { inviteJob, serverKey } from '../jobs/invite.ts'
 import { circleTarget, track } from '../obs/funnel.ts'
 import { tellAdminOnce } from '../obs/tell-admin.ts'
 import type { PersonId } from '../people.ts'
-import { schedulingChannel } from '../projection/staging.ts'
 import { roleJob } from './game-role.ts'
 
 /**
@@ -141,7 +140,7 @@ export async function inviteEverywhere(env: Env, userId: PersonId): Promise<void
   await rearm(db(env), [
     ...[...new Set(places.map(place => place.circleId))].map(id => inviteJob(userId, id)),
     ...[...new Set(places.map(place => place.campaignId))].map(id => roleJob(userId, id)),
-    ...asks.map(ask => placeJob(userId, ask.campaignId, 'counted'))
+    ...asks.map(ask => placeJob(userId, ask.campaignId))
   ])
 }
 
@@ -416,7 +415,7 @@ async function mintInvite(
 ): Promise<{ code: string; expiresAt: number } | { reason: string }> {
   const channelId =
     (await getSetting<string>(env, SETTING_KEYS.inviteChannelId, circleId)) ??
-    (await schedulingChannel(env, false, circleId))
+    (await getSetting<string>(env, SETTING_KEYS.schedulingChannelId, circleId))
   if (!channelId)
     return {
       reason: 'Kith.town has no channel to make an invite on. Set the invite channel in Settings.'
