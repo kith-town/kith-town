@@ -1,10 +1,10 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
 import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
 import { circleZone } from '../campaigns/clock.ts'
-import { agendaBetween, windowAround, type AgendaOf, type AgendaRow } from '../console/agenda.ts'
+import { agendaRead, windowAround, type AgendaOf, type AgendaRow } from '../console/agenda.ts'
 import { takesIntent } from '../sessions/takes-intent.ts'
 import { canSee, runsCircle, type Viewer } from './visibility.ts'
 import { personFrom } from './people.ts'
@@ -45,35 +45,11 @@ export async function agendaFor(
   of: AgendaOf = {}
 ): Promise<{ asOf: number; rows: HubAgendaRow[] }> {
   const window = windowAround(asOf, days)
-  const timeZone = await circleZone(env, HOME_CIRCLE)
-  const agenda = await agendaBetween(env, window.from, window.to, asOf, timeZone, of)
-  if (agenda.rows.length === 0) return { asOf: agenda.asOf, rows: [] }
-
-  const d = db(env)
-  const campaignIds = unique(agenda.rows.map(r => r.campaignId))
-
-  const myCampaigns = new Map<string, 'gm' | 'player'>()
-  const ghostAt = new Set<string>()
-  const intents = new Map<string, Pick<HubAgendaRow, 'myIntent' | 'excused'>>()
-
-  const visibility = new Map<string, string>()
-  const circles = new Map<string, string>()
   const { userId } = viewer
-  // None of the four needs another's answer, so they are asked at once.
-  const [campaigns, seats, places, answers] = await Promise.all([
-    Promise.all(
-      chunks(campaignIds).map(ids =>
-        d
-          .select({
-            id: schema.campaigns.id,
-            visibility: schema.campaigns.visibility,
-            circleId: schema.campaigns.circleId
-          })
-          .from(schema.campaigns)
-          .where(inArray(schema.campaigns.id, ids))
-          .all()
-      )
-    ),
+  const d = db(env)
+  // None of the three needs another's answer, so they are asked at once.
+  const [agenda, seats, places] = await Promise.all([
+    agendaRead(env, window.from, window.to, asOf, circleZone(env, HOME_CIRCLE), of),
     userId
       ? d
           .select({
@@ -85,29 +61,12 @@ export async function agendaFor(
           .where(eq(schema.campaignMembers.userId, userId))
           .all()
       : [],
-    userId ? placesOf(env, userId) : [],
-    userId
-      ? Promise.all(
-          chunks(agenda.rows.map(r => r.sessionId)).map(ids =>
-            d
-              .select({
-                sessionId: schema.attendance.sessionId,
-                intent: schema.attendance.intent,
-                excused: schema.attendance.excused
-              })
-              .from(schema.attendance)
-              .where(
-                and(eq(schema.attendance.userId, userId), inArray(schema.attendance.sessionId, ids))
-              )
-              .all()
-          )
-        )
-      : []
+    userId ? placesOf(env, userId) : []
   ])
-  for (const row of campaigns.flat()) {
-    visibility.set(row.id, row.visibility)
-    circles.set(row.id, circleOf(row))
-  }
+  if (agenda.rows.length === 0) return { asOf: agenda.asOf, rows: [] }
+
+  const myCampaigns = new Map<string, 'gm' | 'player'>()
+  const ghostAt = new Set<string>()
   for (const row of seats) {
     // A GM row wins over a player row for the same table.
     if (myCampaigns.get(row.id) !== 'gm')
@@ -118,13 +77,6 @@ export async function agendaFor(
   for (const { campaignId } of places) {
     if (!myCampaigns.has(campaignId)) myCampaigns.set(campaignId, 'player')
   }
-  for (const row of answers.flat()) {
-    intents.set(row.sessionId, {
-      myIntent: row.intent,
-      excused: row.intent === 'out' && row.excused === 1
-    })
-  }
-
   const names = await namesOf(
     env,
     agenda.rows.filter(r => myCampaigns.get(r.campaignId ?? '') === 'gm').flatMap(r => r.out)
@@ -135,13 +87,13 @@ export async function agendaFor(
     if (!row.campaignId) continue
     const mine = myCampaigns.has(row.campaignId)
     const ghost = ghostAt.has(row.campaignId)
-    const vis = (visibility.get(row.campaignId) ?? 'members') as 'public' | 'members' | 'organisers'
+    const campaign = agenda.campaigns.get(row.campaignId)
+    const circleId = campaign ? circleOf(campaign) : HOME_CIRCLE
     const wanted =
-      scope === 'mine'
-        ? mine
-        : mine || canSee(vis, viewer, mine, circles.get(row.campaignId) ?? HOME_CIRCLE)
+      mine ||
+      (scope === 'public' && canSee(campaign?.visibility ?? 'members', viewer, mine, circleId))
     if (!wanted) continue
-    const circleId = circles.get(row.campaignId) ?? HOME_CIRCLE
+    const answer = agenda.answers.get(row.sessionId)?.find(said => said.userId === userId)
     const role = myCampaigns.get(row.campaignId) ?? null
     // Where it meets can be somebody's home, and its note is for the party: only for its table and whoever runs its circle.
     const inIt = mine || runsCircle(viewer, circleId)
@@ -152,7 +104,8 @@ export async function agendaFor(
       mine,
       canAnswer: mine && !ghost && takesIntent(row),
       ghost,
-      ...(intents.get(row.sessionId) ?? { myIntent: null, excused: false }),
+      myIntent: answer?.intent ?? null,
+      excused: answer?.intent === 'out' && answer.excused,
       circleId,
       role,
       ...(role === 'gm'
@@ -170,8 +123,4 @@ async function namesOf(env: Env, ids: PersonId[]): Promise<Map<PersonId, string>
     )
   )
   return new Map(people.flat().map(user => [user.id, personFrom(user).name]))
-}
-
-function unique(ids: (string | null)[]): string[] {
-  return [...new Set(ids.filter((id): id is string => id !== null))]
 }

@@ -4,9 +4,9 @@ import type { Env } from '../env.ts'
 import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
 import { agendaFor, type HubAgendaRow } from './agenda.ts'
-import { linksFor, summaryOf, type PageSummary, type TableLink } from './knowledge.ts'
+import { linksOf, linksSeen, summaryOf, type PageSummary, type TableLink } from './knowledge.ts'
 import { campaignCards, listingFor, type Listing } from './listings.ts'
-import { isMemberOf, isPlayingIn } from './membership.ts'
+import { isPlayingIn } from './membership.ts'
 import { personFrom, type Person } from './people.ts'
 import { canAct, runsCircle, type Viewer } from './visibility.ts'
 import { SITE_IDS, type Site } from '../sites/index.ts'
@@ -160,9 +160,24 @@ export async function homeBase(
   /** Leave links to the wiki in its recaps: for the site's own pages, which draw them. */
   wikiLinks = false
 ): Promise<HomeBase | undefined> {
-  const campaign = await listingFor(env, 'campaign', slug, viewer)
-  return campaign ? campaignHome(env, campaign, viewer, origin, now, wikiLinks) : undefined
+  // The listing first: what comes after waits on it. The rest needs only the address, so it is
+  // asked beside it, and whoever may not see the campaign hears that without waiting for it.
+  const listing = listingFor(env, 'campaign', slug, viewer)
+  const asked = askedOf(env, slug, viewer, origin, now)
+  asked.catch(() => {})
+  const campaign = await listing
+  return campaign ? campaignHome(env, campaign, viewer, asked, wikiLinks) : undefined
 }
+
+/** What a home base reads that its listing has no say in. Nobody is shown any of it before `listingFor`. */
+const askedOf = (env: Env, id: string, viewer: Viewer, origin: string, now: Date) =>
+  Promise.all([
+    agendaFor(env, viewer, 'public', now, HORIZON_DAYS, { campaignId: id, underway: true }),
+    calendarUrlFor(env, viewer, origin, id),
+    rosterAt(env, id),
+    linksOf(env, 'campaign', id),
+    viewer.userId ? playedAt(env, id, now, viewer.userId) : undefined
+  ])
 
 /**
  * The viewer's own feed URL for one campaign, from their feed token, offered
@@ -176,13 +191,15 @@ async function calendarUrlFor(
   id: string
 ): Promise<string | null> {
   if (!viewer.userId) return null
-  if (!(await isPlayingIn(env, 'campaign', id, viewer.userId))) return null
-  const holder = await db(env)
-    .select({ feedToken: schema.users.feedToken })
-    .from(schema.users)
-    .where(eq(schema.users.id, viewer.userId))
-    .get()
-  if (!holder) return null
+  const [playingIn, holder] = await Promise.all([
+    isPlayingIn(env, 'campaign', id, viewer.userId),
+    db(env)
+      .select({ feedToken: schema.users.feedToken })
+      .from(schema.users)
+      .where(eq(schema.users.id, viewer.userId))
+      .get()
+  ])
+  if (!playingIn || !holder) return null
   return `${origin}/ics/${encodeURIComponent(holder.feedToken)}/campaign/${encodeURIComponent(id)}.ics`
 }
 
@@ -217,26 +234,22 @@ async function campaignHome(
   env: Env,
   listing: Listing,
   viewer: Viewer,
-  origin: string,
-  now: Date,
+  asked: ReturnType<typeof askedOf>,
   wikiLinks: boolean
 ): Promise<CampaignHome> {
   const circleId = listing.circle.id
   const runs = runsCircle(viewer, circleId)
-  const [member, { asOf, rows }, canName, calendarUrl, wiki] = await Promise.all([
-    isMemberOf(env, 'campaign', listing.id, viewer.userId),
-    agendaFor(env, viewer, 'public', now, HORIZON_DAYS, { campaignId: listing.id, underway: true }),
+  const [[{ asOf, rows }, calendarUrl, seats, links, played], canName, wiki] = await Promise.all([
+    asked,
     mayName(env, listing.id, circleId, viewer),
-    calendarUrlFor(env, viewer, origin, listing.id),
     viewer.userId ? wikiAsIs(env, { id: listing.id, circleId }, viewer.userId) : undefined
   ])
-  const [roster, past, links] = await Promise.all([
-    campaignRoster(env, listing, runs || member, viewer.userId),
-    viewer.userId
-      ? pastSessions(env, listing.id, now, member || runs, viewer.userId, wikiLinks, wiki)
-      : [],
-    linksFor(env, 'campaign', listing.id, viewer, member, circleId)
-  ])
+  // Who counts as "the people on it" for `members` visibility: its roster and its signups, whoever is
+  // waitlisted among them. Not somebody only Interested, whom nobody has let in (Jrvs, 2026-12-22).
+  const member = [
+    ...seats.members.map(seat => seat.member),
+    ...seats.claims.map(claim => claim.signup)
+  ].some(row => row.userId === viewer.userId)
   const underway = rows.find(row => row.startsAt < asOf && playing(row))
   return {
     kind: 'campaign',
@@ -244,15 +257,18 @@ async function campaignHome(
     listing,
     member,
     canEdit: runs,
-    roster,
+    roster: seatsOf(seats, listing, runs || member, viewer.userId),
     // One that starts this second is still to come, as on every calendar here.
     upcoming: rows.filter(row => row.startsAt >= asOf),
     // Nobody is asked about a session they are in the middle of: a late Out would put it on hold.
     underway: underway ? { ...underway, canAnswer: false } : null,
-    past,
+    past:
+      viewer.userId && played
+        ? pastSessions(played, member || runs, viewer.userId, wikiLinks, wiki)
+        : [],
     canName,
     calendarUrl,
-    links,
+    links: linksSeen(links, viewer, member, circleId),
     pages: wiki?.pages.map(summaryOf) ?? []
   }
 }
@@ -285,47 +301,47 @@ async function playedIn(env: Env, ids: string[], now: Date): Promise<Map<string,
  * left in JEOPARDY (`wasPlayed` in src/sessions/title.ts), newest first. A session the clock
  * has not yet marked PLAYED still counts once it has begun: the evening happened, and its GM may want to name it that night.
  */
-async function pastSessions(
-  env: Env,
-  campaignId: string,
-  now: Date,
+async function playedAt(env: Env, campaignId: string, now: Date, viewer: PersonId) {
+  const { sessionLogs, sessions, users } = schema
+  const d = db(env)
+  const began = and(eq(sessions.campaignId, campaignId), happened(Math.floor(now.getTime() / 1000)))
+  const [played, logs, mayWrite] = await Promise.all([
+    d
+      .select({
+        sessionId: sessions.id,
+        number: sessions.number,
+        startsAt: sessions.startsAt,
+        title: sessions.title
+      })
+      .from(sessions)
+      .where(began)
+      .orderBy(desc(sessions.startsAt))
+      .limit(PAST_LIMIT)
+      .all(),
+    d
+      .select({ log: sessionLogs, user: users })
+      .from(sessionLogs)
+      .innerJoin(sessions, eq(sessions.id, sessionLogs.sessionId))
+      .innerJoin(users, eq(sessionLogs.author, users.id))
+      .where(began)
+      .orderBy(asc(sessionLogs.byPlayer), asc(sessionLogs.createdAt), asc(sessionLogs.id))
+      .all(),
+    playedBy(env, campaignId, viewer)
+  ])
+  return { played, logs, mayWrite }
+}
+
+/** Those sessions as the viewer may read them: their recaps are for the table and whoever runs its circle. */
+function pastSessions(
+  read: Awaited<ReturnType<typeof playedAt>>,
   withRecaps: boolean,
   viewer: PersonId,
   wikiLinks: boolean,
   wiki: Reader | undefined
-): Promise<PastSession[]> {
-  const nowUnix = Math.floor(now.getTime() / 1000)
-  const d = db(env)
-  const played = await d
-    .select({
-      sessionId: schema.sessions.id,
-      number: schema.sessions.number,
-      startsAt: schema.sessions.startsAt,
-      title: schema.sessions.title
-    })
-    .from(schema.sessions)
-    .where(and(eq(schema.sessions.campaignId, campaignId), happened(nowUnix)))
-    .orderBy(desc(schema.sessions.startsAt))
-    .limit(PAST_LIMIT)
-    .all()
-  const ids = played.map(session => session.sessionId)
-  const [logs, mayWrite] =
-    withRecaps && ids.length > 0
-      ? await Promise.all([
-          d
-            .select({ log: schema.sessionLogs, user: schema.users })
-            .from(schema.sessionLogs)
-            .innerJoin(schema.users, eq(schema.sessionLogs.author, schema.users.id))
-            .where(inArray(schema.sessionLogs.sessionId, ids))
-            .orderBy(
-              asc(schema.sessionLogs.byPlayer),
-              asc(schema.sessionLogs.createdAt),
-              asc(schema.sessionLogs.id)
-            )
-            .all(),
-          playedBy(env, campaignId, viewer)
-        ])
-      : [[], new Set<string>()]
+): PastSession[] {
+  const { played } = read
+  const logs = withRecaps ? read.logs : []
+  const mayWrite = withRecaps ? read.mayWrite : new Set<string>()
   const words = (body: string, mine: boolean) => {
     if (!wikiLinks || !wiki) return withoutLinks(body)
     return mine ? body : wordsFor(wiki, body)
@@ -355,18 +371,47 @@ export async function campaignRoster(
   showPeople: boolean,
   viewerId: string | undefined
 ): Promise<Seat[]> {
+  return seatsOf(await rosterAt(env, listing.id), listing, showPeople, viewerId)
+}
+
+/** Everybody on its roster or signed up, and who plays whom, as the rows and its game sites say it. */
+async function rosterAt(env: Env, campaignId: string) {
   const d = db(env)
+  const { campaignMembers, signups, users } = schema
   // A character is its game site's to say, where the campaign has one, or the player's own from this page.
-  const [members, now] = await Promise.all([
+  const [members, claims, now] = await Promise.all([
     d
-      .select({ member: schema.campaignMembers, user: schema.users })
-      .from(schema.campaignMembers)
-      .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
-      .where(eq(schema.campaignMembers.campaignId, listing.id))
-      .orderBy(asc(schema.campaignMembers.joinedAt))
+      .select({ member: campaignMembers, user: users })
+      .from(campaignMembers)
+      .innerJoin(users, eq(campaignMembers.userId, users.id))
+      .where(eq(campaignMembers.campaignId, campaignId))
+      .orderBy(asc(campaignMembers.joinedAt))
       .all(),
-    charactersOn(env, listing.id)
+    d
+      .select({ signup: signups, user: users })
+      .from(signups)
+      .innerJoin(users, eq(signups.userId, users.id))
+      .where(
+        and(
+          eq(signups.targetType, 'campaign_forming'),
+          eq(signups.targetId, campaignId),
+          inArray(signups.state, ['in', 'waitlisted'])
+        )
+      )
+      .orderBy(asc(signups.createdAt))
+      .all(),
+    charactersOn(env, campaignId)
   ])
+  return { members, claims, now }
+}
+
+/** The party of those rows, as this viewer may see it. */
+function seatsOf(
+  { members, claims, now }: Awaited<ReturnType<typeof rosterAt>>,
+  listing: Pick<Listing, 'state'>,
+  showPeople: boolean,
+  viewerId: string | undefined
+): Seat[] {
   // A ghost keeps the seat only in the GM's roster: the table's page never shows one.
   const seatOf = (
     row: typeof schema.campaignMembers.$inferSelect | typeof schema.signups.$inferSelect,
@@ -403,19 +448,6 @@ export async function campaignRoster(
   // While it forms, the people who have said they want in are the table so far.
   if (listing.state === 'FORMING') {
     const onRoster = new Set(members.map(m => m.member.userId))
-    const claims = await d
-      .select({ signup: schema.signups, user: schema.users })
-      .from(schema.signups)
-      .innerJoin(schema.users, eq(schema.signups.userId, schema.users.id))
-      .where(
-        and(
-          eq(schema.signups.targetType, 'campaign_forming'),
-          eq(schema.signups.targetId, listing.id),
-          inArray(schema.signups.state, ['in', 'waitlisted'])
-        )
-      )
-      .orderBy(asc(schema.signups.createdAt))
-      .all()
     for (const { signup, user } of claims) {
       if (onRoster.has(signup.userId)) continue
       seats.push({

@@ -16,7 +16,6 @@ import { SIGN_IN_TABLES } from '../src/console/session.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { createApp } from '../src/http/app.ts'
 import { gamesFor } from '../src/hub/home-base.ts'
-import { isMemberOf } from '../src/hub/membership.ts'
 import {
   WATCH_JOB,
   inviteEverybody,
@@ -25,7 +24,7 @@ import {
 } from '../src/hub/server-invite.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { fakeDiscord } from './discord.ts'
-import { NO_SITES, as as asDiscord, caller, testEnv } from './helpers.ts'
+import { NO_SITES, as as asDiscord, caller, isIn, testEnv } from './helpers.ts'
 import { resetSettings } from './reset-settings.ts'
 import { addCampaign, addMember, addPerson } from './rows.ts'
 
@@ -256,7 +255,7 @@ describe('asking to join', () => {
     const res = await press(NEW, 'seat')
     expect(await res.json()).toMatchObject({ outcome: 'asked', listing: { mine: 'asked' } })
     expect(await db(env).select().from(schema.signups).all()).toEqual([])
-    expect(await isMemberOf(env, 'campaign', 'colossus', NEW)).toBe(false)
+    expect(await isIn('colossus', NEW)).toBe(false)
     expect(await listing()).toMatchObject({ taken: 0, mine: null })
 
     expect(await inbox(GM)).toMatchObject([
@@ -388,7 +387,7 @@ describe('Interested from before', () => {
     await interested(ADA)
     await settle()
     expect(await listing(NEW)).toMatchObject({ mine: 'interested', taken: 0, invite: null })
-    expect(await isMemberOf(env, 'campaign', 'colossus', ADA)).toBe(false)
+    expect(await isIn('colossus', ADA)).toBe(false)
     expect([granted, made]).toEqual([[], []])
     // The GM sees who, by name.
     expect((await party(GM)).signups.map(s => [s.person.id, s.state]).sort()).toEqual([
@@ -697,7 +696,7 @@ describe('where asking meets the rest', () => {
     await settle()
     expect(await inbox(NEW)).toMatchObject([{ kind: 'place', place: 'left-out' }])
     expect(revoked).toHaveLength(1)
-    expect(await isMemberOf(env, 'campaign', 'colossus', NEW)).toBe(false)
+    expect(await isIn('colossus', NEW)).toBe(false)
   })
 
   it('answers an ask whose seat was written before the answer was', async () => {

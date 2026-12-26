@@ -45,29 +45,30 @@ export class InvalidKnowledge extends Error {
   }
 }
 
-export async function linksFor(
-  env: Env,
-  kind: Kind,
-  id: string,
-  viewer: Viewer,
-  member: boolean,
-  circleId: string = FIRST_CIRCLE_ID
-): Promise<TableLink[]> {
+/** Every link of a campaign's, whoever may see it: `linksSeen` says who does. */
+export async function linksOf(env: Env, kind: Kind, id: string): Promise<TableLink[]> {
   const rows = await db(env)
     .select()
     .from(schema.links)
     .where(and(eq(schema.links.targetType, targetType(kind)), eq(schema.links.targetId, id)))
     .orderBy(asc(schema.links.position), asc(schema.links.createdAt))
     .all()
-  const links = rows.map(({ id: linkId, label, url, kind: linkKind, visibility }) => ({
+  return rows.map(({ id: linkId, label, url, kind: linkKind, visibility }) => ({
     id: linkId,
     label,
     url,
     kind: linkKind,
     visibility
   }))
-  return links.filter(link => canSee(link.visibility, viewer, member, circleId))
 }
+
+/** The ones of them this viewer may see. */
+export const linksSeen = (
+  links: TableLink[],
+  viewer: Viewer,
+  member: boolean,
+  circleId: string
+): TableLink[] => links.filter(link => canSee(link.visibility, viewer, member, circleId))
 
 export const summaryOf = (page: WikiPage): PageSummary => ({
   slug: page.slug,

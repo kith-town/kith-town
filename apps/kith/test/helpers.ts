@@ -7,6 +7,8 @@ import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import type { Env } from '../src/env.ts'
 import { createApp } from '../src/http/app.ts'
+import { homeBase } from '../src/hub/home-base.ts'
+import type { PersonId } from '../src/people.ts'
 import { signedIn } from './sign-in.ts'
 
 /** Bindings a test sets over the real ones; `undefined` takes one away. */
@@ -90,4 +92,10 @@ export function visitor(bindings: () => Env = testEnv) {
   const ask = caller({ env: bindings })
   return (path: string, init: { method?: string; cookie?: string; body?: unknown } = {}) =>
     ask(init.method ?? 'GET', path, init.cookie, init.body, { origin: 'https://kith.test' })
+}
+
+/** Whether somebody is one of a campaign's people, as its page says it. */
+export async function isIn(slug: string, userId: PersonId): Promise<boolean> {
+  const viewer = { userId, organiser: false }
+  return (await homeBase(env, slug, viewer, 'https://kith.test'))?.member ?? false
 }

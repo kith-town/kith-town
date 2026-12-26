@@ -43,11 +43,12 @@ export function signedUpTo(
  * are there, its GM or a ghost.
  */
 export async function placesAt(env: Env, campaignIds: string[]) {
-  const places = []
-  for (const ids of chunks([...new Set(campaignIds)])) {
-    places.push(...(await formingPlaces(env, inArray(schema.campaigns.id, ids))))
-  }
-  return places
+  const places = await Promise.all(
+    chunks([...new Set(campaignIds)]).map(ids =>
+      formingPlaces(env, inArray(schema.campaigns.id, ids))
+    )
+  )
+  return places.flat()
 }
 
 /** The tables still forming where this person has a place and isn't on the roster. */
