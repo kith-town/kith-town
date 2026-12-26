@@ -11,6 +11,7 @@ import { themeHeadScript } from '@kithtown/ui/theme-toggle'
 import { firstLoadHeadScript } from '@kithtown/worker/errors/browser'
 import type { Plugin } from 'vite'
 import { HOW_TO } from '../src/how-to.ts'
+import { PAGES_WITH_A_FILE } from '../src/site-pages.ts'
 import { noteWords } from './release-words.ts'
 import { MODE } from './src/mode-options.ts'
 
@@ -166,6 +167,8 @@ function ownPages(): Plugin {
         mkdirSync(dirname(join(dir, page.file)), { recursive: true })
         writeFileSync(join(dir, page.file), html)
       }
+      // The site as it is, at each address that needs no Worker.
+      for (const page of PAGES_WITH_A_FILE) writeFileSync(join(dir, `${page}.html`), site)
       // The site's own pages only: a campaign's page is its GM's to share.
       const own = ['', ...pages.map(page => page.file.replace('.html', ''))]
       writeFileSync(join(dir, 'sitemap.xml'), urlsetXml(own.map(path => `${ORIGIN}/${path}`)))

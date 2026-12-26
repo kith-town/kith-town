@@ -1,6 +1,8 @@
 import { Hono, type Context } from 'hono'
 import type { Env } from '../env.ts'
 import { ICON_SIZES, iconCut, servedCut, type IconSize } from '../cms/media-cuts.ts'
+import { isSitePage } from '../site-pages.ts'
+import { asNotFound } from './site-page.ts'
 import { tabTitle, withSocialCard } from './social-card.ts'
 import {
   gameApp,
@@ -62,7 +64,8 @@ export function gameAppRoutes() {
     )
     // The preview is the public card whoever asks (src/hub/social-card.ts), so it is decided apart from `app`.
     const shared = await withSocialCard(c.env, site, c.req.param('slug') ?? '', new URL(c.req.url))
-    const out = app ? withManifest(shared, app) : new Response(shared.body, shared)
+    const drawn = app ? withManifest(shared, app) : new Response(shared.body, shared)
+    const out = isSitePage(new URL(c.req.url).pathname) ? drawn : asNotFound(drawn)
     for (const [k, v] of Object.entries(PRIVATE)) out.headers.set(k, v)
     return out
   }

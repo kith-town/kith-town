@@ -65,6 +65,7 @@ import { feedsPanel, rotateFeedToken } from '../ics/feeds-panel.ts'
 import { v1Routes } from '../api/v1/routes.ts'
 import { circlePage, gameAppRoutes } from './game-apps.ts'
 import { mediaRoutes } from './media-routes.ts'
+import { siteFile, sitePage, strictTransport } from './site-page.ts'
 import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
 import { embedCard } from './embed.ts'
 import { health } from './health.ts'
@@ -106,6 +107,7 @@ async function afterSignIn(
 export function createApp() {
   const app = new Hono<{ Bindings: Env; Variables: { userId: PersonId } }>()
 
+  app.use('*', strictTransport)
   app.use('*', async (c, next) => {
     const to = legacyRedirect(c.req.method, new URL(c.req.url))
     if (to) return c.redirect(to, 301)
@@ -311,7 +313,7 @@ export function createApp() {
    * visitor to (`SIGN_IN_PAGE`), with `site` and `to`: the site's page
    * (web/src/pages/SignIn.tsx), the kit's shared one, which names the game.
    */
-  app.get(SIGN_IN_PAGE, c => c.env.ASSETS.fetch(c.req.raw))
+  app.get(SIGN_IN_PAGE, c => sitePage(c.env, c.req.raw))
 
   app.get('/console/login', async c => {
     // Public on purpose: see src/console/link.ts. The state cookie set here is
@@ -665,11 +667,7 @@ export function createApp() {
    * Discord is the only identity Kith has — an unauthenticated HTTP DELETE
    * would be a way to erase someone else's data.
    */
-  // Asked for by its clean address: the assets answer `/privacy.html` with a
-  // redirect to `/privacy`, which is this route again.
-  app.get('/privacy', c =>
-    c.env.ASSETS.fetch(new Request(new URL('/privacy', c.req.url), c.req.raw))
-  )
+  app.get('/privacy', c => c.env.ASSETS.fetch(c.req.raw))
   app.delete('/me', c =>
     c.json(
       { error: 'Choose “Delete permanently” on your Account page, or run /console in Discord.' },
@@ -677,8 +675,8 @@ export function createApp() {
     )
   )
 
-  // Console SPA and anything else static.
-  app.all('*', c => c.env.ASSETS.fetch(c.req.raw))
+  // Everything else: a file, or the site at an address of its own (src/http/site-page.ts).
+  app.all('*', c => siteFile(c.env, c.req.raw))
 
   return app
 }

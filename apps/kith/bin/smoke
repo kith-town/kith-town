@@ -21,8 +21,7 @@ bad() {
   fail=1
 }
 
-# A GET's status and, when a fourth argument is given, a fixed string its body holds: the
-# site is a single-page app, so a missing page or script answers 200 with the front page.
+# A GET's status and, when a fourth argument is given, a fixed string its body holds.
 check() {
   local url="$1" want="$2" label="$3" holds="${4:-}" got
   : >"$body"
@@ -43,6 +42,8 @@ check "$base/api/v1/session" 200 "who is signed in: nobody" '"signedIn":false'
 check "$base/api/v1/directory/campaigns" 200 "the public campaigns" '"campaigns"'
 check "$base/sign-in/" 200 "the sign-in page" 'id="root"'
 check "$base/privacy" 200 "the privacy page" 'Privacy'
+check "$base/no-such-page" 404 "an address with no page" 'id="root"'
+check "$base/assets/no-such-file.js" 404 "a missing script"
 check "$base/" 200 "the front page" 'id="root"'
 
 # The front page's own script, which is what draws it.

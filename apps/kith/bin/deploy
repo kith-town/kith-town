@@ -24,7 +24,8 @@ esac
 bun run build
 if [ "$target" = staging ]; then
   # Search engines never list staging.
-  printf '/*\n  X-Robots-Tag: noindex\n' > dist/_headers
+  # Under the /* that public/_headers ends with: a second /* would replace it.
+  printf '  X-Robots-Tag: noindex\n' >> dist/_headers
 fi
 if [ "$target" = staging ]; then
   # staging.sql makes these again after the migrations: SQLite refuses to rebuild a table a trigger names.
