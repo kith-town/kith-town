@@ -43,7 +43,7 @@ const isNames = (who: KithNamed | readonly string[]): who is readonly string[] =
  * Every account on this site that one of Kith's names for `who` signs in to, first as sign-in
  * would land. One person may hold two: one tied to Kith from before they had Discord, and one
  * Discord signed in to here. `who` may be only their names, as {@link kithNames} gives them.
- *  */
+ */
 export async function accountsOfKith(
   sql: Sql,
   who: KithNamed | readonly string[],
