@@ -347,6 +347,7 @@ describe('deployPreset', () => {
       'bunx cf deploy --prebuilt --force'
     ])
     expect(existsSync(join(assets, '_headers'))).toBe(false)
+    expect(JSON.parse(readFileSync(join(assets, 'release.json'), 'utf8'))).toEqual({ commit: sha })
 
     const staging = run('staging', 'lantern-staging', 'lantern-bot-staging')
     staging.go()

@@ -19,7 +19,7 @@
  * A site whose builds need more hands `workersBuilds` its own table.
  */
 
-import { appendFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BuildEnv, Shell } from './shell'
@@ -374,6 +374,11 @@ export interface DeployPresetOptions {
 const CF_OUTPUT = '.cloudflare/output/v1/workers/default'
 /** The Worker's config in a cf build. */
 const CF_BUILT_CONFIG: string = `${CF_OUTPUT}/worker.config.json`
+/**
+ * Where a site says which commit it runs: `{"commit":"<sha>"}`, a static file, so it goes live
+ * with the pages it names. Kith.town's `scripts/release.sh` reads it.
+ */
+const RELEASE_FILE = 'release.json'
 
 /**
  * The variables the site's build reads: its commit and, off production with Previews, its origin.
@@ -402,7 +407,8 @@ export function deployBuildEnv(
  * The Workers Builds commands every site repeats, from its settings: `build`, `deploy`, `preview`
  * (with `site.preview`) and `deploy-bot` (with `bot`). Hand the table to `workersBuilds`.
  *
- * - `build`: the site's build, its commit (and off production its Preview's origin) set;
+ * - `build`: the site's build, its commit (and off production its Preview's origin) set; with
+ *   `cf`, the site answers that commit at `/release.json`;
  * - `deploy` (production only): the database's migrations, so the Worker never runs ahead of its
  *   tables, the live release's hashed files (`site.carry`), `wrangler deploy`, then `afterDeploy`;
  * - `preview` (never production): the Previews' database, then `wrangler preview` under the
@@ -473,9 +479,12 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
       if (site.beforeBuild && (env.CI || env.WORKERS_CI)) site.beforeBuild(env, sh)
       const build = site.build ?? ['bun', '--filter', 'web', 'build']
       sh.run(cf && staging ? [...build, '--mode', 'staging'] : build, { env: vars })
-      // A cf build with no static files has no assets folder, and nothing to add a header to.
+      // A cf build with no static files has no assets folder, and nothing to add a file or header to.
       const assets = `${site.dir}/${CF_OUTPUT}/assets`
-      const cfHeaders = existsSync(join(options.root, assets)) ? `${assets}/_headers` : undefined
+      const hasAssets = cf && existsSync(join(options.root, assets))
+      if (hasAssets)
+        writeFileSync(join(options.root, assets, RELEASE_FILE), `${JSON.stringify({ commit })}\n`)
+      const cfHeaders = hasAssets ? `${assets}/_headers` : undefined
       const headers = cf ? cfHeaders : site.staging?.headers
       if (staging && headers)
         appendFileSync(
