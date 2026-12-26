@@ -27,4 +27,10 @@ describe('the clock', () => {
     expect(ticksDueAt(new Date('2026-09-13T14:07:00Z'))).toEqual(['drain', 'copies'])
     expect(ticksDueAt(new Date('2026-09-13T13:07:00Z'))).toEqual(['drain'])
   })
+
+  it('posts the week’s usage on Mondays, every hour from 14:12 UTC until it is up', () => {
+    expect(ticksDueAt(new Date('2026-12-28T14:12:00Z'))).toEqual(['drain', 'usage'])
+    expect(ticksDueAt(new Date('2026-12-28T13:12:00Z'))).toEqual(['drain'])
+    expect(ticksDueAt(new Date('2026-12-29T14:12:00Z'))).toEqual(['drain'])
+  })
 })

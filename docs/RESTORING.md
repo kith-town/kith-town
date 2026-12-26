@@ -13,7 +13,8 @@ How to get a site's data back after a bad change or a lost database.
 `.github/workflows/copy-databases.yml` makes the copies at 09:41 UTC
 (`scripts/copy-databases.ts`): `<night>/<database>.sql.gz`, then `<night>/manifest.json` with every
 table's row count (`partial.json` instead when one failed: the others in it can still be
-restored). A copy is loaded and counted against the live database before it is kept. The
+restored) and `<night>/usage.json`, the totals Kith.town posts to Discord on Mondays
+(`scripts/usage-totals.ts`). A copy is loaded and counted against the live database before it is kept. The
 bucket refuses to change or delete a copy for 29 days and deletes it after 30. Then every copy
 is restored into a throwaway database, counted again, and that database deleted.
 

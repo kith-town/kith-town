@@ -15,6 +15,7 @@
  */
 import { Database } from 'bun:sqlite'
 import { createHash } from 'node:crypto'
+import { type Usage, usageIn } from './usage-totals'
 
 /** The live databases. `orrey` is Kith.town's: D1 databases cannot be renamed. */
 export const DATABASES: Readonly<Record<string, string>> = {
@@ -86,8 +87,8 @@ async function countRows(
 /** An SQL error up to what it quotes, which can be somebody's words. */
 const unquoted = (message: string): string => message.replace(/["'`].*/s, '…')
 
-/** Loads a dump into SQLite in memory: a dump that can't be read back is no copy. */
-export async function countDump(sql: string): Promise<Counts> {
+/** Loads a dump into SQLite in memory, for as long as `read` takes. */
+async function withDump<T>(sql: string, read: (db: Database) => T | Promise<T>): Promise<T> {
   const db = new Database(':memory:')
   try {
     // As D1 imports it: rows arrive before the rows they point at.
@@ -97,13 +98,24 @@ export async function countDump(sql: string): Promise<Counts> {
     } catch (error) {
       throw new Error(`the dump does not load: ${unquoted(String(error))}`)
     }
-    const [check] = db.query('PRAGMA integrity_check').values()
-    if (check?.[0] !== 'ok') throw new Error('the dump fails its integrity check')
-    return await countRows(async ask => db.query(ask).all() as Record<string, unknown>[])
+    return await read(db)
   } finally {
     db.close()
   }
 }
+
+/** Counts a dump's rows: a dump that can't be read back is no copy. */
+export function countDump(sql: string): Promise<Counts> {
+  return withDump(sql, async db => {
+    const [check] = db.query('PRAGMA integrity_check').values()
+    if (check?.[0] !== 'ok') throw new Error('the dump fails its integrity check')
+    return countRows(async ask => db.query(ask).all() as Record<string, unknown>[])
+  })
+}
+
+/** What {@link usageIn} counts in a dump. */
+const usageOf = (name: string, sql: string, at: Date): Promise<Usage> =>
+  withDump(sql, db => usageIn(name, db, at))
 
 /** What a semicolon can hide in (text, a quoted name, a comment), or a semicolon that ends a statement. */
 const SQL_PIECE = /'[^']*'|"[^"]*"|`[^`]*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?\*\/|;/g
@@ -290,6 +302,7 @@ export async function copyAll(account: Cloudflare, at: Date = new Date()): Promi
   const night = nightOf(at)
   const manifest: Manifest = { takenAt: at.toISOString(), databases: {} }
   const failed: string[] = []
+  const usage: Record<string, Usage> = {}
   for (const [name, id] of Object.entries(DATABASES)) {
     try {
       const { sql, tables } = await dump(cf, name, id)
@@ -298,6 +311,12 @@ export async function copyAll(account: Cloudflare, at: Date = new Date()): Promi
       await cf.put(key, bytes)
       manifest.databases[name] = { key, sha256: sha256(bytes), tables }
       console.log(`${name}: ${Object.keys(tables).length} tables, ${bytes.length} bytes, ${key}`)
+      // A copy is kept whether or not its people could be counted.
+      try {
+        usage[name] = await usageOf(name, sql, at)
+      } catch (error) {
+        console.error(`${name}: usage not counted, ${unquoted(String(error))}`)
+      }
     } catch (error) {
       failed.push(name)
       console.error(`${name}: ${error instanceof Error ? error.message : 'failed'}`)
@@ -305,6 +324,11 @@ export async function copyAll(account: Cloudflare, at: Date = new Date()): Promi
   }
   const whole = failed.length === 0
   await cf.put(`${night}/${whole ? 'manifest' : 'partial'}.json`, JSON.stringify(manifest))
+  if (Object.keys(usage).length === Object.keys(DATABASES).length)
+    // The copies are in: numbers that can't be saved don't stop them being rehearsed.
+    await cf
+      .put(`${night}/usage.json`, JSON.stringify(usage))
+      .catch(error => console.error(`usage not saved, ${unquoted(String(error))}`))
   if (!whole) throw new Error(`not copied: ${failed.join(', ')}`)
   return manifest
 }
