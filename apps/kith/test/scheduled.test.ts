@@ -22,4 +22,9 @@ describe('the clock', () => {
   it('sends waiting feedback at 23 past every hour', () => {
     expect(ticksDueAt(new Date('2026-09-13T05:23:00Z'))).toEqual(['drain', 'feedback'])
   })
+
+  it('looks for the night’s database copies every hour from 14:07 UTC', () => {
+    expect(ticksDueAt(new Date('2026-09-13T14:07:00Z'))).toEqual(['drain', 'copies'])
+    expect(ticksDueAt(new Date('2026-09-13T13:07:00Z'))).toEqual(['drain'])
+  })
 })

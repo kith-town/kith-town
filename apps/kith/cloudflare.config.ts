@@ -13,6 +13,8 @@ interface Target {
   readonly domains: string[]
   readonly database: { readonly name: string; readonly id: string }
   readonly bucket: string
+  /** The nightly database copies' bucket, where the site watches for a missing night. */
+  readonly copies?: string
   readonly queue: string
   /** Where messages go once the queue's retries are spent. */
   readonly deadLetterQueue: string
@@ -34,6 +36,7 @@ const PRODUCTION: Target = {
   database: { name: 'orrey', id: '6d2002e5-7c34-48ee-8177-7d29422160ce' },
   // The bucket EmDash wrote to: Kith keeps it when kith-cms is retired.
   bucket: 'kith-emdash-media',
+  copies: 'db-copies',
   queue: 'kith-outbox',
   deadLetterQueue: 'kith-outbox-dlq',
   rateLimitNamespace: '1003',
@@ -156,6 +159,8 @@ export default defineConfig((ctx: ConfigContext) => {
         DB: bindings.d1(target.database),
         // Uploaded media, served at /media/<key> (src/cms/client.ts).
         MEDIA: bindings.r2({ name: target.bucket }),
+        // Read by src/obs/copies-alert.ts; written by .github/workflows/copy-databases.yml.
+        ...(target.copies ? { DB_COPIES: bindings.r2({ name: target.copies }) } : {}),
         // Outbound projection only: Discord *scheduled events*.
         // Discord messages are send-only and never queued for reconciliation.
         OUTBOX: bindings.queue({ name: target.queue }),

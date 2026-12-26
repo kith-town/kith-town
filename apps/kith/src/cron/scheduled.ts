@@ -11,6 +11,7 @@ import { materialiseHorizon } from '../campaigns/materialise.ts'
 import { reconcileDiscordEvents } from '../discord/reconcile.ts'
 import { sweepBackports } from '../backport.ts'
 import { sweepFeedback } from '../feedback.ts'
+import { tellMissingCopy } from '../obs/copies-alert.ts'
 
 /**
  * The clock. One cron expression, every minute, and the logical schedules
@@ -20,7 +21,7 @@ import { sweepFeedback } from '../feedback.ts'
  */
 import { pruneFunnel } from '../obs/funnel.ts'
 
-export type Tick = 'drain' | 'horizon' | 'prune' | 'backports' | 'feedback'
+export type Tick = 'drain' | 'horizon' | 'prune' | 'backports' | 'feedback' | 'copies'
 
 /** Which schedules fire for a minute, in the order they should run. UTC. */
 export function ticksDueAt(when: Date): Tick[] {
@@ -31,6 +32,9 @@ export function ticksDueAt(when: Date): Tick[] {
   if (hour === 4 && minute === 0) ticks.push('prune')
   if (minute === 45) ticks.push('backports')
   if (minute === 23) ticks.push('feedback')
+  // Hours after the nightly copy is due (.github/workflows/copy-databases.yml), which GitHub can start late.
+  // Asked again every hour, so Discord being down for one doesn't hide it; it is said once a day.
+  if (hour >= 14 && minute === 7) ticks.push('copies')
   return ticks
 }
 
@@ -126,6 +130,14 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
           console.log(JSON.stringify({ evt: 'feedback-sweep', ...result }))
         } catch (error) {
           console.error('feedback: sweep failed', error)
+        }
+        break
+
+      case 'copies':
+        try {
+          await tellMissingCopy(env, new Date(event.scheduledTime))
+        } catch (error) {
+          console.error('copies: not checked', error)
         }
         break
     }
