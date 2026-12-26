@@ -41,7 +41,7 @@ const session = (id: string, days: number, discordEventId: string | null = null)
 
 beforeEach(async () => {
   sent = []
-  for (const table of ['jobs', 'sessions', 'campaigns', 'games', 'settings', 'circle_settings']) {
+  for (const table of ['jobs', 'sessions', 'campaigns', 'settings', 'circle_settings']) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await resetSettings()

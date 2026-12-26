@@ -6,7 +6,7 @@ import { person, users } from './people-tables.ts'
 
 /**
  * Board games and their days, both empty in production and both unused. Apart from
- * the other `./retired-tables.ts` because columns nothing uses still refer to them.
+ * the other `./retired-tables.ts` because columns nothing uses still refer to them in the database.
  */
 const now = sql`(unixepoch())`
 

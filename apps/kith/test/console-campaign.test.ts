@@ -62,7 +62,6 @@ beforeEach(async () => {
     'poll_responses',
     'poll_dates',
     'date_polls',
-    'calendar_links',
     'attendance',
     'campaign_members',
     'signups',

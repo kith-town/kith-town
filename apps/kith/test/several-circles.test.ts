@@ -61,8 +61,7 @@ async function wipe() {
     'campaign_members',
     'campaigns',
     'audit_log',
-    'circle_settings',
-    'circle_organisers'
+    'circle_settings'
   ])
     await env.DB.prepare(`DELETE FROM ${t}`).run()
   await env.DB.prepare(`DELETE FROM circles WHERE id <> '${FIRST_CIRCLE_ID}'`).run()

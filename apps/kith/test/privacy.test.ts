@@ -44,7 +44,6 @@ async function userCount(discordId: string) {
 
 beforeEach(async () => {
   await env.DB.prepare('DELETE FROM users').run()
-  await env.DB.prepare('DELETE FROM funnel_events').run()
 })
 
 describe('the privacy policy page', () => {
@@ -183,19 +182,6 @@ describe('delete-my-data', () => {
       "INSERT INTO suggestions (id, game_kind, game_id, author_user_id, body, created_at) VALUES ('g1', 'campaign', 'age-of-umbra', '1001', 'more snacks', 1), ('g2', 'campaign', 'age-of-umbra', NULL, 'fewer puns', 1)"
     ).run()
 
-    await env.DB.prepare(
-      "INSERT INTO funnel_events (id, user_id, step) VALUES ('f1', '1001', 'signin.done')"
-    ).run()
-
-    // An Interested they left by username before signing in, confirmed since.
-    await env.DB.prepare(
-      "INSERT INTO interest_claims (id, target_type, target_id, username, confirmed_by) VALUES ('c1', 'campaign_forming', 'age-of-umbra', 'ada', '1001')"
-    ).run()
-
-    // An API token they made (only its hash is held).
-    await env.DB.prepare(
-      "INSERT INTO api_tokens (id, user_id, name, hash) VALUES ('k1', '1001', 'script', 'h1')"
-    ).run()
     // A server Kith saw them act in.
     await env.DB.prepare(
       "INSERT INTO circle_visits (user_id, circle_id, seen_at) VALUES ('1001', 'kith', 1)"
@@ -242,14 +228,11 @@ describe('delete-my-data', () => {
 
     const receipt = await deleteUserData(env, '1001')
     expect(Object.keys(receipt.removed).sort()).toEqual([
-      'api_tokens',
       'attendance',
       'campaign_members',
       'circle_visits',
       'empty_circles',
       'feedback',
-      'funnel_events',
-      'interest_claims',
       'join_requests',
       'person_availability',
       'person_conduct',
@@ -277,11 +260,8 @@ describe('delete-my-data', () => {
       sign_in_sessions: 1,
       session_logs: 1,
       wiki_pages: 0,
-      interest_claims: 1,
-      funnel_events: 1,
       stop_signs: 1,
       suggestions: 1,
-      api_tokens: 1,
       circle_visits: 1,
       survey_answers: 1,
       survey_templates: 1,
@@ -302,7 +282,6 @@ describe('delete-my-data', () => {
     expect(anonymous?.n).toBe(1)
 
     for (const table of [
-      'api_tokens',
       'circle_visits',
       'feedback',
       'survey_answers',
@@ -312,8 +291,6 @@ describe('delete-my-data', () => {
       'signups',
       'sign_in_sessions',
       'sign_in_accounts',
-      'funnel_events',
-      'interest_claims',
       'join_requests',
       'session_logs',
       'site_backports',
@@ -499,16 +476,13 @@ describe('delete my data, from the console', () => {
 
     // The counts come from `src/privacy/delete.ts`, which is where every phase
     // that adds a user-keyed table adds its own delete and its own count. Phase
-    // 6 added none; phase 7 adds `session_logs`; phase 13 `api_tokens`.
+    // 6 added none; phase 7 adds `session_logs`.
     expect(Object.keys(body.receipt.removed).sort()).toEqual([
-      'api_tokens',
       'attendance',
       'campaign_members',
       'circle_visits',
       'empty_circles',
       'feedback',
-      'funnel_events',
-      'interest_claims',
       'join_requests',
       'person_availability',
       'person_conduct',

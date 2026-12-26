@@ -157,7 +157,6 @@ describe("a forming campaign's poll", () => {
     await db(env).insert(schema.datePolls).values({
       id: POLL,
       campaignId: 'new-thing',
-      gameId: null,
       discordChannelId: 'chan-1',
       openedBy: 'opener',
       winRule: 'organiser_picks'

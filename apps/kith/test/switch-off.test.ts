@@ -59,7 +59,6 @@ beforeEach(async () => {
   for (const table of [
     'jobs',
     'audit_log',
-    'api_tokens',
     'sign_in_passes',
     'sign_in_sessions',
     'sign_in_accounts',

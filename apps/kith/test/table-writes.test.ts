@@ -28,7 +28,6 @@ beforeEach(async () => {
     Response.json({ roles: [], id: 'msg-1', channel_id: 'chan-1' })) as typeof fetch
   for (const table of [
     'links',
-    'pages',
     'date_polls',
     'attendance',
     'sessions',
@@ -38,8 +37,7 @@ beforeEach(async () => {
     'campaigns',
     'sign_in_sessions',
     'sign_in_accounts',
-    'users',
-    'circle_organisers'
+    'users'
   ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }

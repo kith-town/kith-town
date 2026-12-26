@@ -210,8 +210,6 @@ const SINCE = [
   'join_requests.user_id',
   'join_requests.decided_by',
   'site_links.gm_user_id',
-  'seat_asks.user_id',
-  'site_seats.user_id',
   'wiki_pages.player_id',
   'wiki_pages.changed_by',
   'wiki_edits.person_id'

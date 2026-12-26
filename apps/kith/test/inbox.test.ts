@@ -72,8 +72,7 @@ beforeEach(async () => {
     'sign_in_accounts',
     'users',
     'settings',
-    'circle_settings',
-    'circle_organisers'
+    'circle_settings'
   ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }

@@ -35,7 +35,6 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM audit_log').run()
   await env.DB.prepare('DELETE FROM sessions').run()
   await env.DB.prepare('DELETE FROM campaigns').run()
-  await env.DB.prepare('DELETE FROM games').run()
   await env.DB.prepare('DELETE FROM users').run()
 })
 
@@ -227,52 +226,28 @@ describe('the roster, the signup and the log', () => {
   })
 })
 
-describe("a session's second parent", () => {
-  it('accepts a one-off hanging off a game day', async () => {
-    await env.DB.prepare(
-      "INSERT INTO game_days (id, kind, starts_at, ends_at) VALUES ('day-1', 'multi', 1, 2)"
-    ).run()
-
+describe('a session with no campaign', () => {
+  it('is a one-off', async () => {
     await expect(
       env.DB.prepare(
-        "INSERT INTO sessions (id, kind, game_day_id, starts_at, ends_at) VALUES ('s1', 'one_off', 'day-1', 1, 2)"
+        "INSERT INTO sessions (id, kind, starts_at, ends_at) VALUES ('s1', 'one_off', 1, 2)"
       ).run()
     ).resolves.toBeTruthy()
   })
 
-  it("keeps phase 1's CHECK exactly as it was", async () => {
+  it('is never a campaign’s own session', async () => {
     await expect(
       env.DB.prepare(
         "INSERT INTO sessions (id, kind, starts_at, ends_at) VALUES ('bad', 'campaign_session', 1, 2)"
       ).run()
     ).rejects.toThrow()
   })
-
-  it("takes the day's sessions with the day", async () => {
-    await env.DB.prepare(
-      "INSERT INTO game_days (id, kind, starts_at, ends_at) VALUES ('day-2', 'multi', 1, 2)"
-    ).run()
-    await env.DB.prepare(
-      "INSERT INTO sessions (id, kind, game_day_id, starts_at, ends_at) VALUES ('s2', 'one_off', 'day-2', 1, 2)"
-    ).run()
-
-    await env.DB.prepare("DELETE FROM game_days WHERE id = 'day-2'").run()
-
-    // A one-off has no other reason to exist. This also pins the hand-corrected
-    // ON DELETE — drizzle-kit drops it on an added column.
-    expect(
-      await db(env).select().from(schema.sessions).where(eq(schema.sessions.id, 's2')).get()
-    ).toBeUndefined()
-  })
 })
 
 describe('what a person played', () => {
   it('is free text on the row that is already per person', async () => {
     await env.DB.prepare(
-      "INSERT INTO game_days (id, kind, starts_at, ends_at) VALUES ('day-3', 'multi', 1, 2)"
-    ).run()
-    await env.DB.prepare(
-      "INSERT INTO sessions (id, kind, game_day_id, starts_at, ends_at) VALUES ('s3', 'one_off', 'day-3', 1, 2)"
+      "INSERT INTO sessions (id, kind, starts_at, ends_at) VALUES ('s3', 'one_off', 1, 2)"
     ).run()
     await env.DB.prepare(
       "INSERT INTO users (discord_id, discord_user_id, feed_token) VALUES ('ada', 'ada', 't-ada')"

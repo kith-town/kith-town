@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { pruneFunnel, track } from '../src/obs/funnel.ts'
+import { track } from '../src/obs/funnel.ts'
 import { roleOutcome } from '../src/obs/role-alert.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
@@ -23,16 +23,7 @@ beforeEach(async () => {
     }
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
-  for (const t of [
-    'funnel_events',
-    'page_views',
-    'server_requests',
-    'interest_claims',
-    'publications',
-    'users',
-    'settings',
-    'circle_settings'
-  ]) {
+  for (const t of ['server_requests', 'publications', 'users', 'settings', 'circle_settings']) {
     await env.DB.prepare(`DELETE FROM ${t}`).run()
   }
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
@@ -49,23 +40,6 @@ describe('the funnel', () => {
       JSON.stringify({ funnel: 'signin.done', userId: '2001', target: null, detail: null })
     )
     log.mockRestore()
-  })
-
-  it('forgets what was counted before, past 90 days', async () => {
-    await env.DB.prepare(
-      `INSERT INTO funnel_events (id, at, step) VALUES
-        ('old', unixepoch() - 100 * 86400, 'signin.start'),
-        ('new', unixepoch() - 10 * 86400, 'signin.start')`
-    ).run()
-    await env.DB.prepare(
-      `INSERT INTO page_views (day, target, signed_in, n) VALUES
-        (date('now', '-100 days'), 'front', 0, 1), (date('now', '-10 days'), 'front', 0, 1)`
-    ).run()
-    await pruneFunnel(env)
-    const ids = await env.DB.prepare('SELECT id FROM funnel_events').all<{ id: string }>()
-    expect(ids.results.map(row => row.id)).toEqual(['new'])
-    const days = await env.DB.prepare('SELECT count(*) AS n FROM page_views').first<{ n: number }>()
-    expect(days?.n).toBe(1)
   })
 
   it('DMs the admin once a day per campaign', async () => {

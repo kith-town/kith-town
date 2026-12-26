@@ -2,14 +2,13 @@ import { unreadNews } from '../db/news-table.ts'
 import { wikiPages } from '../db/wiki-tables.ts'
 import { dropPictures, picturesOf } from './wiki-pictures.ts'
 import { renamePerson } from '../people-move.ts'
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { ALERTED, oweSites, resumedLater } from '../hub/stop-now.ts'
 import { PERSON_NO_EMAIL } from '../db/audit.ts'
 import { personAvailability } from '../db/availability-table.ts'
 import { personConduct } from '../db/conduct-tables.ts'
 import { db, schema } from '../db/index.ts'
-import * as retired from '../db/retired-tables.ts'
 import { discordOf } from '../db/users.ts'
 import { type DiscordId, type PersonId, personIdFor } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
@@ -138,33 +137,6 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .where(eq(schema.feedback.sender, person))
     .returning({ id: schema.feedback.id })
 
-  // Interested-by-username claims: theirs if they confirmed them, or if they
-  // carry the username they have now. Unconfirmed ones under that name go
-  // too, since a name is all they are. (One left under a name they've since
-  // changed can't be told from anybody else's.)
-  const user = await d
-    .select({ username: schema.users.username })
-    .from(schema.users)
-    .where(eq(schema.users.id, person))
-    .get()
-  const claims = await d
-    .delete(retired.interestClaims)
-    .where(
-      user?.username
-        ? or(
-            eq(retired.interestClaims.confirmedBy, person),
-            eq(retired.interestClaims.username, user.username.toLowerCase())
-          )
-        : eq(retired.interestClaims.confirmedBy, person)
-    )
-    .returning({ id: retired.interestClaims.id })
-
-  // Their steps on the way in (signed in, signed up, let in, ...).
-  const funnel = await d
-    .delete(retired.funnelEvents)
-    .where(eq(retired.funnelEvents.userId, person))
-    .returning({ id: retired.funnelEvents.id })
-
   // Their sign-in: every browser they are signed in on is signed out, and the
   // account goes (the kit's tables, src/console/session.ts). Again after the
   // row below, for a sign-in that raced this one. With no Discord it goes
@@ -174,12 +146,6 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     discordId === null
       ? await signOutEverywhere(env, person)
       : await forgetSignIn(env, person, discordId)
-
-  // Their API tokens: every program they handed one to stops getting in.
-  const apiTokens = await d
-    .delete(retired.apiTokens)
-    .where(eq(retired.apiTokens.userId, person))
-    .returning({ id: retired.apiTokens.id })
 
   // The record of reminders Kith emailed them.
   const emailed = (await emailedTo(env, person)).map(row => row.id)
@@ -271,11 +237,8 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
      WHERE owner_user_id = ?1 AND guild_id IS NULL
        AND name IN ('My campaigns', 'My tables') AND slug LIKE 'tables-%'
        AND NOT EXISTS (SELECT 1 FROM words WHERE circle_id = circles.id)
-       AND NOT EXISTS (SELECT 1 FROM circle_organisers WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM server_requests WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM campaigns WHERE circle_id = circles.id)
-       AND NOT EXISTS (SELECT 1 FROM games WHERE circle_id = circles.id)
-       AND NOT EXISTS (SELECT 1 FROM game_days WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM date_polls WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM surveys WHERE circle_id = circles.id)
      RETURNING id`
@@ -340,11 +303,8 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       stop_signs: stopSigns.length,
       suggestions: suggestions.length,
       feedback: feedbackNotes.length,
-      interest_claims: claims.length,
-      funnel_events: funnel.length,
       sign_in_accounts: signIn.accounts + raced.accounts,
       sign_in_sessions: signIn.sessions + raced.sessions,
-      api_tokens: apiTokens.length,
       circle_visits: visits.length,
       survey_answers: surveyAnswers.length,
       survey_templates: surveyTemplates.length,
