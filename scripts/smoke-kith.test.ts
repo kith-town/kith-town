@@ -20,8 +20,12 @@ const WELL: Record<string, () => Response> = {
 let site = WELL
 const server = Bun.serve({
   port: 0,
-  // As the live site does: what isn't there is the front page.
-  fetch: request => (site[new URL(request.url).pathname] ?? WELL['/']!)()
+  // As the live site does: an address with no page is the site with a 404, a missing file a plain one.
+  fetch: request => {
+    const { pathname } = new URL(request.url)
+    const missing = pathname.includes('.') ? 'Not found' : PAGE
+    return site[pathname]?.() ?? new Response(missing, { status: 404 })
+  }
 })
 afterAll(() => server.stop(true))
 
@@ -48,7 +52,7 @@ describe('the live Kith.town smoke check', () => {
     const { code, failures, out } = await smoke()
     expect(failures).toEqual([])
     expect(code).toBe(0)
-    expect(out.match(/ ok /g)).toHaveLength(7)
+    expect(out.match(/ ok /g)).toHaveLength(9)
   })
 
   test('names a database that is gone, and still runs the rest', async () => {
@@ -60,6 +64,18 @@ describe('the live Kith.town smoke check', () => {
     expect(out).toContain('ok   the front page')
   })
 
+  test('names a site that says every address exists', async () => {
+    const { code, failures } = await smoke({
+      '/no-such-page': () => html(PAGE),
+      '/assets/no-such-file.js': () => html(PAGE)
+    })
+    expect(code).toBe(1)
+    expect(failures).toEqual([
+      '  FAIL an address with no page: wanted 404, got 200',
+      '  FAIL a missing script: wanted 404, got 200'
+    ])
+  })
+
   test('is not fooled by the front page answering for a missing script', async () => {
     const { code, failures } = await smoke({ '/assets/main-abc_1.js': () => html(PAGE) })
     expect(code).toBe(1)
@@ -69,7 +85,7 @@ describe('the live Kith.town smoke check', () => {
   test('reports every check when nothing answers at all', async () => {
     const { code, failures } = await smoke({}, 'http://localhost:1')
     expect(code).toBe(1)
-    expect(failures).toHaveLength(7)
+    expect(failures).toHaveLength(9)
     expect(failures[0]).toContain('got 000')
   })
 

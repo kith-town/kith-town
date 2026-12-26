@@ -1,0 +1,3 @@
+# What the Worker sends on its own answers is set in src/http/app.ts, to the same value.
+/*
+  Strict-Transport-Security: max-age=63072000; includeSubDomains

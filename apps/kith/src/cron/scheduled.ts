@@ -13,9 +13,8 @@ import { tellMissingCopy } from '../obs/copies-alert.ts'
 
 /**
  * The clock. One cron expression, every minute, and the logical schedules
- * derived from the time it fired — because Workers Free caps an *account* at
- * five cron triggers and this account has other Workers holding most of them.
- * Dispatching by time costs nothing: the minute tick runs anyway.
+ * derived from the time it fired. Dispatching by time costs nothing: the
+ * minute tick runs anyway.
  */
 import { pruneFunnel } from '../obs/funnel.ts'
 

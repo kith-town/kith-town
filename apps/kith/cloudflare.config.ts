@@ -95,6 +95,11 @@ export default defineConfig((ctx: ConfigContext) => {
       compatibilityFlags: ['nodejs_compat'],
       workersDev: target.workersDev,
       domains: target.domains,
+      // Beside the database, which is in eastern North America: a page reads it several times
+      // in a row, and pays the distance once instead of each time. The site's files are still
+      // served near the reader. It moves only what comes over HTTP, not the clock, the queue
+      // or `KithGateway`.
+      placement: { region: 'aws:us-east-1' },
       // Workers Issues groups this Worker's errors (uncaught throws, 5xx,
       // console.error) so they can be watched; source maps point them at src/.
       // Traces follow a slow request through D1 and the Discord API.
@@ -103,11 +108,11 @@ export default defineConfig((ctx: ConfigContext) => {
       // The site (web/, built by Vite into dist/) is a static SPA served from the
       // same origin as the API. `bun run build` has to run before a deploy.
       //
-      // With SPA fallback on, a browser *navigation* to a path no file matches is
-      // answered with index.html without the Worker ever seeing it. The paths below
-      // are the Worker's own pages and redirects, so they go to the Worker first.
+      // A path no file matches goes to the Worker, which knows the site's pages
+      // from addresses that are nobody's (src/http/site-page.ts). The paths below
+      // are the Worker's own pages and redirects, so they go to it first.
       assets: {
-        notFoundHandling: 'single-page-application',
+        notFoundHandling: 'none',
         runWorkerFirst: [
           '/api/*',
           // The console is retired, but its addresses aren't: sign-in, feeds and
@@ -138,7 +143,7 @@ export default defineConfig((ctx: ConfigContext) => {
 
       triggers: [
         // One cron; src/cron/scheduled.ts derives the hourly and daily work from
-        // the time. Workers Free allows five cron triggers per *account*.
+        // the time.
         triggers.scheduled({ schedule: '* * * * *' }),
         triggers.queue({
           name: target.queue,
