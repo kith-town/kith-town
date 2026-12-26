@@ -1,5 +1,26 @@
 # kithtown
 
+## 7.0.0
+
+### Major Changes
+
+- [#580](https://github.com/kith-town/kith-town/pull/580) [`2367e8b`](https://github.com/kith-town/kith-town/commit/2367e8b6769b876ae9717a9bec81f7d7c691fbf2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The calls Kith.town stopped making are gone from `KithSite`.
+  
+  | Gone | Instead |
+  | --- | --- |
+  | `KithSite`'s `provision`, `adopt` and `linked` | `link` |
+  | `KithSite`'s `seat`, `unseat`, `seated`, `shown` and `renamed` | The copy `campaign` takes |
+  | `ProvisionCall`, `AdoptCall`, `SeatInput`, `UnseatInput`, `SeatedInput`, `Seated`, `RenamedInput`, `seatedOf`, `renamedOf` | Nothing: they were those calls' own |
+  | `KithSite`'s type parameter | Nothing: only those calls used it |
+  
+  `provisionInput`, `adoptInput` and `shownOf` stay, for the steps a site's `link` and `campaign` take.
+  
+  Fixed: on `st-campaign-card`, a picked In, Maybe or Out and the players' initials read on any site's colours, light or dark. So does a linked tag on `st-note` when pointed at.
+
+### Minor Changes
+
+- [#581](https://github.com/kith-town/kith-town/pull/581) [`b623d60`](https://github.com/kith-town/kith-town/commit/b623d6093543e1612c37744de5fc61e05131b4de) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-menu native>` runs the menu-button pattern around the site's own trigger and `menuitem` or `menuitemradio` rows, with its panel in the top layer. `<st-menu>` also takes `align` and `offset` and fires `st-toggle`. In the native menus, arrows skip hidden rows and a key held on a row no longer opens the menu again.
+
 ## 6.0.1
 
 ### Patch Changes
