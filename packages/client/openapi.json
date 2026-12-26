@@ -18291,6 +18291,168 @@
           }
         }
       }
+    },
+    "/site-campaign-gone": {
+      "post": {
+        "summary": "The viewer deleted their campaign on a game site: what becomes of its Kith side",
+        "description": "A game site’s Worker only, through its KithGateway binding. For one that never had a copy; a linked one is deleted by its `changes`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Who is asking: their Discord id, or `account:<Kith account>`."
+            },
+            "required": true,
+            "description": "Who is asking: their Discord id, or `account:<Kith account>`.",
+            "name": "kith-viewer",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "campaignId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  }
+                },
+                "required": [
+                  "campaignId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What became of it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "removed",
+                        "asked",
+                        "kept"
+                      ],
+                      "description": "`removed`: it never met and had no date. `asked`: its GM is asked on Kith whether to end it. `kept`: not theirs, or the other site plays it."
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No such id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site-campaign-changed": {
+      "post": {
+        "summary": "Rename the viewer’s campaign on a game site, or hand it to another GM",
+        "description": "A game site’s Worker only, through its KithGateway binding. For one with no copy yet; a linked one is changed by its `changes`. Change it on your site once this answers `changed` or `none`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Who is asking: their Discord id, or `account:<Kith account>`."
+            },
+            "required": true,
+            "description": "Who is asking: their Discord id, or `account:<Kith account>`.",
+            "name": "kith-viewer",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "siteCampaignId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "campaignId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "gm": {
+                    "type": "string",
+                    "pattern": "^(?:\\d{17,20}|account:[A-Za-z0-9_-]{1,64})$"
+                  }
+                },
+                "required": [
+                  "siteCampaignId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "changed",
+                        "none",
+                        "unknown-gm",
+                        "elsewhere",
+                        "later"
+                      ],
+                      "description": "`none`: Kith has none of theirs for it. Refused: `unknown-gm`, Kith can’t name them; `elsewhere`, another site plays it too; `later`, try again."
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not such a change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "webhooks": {
@@ -18506,6 +18668,111 @@
                   "required": [
                     "held",
                     "url"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "characters": {
+      "post": {
+        "summary": "Who plays which character on a linked campaign, as it is now",
+        "description": "Called on the site’s `KithSite` entrypoint, by Kith’s own binding only. Asked each time Kith shows them. Leave out a player with none; when you can’t say, refuse or throw, never answer an empty list.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kithCampaignId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "siteCampaignId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "kithCampaignId",
+                  "siteCampaignId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The characters, or why not in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "characters": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "person": {
+                                "type": "string",
+                                "pattern": "^(?:\\d{17,20}|account:[A-Za-z0-9_-]{1,64})$"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "sheetUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 2000,
+                                "description": "Null for a private sheet."
+                              }
+                            },
+                            "required": [
+                              "person",
+                              "name",
+                              "sheetUrl"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "characters"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        },
+                        "refusal": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "refusal"
+                      ]
+                    }
                   ]
                 }
               }

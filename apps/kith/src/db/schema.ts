@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm'
+import { site } from './site-tables.ts'
 import {
   check,
   index,
@@ -834,15 +835,14 @@ export const surveyAnswers = sqliteTable(
 
 /**
  * A campaign made on a game site before Kith joined it, brought onto Kith as a
- * table in its GM's own circle (`src/sites/backport.ts`). Linked there only once the
- * GM has signed in to Kith: `waiting` until then, `linked` once the site linked
- * it, `refused` with the site's reason when it would not (the table stays,
- * unlinked). One per site campaign and per table.
+ * table in its GM's own circle (`src/sites/backport.ts`): `waiting` until the GM has
+ * signed in to Kith, then `linked`, or `refused` with the site's reason (the table
+ * stays, unlinked). One per site campaign and per table.
  */
 export const siteBackports = sqliteTable(
   'site_backports',
   {
-    site: text('site', { enum: ['salvageunion', 'duality-town'] }).notNull(),
+    site: site(),
     /** The campaign as its site names it: a Game id on salvageunion.io, a campaign id on Duality.town. */
     siteCampaignId: text('site_campaign_id').notNull(),
     campaignId: text('campaign_id')
@@ -882,7 +882,7 @@ export const siteLinks = sqliteTable(
     campaignId: text('campaign_id')
       .notNull()
       .references(() => campaigns.id, { onDelete: 'cascade' }),
-    site: text('site', { enum: ['salvageunion', 'duality-town'] }).notNull(),
+    site: site(),
     siteCampaignId: text('site_campaign_id').notNull(),
     /** Who a copy names as its GM while they run it, where more than one does. */
     gmUserId: person('gm_user_id').references(() => users.id, { onDelete: 'set null' }),

@@ -34,7 +34,7 @@ export async function askLink(
   ask: { campaignId: string; siteCampaignId?: string; name: string; gm: PersonId }
 ): Promise<Answered | { ok: false; refusal: string }> {
   const binding = SITES[site].binding(env)
-  if (binding?.link === undefined) throw new Error(`${site} links no campaigns`)
+  if (binding === undefined) throw new Error(`${site} is not bound`)
   const { campaignId, siteCampaignId, name, gm } = ask
   const answer: unknown = await binding.link({
     kithCampaignId: campaignId,

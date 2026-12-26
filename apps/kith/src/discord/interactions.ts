@@ -1,4 +1,5 @@
 import type { Env } from '../env.ts'
+import { siteNames } from '../game-sites.ts'
 import { decodeCustomId, encodeCustomId } from './custom-id.ts'
 import { deleteUserData, describeReceipt } from '../privacy/delete.ts'
 import { CANT_MAKE_IT, HELL_YEAH, dayOfWindow, renderAttendancePost } from '../attendance/render.ts'
@@ -906,9 +907,8 @@ async function handlePrivacy(
           '',
           'That erases everything Kith.town holds about you: your account, your attendance history and your calendar feed token,',
           'so your feed stops working right away. This can’t be undone. It doesn’t remove you',
-          'from the server, or delete your SalvageUnion.io or Duality.town account.',
-          '',
-          `What that covers: <${ctx.origin}/privacy>`
+          `from the server, or delete your ${siteNames('disjunction')} account.`,
+          `\nWhat that covers: <${ctx.origin}/privacy>`
         ].join('\n'),
         [
           row(

@@ -1,12 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { GAME_SITES as ALL, SITE_IDS, type Site } from '../../src/game-sites.ts'
 import { api } from './api.ts'
 
-/** The game sites a table can be made on too. Mirrors `SITES` in src/sites/index.ts. */
-export const GAME_SITES = [
-  { id: 'salvageunion', name: 'SalvageUnion.io', game: 'Salvage Union' },
-  { id: 'duality-town', name: 'Duality.town', game: 'Daggerheart' }
-] as const
-export type GameSite = (typeof GAME_SITES)[number]['id']
+/** The game sites a table can be made on too. */
+export const GAME_SITES = SITE_IDS.map(id => ({ id, ...ALL[id] }))
+export type GameSite = Site
 
 /** A forming table just made, and, when it was asked for, what the game site said. */
 export interface MadeTable {

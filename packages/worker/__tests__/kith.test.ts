@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 import { KITH_VIEWER_HEADER, type KithBinding } from '@kithtown/client'
 import { fakeKith } from '@kithtown/client/testing'
 import {
-  adoptInput,
   answerKithSession,
   askKithChange,
   campaignCopyOf,
@@ -14,12 +13,8 @@ import {
   newestCopy,
   ProvisionRefusal,
   pressKithStop,
-  isKithPerson,
-  kithNames,
   kithNamesHere,
-  provisionInput,
   charactersOf,
-  shownOf,
   siteGateway
 } from '@kithtown/worker/kith'
 import { HAND_OFF_TIE_SQL, SIGN_IN_SQL } from '../src/d1'
@@ -138,147 +133,6 @@ describe('kithSiteAnswer', () => {
     } finally {
       console.error = logged
     }
-  })
-})
-
-describe('provisionInput', () => {
-  const good = {
-    discordId: VIEWER,
-    name: 'Rook',
-    avatarUrl: `https://cdn.discordapp.com/avatars/${VIEWER}/a.png`,
-    kithCampaignId: 'c1',
-    campaignName: 'The Hollow Crown'
-  }
-
-  it('keeps what Kith sent, well formed', () => {
-    expect(provisionInput({ ...good, username: 'rook_1' })).toEqual({
-      ...good,
-      aliases: [],
-      username: 'rook_1'
-    })
-  })
-
-  it('drops a malformed username, a name not a string and an avatar not on Discord', () => {
-    expect(
-      provisionInput({
-        ...good,
-        username: 'Rook!',
-        name: 4,
-        avatarUrl: 'https://evil.example/a.png'
-      })
-    ).toEqual({ ...good, aliases: [], name: '', avatarUrl: null })
-    expect(
-      provisionInput({
-        ...good,
-        avatarUrl: 'https://cdn.discordapp.com/avatars/999/a.png'
-      }).avatarUrl
-    ).toBeNull()
-    expect(
-      provisionInput({ ...good, avatarUrl: 'https://cdn.discordapp.com/embed/avatars/2.png' })
-        .avatarUrl
-    ).toBe('https://cdn.discordapp.com/embed/avatars/2.png')
-  })
-
-  it('reads no name but the ones Kith gives a person', () => {
-    expect(kithNames({ discordId: VIEWER, aliases: ['account:k1'] })).toEqual([VIEWER])
-    expect(kithNames({ discordId: 'account:k1' })).toEqual(['account:k1'])
-    expect(kithNames({ discordId: 'x' })).toEqual([])
-    expect(kithNames(null)).toEqual([])
-  })
-
-  it('reads the permanent id, alone or beside a Discord', () => {
-    // Born with Discord: made ahead under it, found by either.
-    expect(kithNames({ accountId: 'k1', discordId: VIEWER })).toEqual([VIEWER, 'account:k1'])
-    // Born by email: the account, then a Discord attached to it.
-    expect(kithNames({ accountId: 'k1' })).toEqual(['account:k1'])
-    expect(kithNames({ accountId: 'k1', attachedDiscord: VIEWER })).toEqual(['account:k1', VIEWER])
-    expect(
-      kithNames({
-        accountId: 'k1',
-        attachedDiscord: VIEWER,
-        discordId: 'account:k1'
-      })
-    ).toEqual(['account:k1', VIEWER])
-    expect(kithNames({ accountId: 'a/b', attachedDiscord: VIEWER })).toEqual([])
-    const { discordId: _, ...unnamed } = good
-    const made = provisionInput(
-      { ...unnamed, accountId: 'k1', attachedDiscord: VIEWER },
-      { withoutDiscord: true }
-    )
-    expect(made).toEqual({ ...good, discordId: 'account:k1', aliases: [VIEWER] })
-    expect(
-      adoptInput({ accountId: 'k1', gameId: 'g1', kithCampaignId: 'c1' }, { withoutDiscord: true })
-    ).toEqual({ discordId: 'account:k1', aliases: [], gameId: 'g1', kithCampaignId: 'c1' })
-  })
-
-  it('takes a person without Discord, as both products name them', () => {
-    const made = provisionInput(
-      { ...good, discordId: 'account:5f0c-a1', avatarUrl: 'https://x' },
-      { withoutDiscord: true }
-    )
-    expect(made.discordId).toBe('account:5f0c-a1')
-    expect(made.avatarUrl).toBeNull()
-    // Their avatar under a Discord they attached since.
-    const attached = `https://cdn.discordapp.com/avatars/${VIEWER}/a.png`
-    expect(
-      provisionInput(
-        { ...good, accountId: '5f0c-a1', attachedDiscord: VIEWER, avatarUrl: attached },
-        { withoutDiscord: true }
-      ).avatarUrl
-    ).toBe(attached)
-    expect(isKithPerson('account:5f0c-a1')).toBe(true)
-    expect(isKithPerson(VIEWER)).toBe(true)
-    expect(isKithPerson('test:abc')).toBe(false)
-    expect(isKithPerson(7)).toBe(false)
-  })
-
-  it('refuses in words', () => {
-    expect(() => provisionInput(null)).toThrow('Not a Discord account')
-    expect(() => provisionInput({ ...good, discordId: 'x' })).toThrow('Not a Discord account')
-    // Only a site that makes their account as a person, not a Discord id, takes one without Discord.
-    expect(() => provisionInput({ ...good, discordId: 'account:k1' })).toThrow(
-      'Not a Discord account'
-    )
-    const opted = { withoutDiscord: true }
-    expect(() => provisionInput({ ...good, discordId: 'account:' }, opted)).toThrow(
-      'Not a Kith.town account'
-    )
-    expect(() => provisionInput({ ...good, discordId: 'account:a/b' }, opted)).toThrow(
-      'Not a Kith.town account'
-    )
-    expect(() => provisionInput({ ...good, kithCampaignId: 'a/b' })).toThrow(
-      'Not a Kith.town campaign'
-    )
-    expect(() => provisionInput({ ...good, campaignName: ' ' })).toThrow('A campaign needs a name')
-    expect(() => provisionInput({ ...good, campaignName: 3 }, { game: 'Game' })).toThrow(
-      'A Game needs a name'
-    )
-  })
-})
-
-describe('adoptInput', () => {
-  it('reads the site’s own id key', () => {
-    expect(adoptInput({ discordId: VIEWER, gameId: 'g1', kithCampaignId: 'c1' })).toEqual({
-      discordId: VIEWER,
-      aliases: [],
-      gameId: 'g1',
-      kithCampaignId: 'c1'
-    })
-    expect(
-      adoptInput(
-        { discordId: VIEWER, campaignId: 'g1', kithCampaignId: 'c1' },
-        { idKey: 'campaignId' }
-      )
-    ).toEqual({ discordId: VIEWER, aliases: [], gameId: 'g1', kithCampaignId: 'c1' })
-  })
-
-  it('refuses in words', () => {
-    expect(() => adoptInput({ discordId: VIEWER, kithCampaignId: 'c1' }, { game: 'Game' })).toThrow(
-      'Not a Game'
-    )
-    expect(() => adoptInput({ discordId: VIEWER, gameId: 'g', kithCampaignId: '' })).toThrow(
-      'Not a Kith.town campaign'
-    )
   })
 })
 
@@ -449,18 +303,6 @@ describe('forgetKithCharacters', () => {
     const { binding, state } = fakeKith()
     await forgetKithCharacters(binding, 'test:abc', ['Wren'])
     expect(state.asks).toEqual([])
-  })
-})
-
-describe('shownOf', () => {
-  it('reads a Kith campaign and whether it is shown, and nothing else', () => {
-    expect(shownOf({ kithCampaignId: 'c-1', shown: false, more: 1 })).toEqual({
-      kithCampaignId: 'c-1',
-      shown: false
-    })
-    expect(shownOf({ kithCampaignId: 'not one', shown: true })).toBeNull()
-    expect(shownOf({ kithCampaignId: 'c-1', shown: 'no' })).toBeNull()
-    expect(shownOf(null)).toBeNull()
   })
 })
 

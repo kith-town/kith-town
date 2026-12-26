@@ -10,9 +10,9 @@
  *     anything else logged here and kept back;
  *   - {@link KithSite}: the entrypoint's one contract, which Kith's binding
  *     calls and each site's class implements;
- *   - {@link provisionInput}, {@link adoptInput} and {@link shownOf}: what a site's own steps
- *     take when it makes, links, hides or shows a campaign for `KithSite.link` and `campaign`,
- *     checked;
+ *   - {@link accountsOfKith} and {@link accountForKith}: whose account here somebody Kith names is;
+ *   - {@link KeptCampaigns}, {@link linkOnKith}, {@link changeOnKith} and {@link checkKithCopies}:
+ *     a site's linked campaigns, stored its own way and linked, changed and checked as every site's;
  *   - {@link charactersOf}: which campaign's characters `KithSite.characters` is asked for, checked;
  *   - {@link stoppedOf}, {@link StopState} and {@link tellStop}: the stop sign, which Kith runs for
  *     every site, as a site's live room keeps it;
@@ -40,18 +40,17 @@ import type {
   KithBinding,
   KithClient,
   ManagedTable,
-  ManagedTableMissing,
   SiteLinkAnswer,
   SiteLinkAsk
 } from '@kithtown/client'
-import { kithCampaignId, managedTable, readManagedTable } from '@kithtown/client'
+import { kithCampaignId } from '@kithtown/client'
 import { siteGateway } from './gateway'
 import type { KithPersonInput } from './names'
-import { DISCORD_ID, isDiscord, isKithPerson, kithNames } from './names'
-import { KithRefusal, passOn, refuse } from './refusal'
+import { isKithPerson } from './names'
+import { kithTableOf, readKithTable } from './read'
+import { KithRefusal, passOn, ProvisionRefusal, refuse } from './refusal'
 import type { StoppedAnswer, StoppedInput } from './stop'
 import type { CharactersInput } from './told'
-import { KITH_CAMPAIGN_ID } from './told'
 
 export type { KithChange, KithLinkAsk } from './copy'
 export { askKithChange, campaignCopyOf, linkAskOf, newestCopy } from './copy'
@@ -80,19 +79,19 @@ export {
   tellStop
 } from './stop'
 export type { KithRefusalCode } from './refusal'
-export { KithRefusal } from './refusal'
+export { KithRefusal, ProvisionRefusal } from './refusal'
+export type { KithNamed } from './accounts'
+export { accountForKith, accountsOfKith, kithKnows, personOnCopy } from './accounts'
+export type { CampaignToLink, KeptCampaigns, KeptCopy, NotChangedOnKith, SiteSide } from './keep'
+export { changeOnKith, checkKithCopies, goneOnKith, linkOnKith } from './keep'
+export { kithTableOf, readKithTable } from './read'
 export { kithSafety, safetyChangeOf } from './safety'
 export type { KithStartRefusalCode } from './start'
 export { KithStartRefusal, kithCampaignName, kithPicks, kithSaidNo, pickOnKith } from './start'
-export type { CharactersInput, ShownInput } from './told'
-export { charactersOf, KITH_CAMPAIGN_ID, shownOf } from './told'
+export type { CharactersInput } from './told'
+export { charactersOf, KITH_CAMPAIGN_ID } from './told'
 export type { KithWikiOptions } from './wiki'
 export { answerKithWiki } from './wiki'
-
-/** Why a campaign could not be made or linked: Kith shows the GM the message. */
-export class ProvisionRefusal extends Error {
-  override name = 'ProvisionRefusal'
-}
 
 /** What a `KithSite` call answers Kith: what was made, or why not in words for the GM. */
 export type KithSiteAnswer<T extends object> = ({ ok: true } & T) | { ok: false; refusal: string }
@@ -103,9 +102,16 @@ export interface KithSiteProps {
 }
 
 /**
- * One of Kith's calls to a site's `KithSite`, answered. Only a binding whose
- * props say `caller: 'kith'` is served: the prop is a label, so a binding made
- * for something else (a preview, a test) is refused rather than trusted. A
+ * Throws unless the binding that calls says it is Kith's (`caller: 'kith'`). Only a Worker on the
+ * site's Cloudflare account can bind it, which is the access control; the prop is a label, so one
+ * made for something else (a preview, a test) is a mistake in its set-up and is refused.
+ */
+export function fromKith(props: KithSiteProps | undefined): void {
+  if (props?.caller !== 'kith') throw new Error('not_kith')
+}
+
+/**
+ * One of Kith's calls to a site's `KithSite`, answered: only to Kith ({@link fromKith}). A
  * {@link ProvisionRefusal} answers `{ ok: false, refusal }`; anything else is
  * logged here and reaches Kith as a bare `<call>_failed`, its text kept back.
  */
@@ -114,136 +120,13 @@ export async function kithSiteAnswer<T extends object>(
   call: string,
   work: () => Promise<T>
 ): Promise<KithSiteAnswer<T>> {
-  // A binding made for something else is a mistake in its set-up, not a GM's refusal.
-  if (props?.caller !== 'kith') throw new Error('not_kith')
+  fromKith(props)
   try {
     return { ok: true, ...(await work()) }
   } catch (error) {
     if (error instanceof ProvisionRefusal) return { ok: false, refusal: error.message }
     console.error(`Kith.town’s ${call} failed`, error)
     throw new Error(`${call}_failed`)
-  }
-}
-
-/** A Discord username (lowercase, 2 to 32 of letters, digits, `_` and `.`). */
-const DISCORD_USERNAME: RegExp = /^[a-z0-9_.]{2,32}$/
-
-/** What a site makes a campaign from ({@link provisionInput}): the GM, and the table they made on Kith. */
-export interface ProvisionInput {
-  /** Who they are, as both products name them ({@link KITH_PERSON}): their Discord id, or `account:<id>`. */
-  discordId: string
-  /** The names a site may know them by from before, after `discordId` ({@link kithNames}). */
-  aliases: string[]
-  /** Their Discord username, when Kith sent a well-formed one. */
-  username?: string
-  /** Their name on Discord, as Kith last saw it (blank when none). */
-  name: string
-  /** Their Discord avatar, or null: anything but a Discord CDN address is dropped. */
-  avatarUrl: string | null
-  /** The Kith table's campaign id, and its name. */
-  kithCampaignId: string
-  campaignName: string
-}
-
-/** The words for a game in a refusal: `Game` on one site, `campaign` on another. */
-export interface ProvisionWords {
-  /** As in "A Game needs a name". Default `campaign`. */
-  game?: string
-  /**
-   * Take a person without Discord (`account:<id>`, {@link KITH_PERSON}) too:
-   * for a site that finds and makes their account with `accountForPerson`
-   * (`kithtown/worker/auth`), never as a Discord id. Unset, only a Discord id.
-   */
-  withoutDiscord?: boolean
-}
-
-/**
- * A Discord avatar, as sign-in keeps one: theirs, under any of their names that
- * is a Discord id (one attached to an account born without it), or Discord's default.
- */
-const avatarOf = (names: readonly string[], url: unknown): string | null =>
-  typeof url === 'string' &&
-  (names.some(
-    name => DISCORD_ID.test(name) && url.startsWith(`https://cdn.discordapp.com/avatars/${name}/`)
-  ) ||
-    url.startsWith('https://cdn.discordapp.com/embed/avatars/'))
-    ? url
-    : null
-
-/**
- * The person Kith sent, as {@link kithNames} names them, or a refusal: their
- * Discord id alone, or with `withoutDiscord` every name of anybody Kith names.
- */
-function personOf(
-  input: Record<string, unknown>,
-  withoutDiscord = false
-): { discordId: string; aliases: string[] } {
-  if (!withoutDiscord) {
-    const { discordId } = input
-    if (!isDiscord(discordId)) throw new ProvisionRefusal('Not a Discord account')
-    return { discordId, aliases: [] }
-  }
-  const [discordId, ...aliases] = kithNames(input)
-  if (discordId === undefined) throw new ProvisionRefusal('Not a Kith.town account')
-  return { discordId, aliases }
-}
-
-/** The Kith campaign id Kith sent, or a refusal. */
-function campaignIdOf(raw: unknown): string {
-  if (typeof raw !== 'string' || !KITH_CAMPAIGN_ID.test(raw))
-    throw new ProvisionRefusal('Not a Kith.town campaign')
-  return raw
-}
-
-/** What a site makes a campaign from, checked, or a {@link ProvisionRefusal}. */
-export function provisionInput(raw: unknown, words: ProvisionWords = {}): ProvisionInput {
-  const input = (raw ?? {}) as Record<string, unknown>
-  const { discordId, aliases } = personOf(input, words.withoutDiscord)
-  const kithCampaignId = campaignIdOf(input.kithCampaignId)
-  const { campaignName, username, name } = input
-  if (typeof campaignName !== 'string' || campaignName.trim() === '')
-    throw new ProvisionRefusal(`A ${words.game ?? 'campaign'} needs a name`)
-  return {
-    discordId,
-    aliases,
-    kithCampaignId,
-    campaignName,
-    ...(typeof username === 'string' && DISCORD_USERNAME.test(username) ? { username } : {}),
-    name: typeof name === 'string' ? name : '',
-    avatarUrl: avatarOf([discordId, ...aliases], input.avatarUrl)
-  }
-}
-
-/** A game made on the site alone, and the Kith table Kith has made for it since. */
-export interface AdoptInput {
-  /** Whoever Kith made the table for: the game's GM. */
-  discordId: string
-  /** Their older names ({@link kithNames}). */
-  aliases: string[]
-  /** The game's id on the site. */
-  gameId: string
-  kithCampaignId: string
-}
-
-/**
- * What a site links a campaign of its own from, checked, or a {@link ProvisionRefusal}. The site's own id is
- * read from `idKey` (default `gameId`), as its `KithSite` names it.
- */
-export function adoptInput(
-  raw: unknown,
-  words: ProvisionWords & { idKey?: string } = {}
-): AdoptInput {
-  const input = (raw ?? {}) as Record<string, unknown>
-  const { discordId, aliases } = personOf(input, words.withoutDiscord)
-  const kithCampaignId = campaignIdOf(input.kithCampaignId)
-  const gameId = input[words.idKey ?? 'gameId']
-  if (typeof gameId !== 'string' || gameId === '')
-    throw new ProvisionRefusal(`Not a ${words.game ?? 'campaign'}`)
-  return {
-    discordId,
-    aliases,
-    gameId,
-    kithCampaignId
   }
 }
 
@@ -276,9 +159,9 @@ export interface KithSite {
    * higher than the one the site has, let go otherwise. Its `channel` is Kith's for the campaign:
    * one picked on the site, as for its dice rolls, is the site's own and stays as it is.
    */
-  campaign?(copy: CampaignCopy): Promise<CopyAnswer>
+  campaign(copy: CampaignCopy): Promise<CopyAnswer>
   /** Link a campaign of the site's to Kith's, or make one ({@link linkAskOf}), and say what it has. */
-  link?(ask: SiteLinkAsk): Promise<SiteLinkAnswer>
+  link(ask: SiteLinkAsk): Promise<SiteLinkAnswer>
   /**
    * Who plays which character on the site's campaign linked to Kith's, as it is this moment
    * ({@link charactersOf}). Kith asks each time it shows them and keeps none until the campaign is
@@ -310,19 +193,6 @@ export async function forgetKithCharacters(
   } catch (error) {
     throw passOn(error)
   }
-}
-
-/** A Kith table as `client` sees it, or why not. Kith saying something odd counts as away. */
-export function readKithTable(
-  client: KithClient,
-  campaignId: string
-): Promise<ManagedTable | ManagedTableMissing> {
-  return readManagedTable(client, campaignId).catch(() => 'away' as const)
-}
-
-/** A Kith table as `client` sees it, or null: Kith away, refusing or saying something odd. */
-export function kithTableOf(client: KithClient, campaignId: string): Promise<ManagedTable | null> {
-  return managedTable(client, campaignId).catch(() => null)
 }
 
 /**

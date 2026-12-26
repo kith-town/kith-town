@@ -21,6 +21,7 @@ import { forgetCharactersOf } from '../privacy/characters.ts'
 import { InvalidCampaign } from '../campaigns/write.ts'
 import { siteCampaignChanged, siteChangeInput } from '../sites/changed.ts'
 import { siteCampaignGone } from '../sites/gone.ts'
+import { isSite } from '../game-sites.ts'
 import { KITH_ID, type Site } from '../sites/index.ts'
 import { kithPersonOf } from '../sites/names.ts'
 import { kithAuth } from '../console/hand-off.ts'
@@ -43,9 +44,6 @@ const RELAY_PATH = AUTH_PATHS.relay ?? '/auth/relay/'
  * what a player reads, and only the writes a player makes with a button. Running a
  * table or a circle stays on kith.town, behind Kith's own sign-in.
  */
-
-/** The sister sites a binding may name. A site joins here, by pull request. */
-export const GATEWAY_SITES: ReadonlySet<string> = new Set(['salvageunion', 'duality-town'])
 
 /**
  * The header a site names its signed-in person in: their Discord id, or
@@ -96,7 +94,7 @@ const refuse = (code: Code, message: string) =>
 /** The site a binding names, if it is one Kith knows. */
 export function siteOf(props: unknown): Site | undefined {
   const site = (props as { site?: unknown } | undefined)?.site
-  return typeof site === 'string' && GATEWAY_SITES.has(site) ? (site as Site) : undefined
+  return isSite(site) ? site : undefined
 }
 
 /**

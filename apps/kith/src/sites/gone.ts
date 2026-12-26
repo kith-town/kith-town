@@ -210,7 +210,9 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
   AND NOT EXISTS (SELECT 1 FROM audit_log WHERE target_type = 'campaign' AND target_id = ?1
     AND action = '${PICKED}')
   AND NOT EXISTS (SELECT 1 FROM links WHERE target_type = 'campaign' AND target_id = ?1
-    AND url NOT LIKE '${SITE_ORIGINS.salvageunion}/%' AND url NOT LIKE '${SITE_ORIGINS['duality-town']}/%')
+    ${Object.values(SITE_ORIGINS)
+      .map(origin => `AND url NOT LIKE '${origin}/%'`)
+      .join(' ')})
   AND NOT EXISTS (SELECT 1 FROM audit_log a JOIN campaign_members m
     ON m.campaign_id = ?1 AND m.role = 'player' AND m.user_id = json_extract(a.detail, '$.userId')
     WHERE a.target_type = 'campaign' AND a.target_id = ?1 AND a.action = 'member.add'
