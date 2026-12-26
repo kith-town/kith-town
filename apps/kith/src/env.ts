@@ -18,6 +18,11 @@ export interface Env {
    */
   MEDIA?: R2Bucket
   /**
+   * The nightly copies of the three sites' databases (docs/RESTORING.md at the repo root).
+   * Production only, and only to see that last night's is there.
+   */
+  DB_COPIES?: R2Bucket
+  /**
    * Cloudflare Images, to cut each game's art into a square app icon
    * (src/http/game-apps.ts). Optional: without it a game's app wears Kith's icon.
    */
