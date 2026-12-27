@@ -19,7 +19,15 @@ import { PERSON_COLUMNS } from '../src/people-move.ts'
  * before into them, and somebody new gets one from the start.
  */
 const queries = (name: string) => env.TEST_MIGRATIONS.find(m => m.name.startsWith(name))!.queries
-const convert = () => env.DB.batch(queries('0057_').map(query => env.DB.prepare(query)))
+/** Tables 0057 also went through, dropped since (0088). */
+const DROPPED =
+  /(UPDATE|UPDATE OR IGNORE|DELETE FROM) `(interest_claims|game_days|pages|api_tokens|discord_tokens|circle_organisers)`/
+const convert = () =>
+  env.DB.batch(
+    queries('0057_')
+      .filter(query => !DROPPED.test(query))
+      .map(query => env.DB.prepare(query))
+  )
 
 const EMAIL = '0b6c8f0e-6f1e-4c39-9d0a-5a4f1c2b3d4e'
 const BORN = '1c7d9f1f-7a2f-4d4a-8e1b-6b5a2d3c4e5f'

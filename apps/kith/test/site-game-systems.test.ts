@@ -31,7 +31,8 @@ it('names the game of campaigns on a site, and changes nobody’s words', async 
   await says('named', { kith: 'table', system: 'Our own hack' })
   await says('catalog', {})
 
-  await env.DB.prepare(migration).run()
+  // The column it also looked at was empty, and is gone since 0088.
+  await env.DB.prepare(migration.replace('WHERE c.`game_id` IS NULL', '')).run()
   const { results } = await env.DB.prepare(
     "SELECT slug, json_extract(data, '$.system') AS system, json_extract(data, '$.pitch') AS pitch FROM words ORDER BY slug"
   ).all()

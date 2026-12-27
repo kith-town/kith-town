@@ -707,24 +707,12 @@ describe('attaching Discord to an account born by email', () => {
 })
 
 describe('the person-keyed columns mergePeople knows', () => {
-  /** Tables no code names, which the next migration drops (src/db/retired-tables.ts). */
-  const retired = [
-    'pages',
-    'api_tokens',
-    'interest_claims',
-    'circle_organisers',
-    'discord_tokens',
-    'seat_asks',
-    'site_seats',
-    'game_days'
-  ]
-
   it('names every column that points at a person', async () => {
     const tables = await env.DB.prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%'"
     ).all<{ name: string }>()
     const pointing: string[] = []
-    for (const { name } of tables.results.filter(table => !retired.includes(table.name))) {
+    for (const { name } of tables.results) {
       const keys = await env.DB.prepare(`PRAGMA foreign_key_list(${name})`).all<{
         table: string
         to: string
@@ -744,7 +732,7 @@ describe('the person-keyed columns mergePeople knows', () => {
     ).all<{ name: string }>()
     const known = new Set(PERSON_COLUMNS.map(([table, column]) => `${table}.${column}`))
     const missing: string[] = []
-    for (const { name } of tables.results.filter(table => !retired.includes(table.name))) {
+    for (const { name } of tables.results) {
       const columns = await env.DB.prepare(`PRAGMA table_info(${name})`).all<{ name: string }>()
       for (const column of columns.results)
         if (
