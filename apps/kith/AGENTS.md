@@ -54,8 +54,8 @@ Worker. It takes the kit from the workspace, so a kit change and Kith's use of i
   `/campaign`, posts a campaign's card for the channel (Jrvs, Dec 16). `/stop-sign` and `/x-card`
   are the stop sign from Discord, one tool under both names (Jrvs, Dec 23).
 - **Kith runs campaigns only (one-shots included).** Board games, game days and test campaigns
-  are retired, as is copying a site's roster: their D1 tables stay in `src/db/retired-tables.ts`, for
-  deletion and export alone, and dropping one takes Jrvs's word. An old game-day or board-game address redirects rather than 404s. Signups attach to a campaign at
+  are retired, as is copying a site's roster. `src/db/retired-tables.ts` holds the unused tables that
+  still have rows: dropping one takes Jrvs's word. An old game-day or board-game address redirects rather than 404s. Signups attach to a campaign at
   formation, never to an individual session (a CHECK constraint).
 - **Old public addresses keep working** (Jrvs). Every game URL already shared
   (`/games/<slug>`, `/games/<slug>/<page>`, `/table/<kind>/<id>[/<slug>]`,
