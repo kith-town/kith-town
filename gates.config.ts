@@ -83,12 +83,7 @@ const CHECKS: readonly CheckSpec[] = [
     size: { claudeMd: 6_000, guides: ['plugins'], overBudget: { 'apps/kith/CLAUDE.md': 9_800 } },
     profiles: ALL
   }),
-  migrations({
-    dir: 'apps/kith/drizzle',
-    // 0087 deleted rows saved nowhere else, and production has not run it.
-    amended: { '0087_empty_unused_tables.sql': '5dc44f2fece0f19c4782359048a112d45d9d07a4' },
-    profiles: ALL
-  }),
+  migrations({ dir: 'apps/kith/drizzle', profiles: ALL }),
   fileSize({
     // Files over 600 lines when the kit took on its own gate, each held at that size: lower an
     // entry when its file shrinks, delete it once within 600. Never raise one, never add one.
