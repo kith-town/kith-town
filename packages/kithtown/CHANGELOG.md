@@ -1,5 +1,13 @@
 # kithtown
 
+## 7.2.0
+
+### Minor Changes
+
+- [#591](https://github.com/kith-town/kith-town/pull/591) [`634d564`](https://github.com/kith-town/kith-town/commit/634d5647174650c0a858dfa6f6ff4542488fbfe8) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `LLM_STATEMENT` in `kithtown` is the family's one LLM statement, a heading and two paragraphs for a site's About page.
+
+- [#589](https://github.com/kith-town/kith-town/pull/589) [`a16cc3b`](https://github.com/kith-town/kith-town/commit/a16cc3be89b8d1cf908fc3e933144b7889635e7a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `robotsTxt` in `kithtown/api` writes a site's `/robots.txt`: open to search engines, closed to crawlers that gather text to train AI models, and with the site's own closed addresses, such as sign-in, closed to every crawler.
+
 ## 7.1.0
 
 ### Minor Changes
