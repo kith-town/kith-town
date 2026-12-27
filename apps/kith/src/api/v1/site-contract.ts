@@ -272,6 +272,54 @@ export function describeSites(v1: OpenAPIHono<V1Env>): void {
     request: { ...viewer, ...body(z.object({ names: z.array(z.string()) })) },
     responses: { 204: { description: 'They are off' }, 400: refusal('Not a list of names') }
   })
+  it.registerPath({
+    method: 'post',
+    path: '/site-campaign-gone',
+    summary: 'The viewer deleted their campaign on a game site: what becomes of its Kith side',
+    description: `${GATEWAY} For one that never had a copy; a linked one is deleted by its \`changes\`.`,
+    request: { ...viewer, ...body(z.object({ campaignId: KithId })) },
+    responses: {
+      200: json(
+        z.object({
+          outcome: z.enum(['removed', 'asked', 'kept']).openapi({
+            description:
+              '`removed`: it never met and had no date. `asked`: its GM is asked on Kith whether to end it. `kept`: not theirs, or the other site plays it.'
+          })
+        }),
+        'What became of it'
+      ),
+      400: refusal('No such id')
+    }
+  })
+  it.registerPath({
+    method: 'post',
+    path: '/site-campaign-changed',
+    summary: 'Rename the viewer’s campaign on a game site, or hand it to another GM',
+    description: `${GATEWAY} For one with no copy yet; a linked one is changed by its \`changes\`. Change it on your site once this answers \`changed\` or \`none\`.`,
+    request: {
+      ...viewer,
+      ...body(
+        z.object({
+          siteCampaignId: SiteId,
+          campaignId: KithId.optional(),
+          name: Name.optional(),
+          gm: Named.optional()
+        })
+      )
+    },
+    responses: {
+      200: json(
+        z.object({
+          outcome: z.enum(['changed', 'none', 'unknown-gm', 'elsewhere', 'later']).openapi({
+            description:
+              '`none`: Kith has none of theirs for it. Refused: `unknown-gm`, Kith can’t name them; `elsewhere`, another site plays it too; `later`, try again.'
+          })
+        }),
+        'What was done'
+      ),
+      400: refusal('Not such a change')
+    }
+  })
 
   const TO_SITE = 'Called on the site’s `KithSite` entrypoint, by Kith’s own binding only.'
   it.registerWebhook({
@@ -324,6 +372,31 @@ export function describeSites(v1: OpenAPIHono<V1Env>): void {
     request: body(Names),
     responses: {
       200: json(z.object({ held: z.boolean(), url: z.string() }), 'And the page that manages it')
+    }
+  })
+  it.registerWebhook({
+    method: 'post',
+    path: 'characters',
+    summary: 'Who plays which character on a linked campaign, as it is now',
+    description: `${TO_SITE} Asked each time Kith shows them. Leave out a player with none; when you can’t say, refuse or throw, never answer an empty list.`,
+    request: body(z.object({ kithCampaignId: KithId, siteCampaignId: SiteId })),
+    responses: {
+      200: json(
+        z.discriminatedUnion('ok', [
+          z.object({
+            ok: z.literal(true),
+            characters: z.array(
+              z.object({
+                person: Named,
+                name: z.string(),
+                sheetUrl: https.nullable().openapi({ description: 'Null for a private sheet.' })
+              })
+            )
+          }),
+          Refused
+        ]),
+        'The characters, or why not in words'
+      )
     }
   })
 }

@@ -6,6 +6,7 @@
  * imports: the web app shares it.
  */
 import { KITH_SITE } from '@kithtown/core/kith'
+import { perSite } from './game-sites.ts'
 
 export const STAGING_ORIGIN = 'https://staging.kith.town'
 
@@ -14,10 +15,5 @@ export const ORIGIN: string = KITH_SITE
 
 export const STAGING: boolean = ORIGIN === STAGING_ORIGIN
 
-/** Each game site, by the name Kith knows it by (`SITES`). */
-export const SITE_ORIGINS = STAGING
-  ? ({
-      salvageunion: 'https://staging.salvageunion.io',
-      'duality-town': 'https://staging.duality.town'
-    } as const)
-  : ({ salvageunion: 'https://salvageunion.io', 'duality-town': 'https://duality.town' } as const)
+/** Each game site, by the name Kith knows it by (`GAME_SITES`). */
+export const SITE_ORIGINS = perSite(site => (STAGING ? site.staging : site.live))

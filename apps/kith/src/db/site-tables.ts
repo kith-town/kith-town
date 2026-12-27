@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm'
+import { SITE_IDS } from '../game-sites.ts'
 import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 /** What passes between Kith and the game sites about a campaign. `schema.ts` hands these on with the rest. */
-export const GAME_SITES = ['salvageunion', 'duality-town'] as const
-export const site = () => text('site', { enum: GAME_SITES }).notNull()
+export const site = () => text('site', { enum: SITE_IDS }).notNull()
 
 /**
  * A campaign deleted on its game site whose table here has met or has a date:

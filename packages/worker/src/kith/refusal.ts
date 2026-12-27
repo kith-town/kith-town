@@ -46,3 +46,8 @@ export const passOn = (error: unknown): KithRefusal =>
   error instanceof KithError && error.status < 500
     ? new KithRefusal('kith', error.status, error.message)
     : refuse('unreachable')
+
+/** Why a campaign could not be made or linked: Kith shows the GM the message. */
+export class ProvisionRefusal extends Error {
+  override name = 'ProvisionRefusal'
+}

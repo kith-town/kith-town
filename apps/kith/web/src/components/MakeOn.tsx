@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { SITE_IDS } from '../../../src/game-sites.ts'
 import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import { type CampaignPlan, useCampaignPlan } from '../api.ts'
 import { GAME_SITES, type GameSite, useMakeOn } from '../make-on.ts'
@@ -11,7 +12,7 @@ import { Failed } from './Notice.tsx'
  */
 export function MakeOn({ plan }: { plan: CampaignPlan }) {
   const make = useMakeOn(plan.id)
-  const [site, setSite] = useState<GameSite>(GAME_SITES[0].id)
+  const [site, setSite] = useState<GameSite>(SITE_IDS[0])
   const made = make.data
   const slow = made !== undefined && 'slow' in made
   const { dataUpdatedAt, refetch } = useCampaignPlan(plan.id)

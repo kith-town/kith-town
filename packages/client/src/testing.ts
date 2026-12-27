@@ -297,7 +297,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       if (picks && !(state.free && viewer === gm && sent.campaignId === campaignId))
         return refuse(409, 'conflict')
       // Asked again with another table than it stands for: never answered as if it were the pick.
-      const stands = picked.get(sent.siteCampaignId.trim())
+      const stands = picked.get(sent.siteCampaignId.trim()) ?? campaignId
       if (by !== undefined && sent.campaignId !== undefined && sent.campaignId !== stands)
         return refuse(409, 'conflict')
       if (picks && sent.campaignId !== undefined)

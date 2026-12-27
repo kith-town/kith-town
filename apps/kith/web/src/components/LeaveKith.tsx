@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Confirm } from '@kithtown/ui/react/confirm'
+import { GAME_SITES, SITE_IDS, siteNames } from '../../../src/game-sites.ts'
 import { SITE_ORIGINS } from '../../../src/origins.ts'
 import { api } from '../api.ts'
 import { clearDrafts } from '../drafts.ts'
@@ -103,8 +104,8 @@ export function LeaveKith({
         onStCancel={() => setAsking(null)}
       >
         <p>
-          Everything Kith.town holds about you is erased. This can’t be undone. Your SalvageUnion.io
-          and Duality.town accounts are not deleted,{' '}
+          Everything Kith.town holds about you is erased. This can’t be undone. Your {siteNames()}{' '}
+          accounts are not deleted,{' '}
           {discord
             ? 'but only the Discord you sign in with now opens them afterwards.'
             : 'but you won’t be able to sign in to them again.'}
@@ -115,8 +116,13 @@ export function LeaveKith({
             // Not on the Account page: signing in to open it would switch this account back on.
             <>
               in your settings on{' '}
-              <a href={`${SITE_ORIGINS.salvageunion}/build/settings`}>SalvageUnion.io</a> and{' '}
-              <a href={`${SITE_ORIGINS['duality-town']}/account/`}>Duality.town</a>.
+              {SITE_IDS.map((site, n) => (
+                <Fragment key={site}>
+                  {n === 0 ? null : n === SITE_IDS.length - 1 ? ' and ' : ', '}
+                  <a href={`${SITE_ORIGINS[site]}/account/`}>{GAME_SITES[site].name}</a>
+                </Fragment>
+              ))}
+              .
             </>
           ) : onAccount ? (
             'under “Your game site accounts” on this page.'

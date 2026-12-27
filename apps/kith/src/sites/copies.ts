@@ -25,7 +25,7 @@ import { siteNamesOf } from './names.ts'
 import { type KithSiteBinding, SITE_IDS, SITES, type Site, withTimeout } from './index.ts'
 
 /** As the contract has it (`src/api/v1/site-contract.ts`). */
-export type CampaignCopy = Parameters<NonNullable<KithSiteBinding['campaign']>>[0]
+export type CampaignCopy = Parameters<KithSiteBinding['campaign']>[0]
 type CampaignPerson = CampaignCopy['gm']
 
 /** Somebody as a site is told of them. */
@@ -208,7 +208,6 @@ async function send(env: Env, site: Site, linkId: string): Promise<void> {
     const copy = await copyFor(env, linkId)
     if (copy === null || binding === undefined) return
     campaignId = copy.campaignId
-    if (binding.campaign === undefined) throw new Error('takes no copies')
     const answer: unknown = await withTimeout(binding.campaign(copy))
     const { number, gone } = (answer ?? {}) as { number?: unknown; gone?: unknown }
     if (gone === true) return await unlinked(env, site, linkId, campaignId)

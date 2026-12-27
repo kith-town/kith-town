@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
+import { siteNames } from '../../../src/game-sites.ts'
 import { type SignInMethod as Method, useSignIns } from '../account.ts'
 import { ApiError, api } from '../api.ts'
 import { useMissing } from '../missing.tsx'
@@ -77,9 +78,7 @@ export function SignIns() {
             .
           </p>
         ) : null}
-        <p className="muted">
-          Each one you link opens this account, here and on SalvageUnion.io and Duality.town.
-        </p>
+        <p className="muted">Each one you link opens this account, here and on {siteNames()}.</p>
         {came ? (
           came.ok ? (
             <p className="notice" role="status">

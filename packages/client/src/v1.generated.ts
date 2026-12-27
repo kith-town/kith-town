@@ -10264,6 +10264,135 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/site-campaign-gone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The viewer deleted their campaign on a game site: what becomes of its Kith side
+         * @description A game site’s Worker only, through its KithGateway binding. For one that never had a copy; a linked one is deleted by its `changes`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Who is asking: their Discord id, or `account:<Kith account>`. */
+                    "kith-viewer": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        campaignId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description What became of it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description `removed`: it never met and had no date. `asked`: its GM is asked on Kith whether to end it. `kept`: not theirs, or the other site plays it.
+                             * @enum {string}
+                             */
+                            outcome: "removed" | "asked" | "kept";
+                        };
+                    };
+                };
+                /** @description No such id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-campaign-changed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rename the viewer’s campaign on a game site, or hand it to another GM
+         * @description A game site’s Worker only, through its KithGateway binding. For one with no copy yet; a linked one is changed by its `changes`. Change it on your site once this answers `changed` or `none`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Who is asking: their Discord id, or `account:<Kith account>`. */
+                    "kith-viewer": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        siteCampaignId: string;
+                        campaignId?: string;
+                        name?: string;
+                        gm?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description What was done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description `none`: Kith has none of theirs for it. Refused: `unknown-gm`, Kith can’t name them; `elsewhere`, another site plays it too; `later`, try again.
+                             * @enum {string}
+                             */
+                            outcome: "changed" | "none" | "unknown-gm" | "elsewhere" | "later";
+                        };
+                    };
+                };
+                /** @description Not such a change */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 };
 export type webhooks = {
     campaign: {
@@ -10457,6 +10586,65 @@ export type webhooks = {
                         "application/json": {
                             held: boolean;
                             url: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    characters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Who plays which character on a linked campaign, as it is now
+         * @description Called on the site’s `KithSite` entrypoint, by Kith’s own binding only. Asked each time Kith shows them. Leave out a player with none; when you can’t say, refuse or throw, never answer an empty list.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        kithCampaignId: string;
+                        siteCampaignId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The characters, or why not in words */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                            characters: {
+                                person: string;
+                                name: string;
+                                /** @description Null for a private sheet. */
+                                sheetUrl: string | null;
+                            }[];
+                        } | {
+                            /** @enum {boolean} */
+                            ok: false;
+                            refusal: string;
                         };
                     };
                 };

@@ -4,19 +4,16 @@
  * Worker imports: the web app shares it.
  */
 
+import { perSite } from './game-sites.ts'
 import { SITE_ORIGINS } from './origins.ts'
 
-/** Each vassal site's hand-off address, by the name Kith knows it by (`SITES`). */
-export const HAND_OFF_SITES: Readonly<Record<string, string>> = {
-  salvageunion: `${SITE_ORIGINS.salvageunion}/auth/hand-off/`,
-  'duality-town': `${SITE_ORIGINS['duality-town']}/auth/hand-off/`
-}
+/** Each vassal site's hand-off address, by the name Kith knows it by (`GAME_SITES`). */
+export const HAND_OFF_SITES: Readonly<Record<string, string>> = perSite(
+  (_, id) => `${SITE_ORIGINS[id]}/auth/hand-off/`
+)
 
 /** Each vassal site's name as its players know it, by the same key. */
-export const HAND_OFF_SITE_NAMES: Readonly<Record<string, string>> = {
-  salvageunion: 'SalvageUnion.io',
-  'duality-town': 'Duality.town'
-}
+export const HAND_OFF_SITE_NAMES: Readonly<Record<string, string>> = perSite(site => site.name)
 
 /** The game site whose campaign a link goes to, by the name Kith knows it by. */
 export function siteOfCampaignLink(url: string): string | undefined {

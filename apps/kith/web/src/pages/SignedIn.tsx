@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@kithtown/ui/react/button'
 import { sitePathOf } from '@kithtown/ui/kith/sign-in'
 import { useState } from 'react'
+import { siteNames } from '../../../src/game-sites.ts'
 import { useMe } from '../api.ts'
 import { LeaveKith } from '../components/LeaveKith.tsx'
 import { Header } from '../components/Header.tsx'
@@ -133,10 +134,7 @@ function SignedInBody() {
       ) : null}
       {waiting ? null : (
         <>
-          <p>
-            This Kith.town account signs you in to SalvageUnion.io and Duality.town: press Sign in
-            there.
-          </p>
+          <p>This Kith.town account signs you in to {siteNames()}: press Sign in there.</p>
           {who.email ? (
             <p>
               {who.email}

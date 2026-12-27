@@ -1,5 +1,6 @@
 import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
+import { GAME_SITES, perSite, SITE_IDS, type Site } from '../game-sites.ts'
 import { siteNamesOf } from './names.ts'
 
 /**
@@ -9,22 +10,14 @@ import { siteNamesOf } from './names.ts'
  */
 export type { KithSite as KithSiteBinding } from '@kithtown/worker/kith'
 
-export const SITES = {
-  salvageunion: {
-    name: 'SalvageUnion.io',
-    game: 'Salvage Union',
-    binding: (env: Env) => env.SALVAGEUNION
-  },
-  'duality-town': {
-    name: 'Duality.town',
-    game: 'Daggerheart',
-    binding: (env: Env) => env.DUALITY_TOWN
-  }
-} as const
+export { SITE_IDS, type Site }
 
-export type Site = keyof typeof SITES
-
-export const SITE_IDS = Object.keys(SITES) as [Site, ...Site[]]
+/** Each site's names, and its `KithSite` where this Worker is bound to it. */
+export const SITES = perSite(({ name, game }, id) => ({
+  name,
+  game,
+  binding: (env: Env) => env[GAME_SITES[id].binding]
+}))
 
 export class SiteTimeout extends Error {}
 

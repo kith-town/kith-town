@@ -15,6 +15,7 @@ import { requireGuildId } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import { asDiscordFailure, postMessage } from '../discord/rest.ts'
 import type { Env } from '../env.ts'
+import { perSite, SITE_IDS } from '../game-sites.ts'
 import type { PersonId } from '../people.ts'
 import {
   claimOrRetry,
@@ -32,6 +33,9 @@ import type { GameRef } from './safety.ts'
 import { canAct } from './visibility.ts'
 
 type Game = Pick<GameRef, 'kind' | 'id'>
+
+const X_CARD = perSite(site => site.stopSign === 'X-Card')
+const X_CARD_SITES = SITE_IDS.filter(site => X_CARD[site])
 
 /** The sign while it is up, as one person sees it. `by` is the GM's alone to read. */
 export interface StopNow {
@@ -194,11 +198,13 @@ export function resumedLater(env: Env, game: Game, down: readonly Alerted[]) {
 }
 
 /**
- * What the campaign's Discord calls the sign: on Duality.town it is the X-Card
- * (Jrvs, 2026-12-22), so a campaign played there reads that name in its channel.
+ * What the campaign's Discord calls the sign: the X-Card for one played on a site that calls it
+ * that (Jrvs, 2026-12-22).
  */
 export async function namingOf(env: Env, { kind, id }: Game): Promise<{ xCard: boolean }> {
-  return { xCard: kind === 'campaign' && (await copiedOn(env, id)).has('duality-town') }
+  if (kind !== 'campaign') return { xCard: false }
+  const sites = await copiedOn(env, id)
+  return { xCard: X_CARD_SITES.some(site => sites.has(site)) }
 }
 
 /** The job: say in the channel that heard the alert that play is on again, once, and only while it is. */

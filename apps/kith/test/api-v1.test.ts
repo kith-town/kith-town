@@ -287,6 +287,8 @@ describe('GET /api/v1/openapi.json', () => {
       '/sessions/{id}/rsvp',
       '/sessions/{id}/title',
       '/sessions/{id}/unlock',
+      '/site-campaign-changed',
+      '/site-campaign-gone',
       '/site-campaigns',
       '/site-campaigns/{id}',
       '/site-campaigns/{id}/changes',

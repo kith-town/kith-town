@@ -1,5 +1,5 @@
 import type { Env } from '../env.ts'
-import { SITES } from '../sites/index.ts'
+import { SITE_IDS, SITES, type Site } from '../sites/index.ts'
 import { tellKithOnce } from './tell-admin.ts'
 
 /** What the night's copy wrote down of each database (`scripts/usage-totals.ts` at the repo root). */
@@ -18,6 +18,20 @@ interface GameSite {
   characters: number
   cameBack: number
   campaigns: number
+}
+
+/** Where each site's numbers are in {@link Totals}. */
+const COUNTED: Readonly<
+  Record<
+    Site,
+    {
+      database: Exclude<keyof Totals, 'orrey'>
+      played: 'playedSalvageUnion' | 'playedDualityTown'
+    }
+  >
+> = {
+  salvageunion: { database: 'su-shared', played: 'playedSalvageUnion' },
+  'duality-town': { database: 'dh-shared', played: 'playedDualityTown' }
 }
 
 const WEEK = 7 * 86_400_000
@@ -69,8 +83,10 @@ export function weeklyUsage(now: Date, totals: Totals, before: Totals | null): s
     ])
   return [
     `**Weekly usage numbers, to ${date.format(now)}**`,
-    game(SITES.salvageunion.name, 'su-shared', totals.orrey.playedSalvageUnion),
-    game(SITES['duality-town'].name, 'dh-shared', totals.orrey.playedDualityTown),
+    ...SITE_IDS.map(id => {
+      const { database, played } = COUNTED[id]
+      return game(SITES[id].name, database, totals.orrey[played])
+    }),
     site('Kith.town, with the game sites’ campaigns', [
       ...people(totals.orrey, before?.orrey),
       `Sessions played: ${totals.orrey.played}`
