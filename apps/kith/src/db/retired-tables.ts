@@ -16,8 +16,9 @@ import { site } from './site-tables.ts'
 
 /**
  * Tables nothing uses. `funnel_events`, `page_views` and `calendar_links` stay: their rows are saved
- * nowhere else, and only deleting, downloading and merging people name them. Migration 0087 emptied
- * the others. The next one drops those, once a release without them is on kith.town, with the columns that point at
+ * nowhere else. Only the 90-day prune, and deleting, downloading and merging people, name them.
+ * Migration 0087 emptied the others. The next one drops those, once a release without them is on
+ * kith.town, with the columns that point at
  * `./retired-games.ts`, gone from `schema.ts` already. Until then `drizzle-kit generate` puts those
  * drops in any migration: take them out by hand. `date_polls.game_id` is in a foreign key of the
  * table itself, so SQLite won't drop it, and the rebuild drizzle-kit writes instead would take
@@ -120,7 +121,7 @@ export const discordTokens = sqliteTable('discord_tokens', {
   updatedAt: integer('updated_at').notNull().default(now)
 })
 
-/** The steps of signing in and joining, which go to the logs now. Kept, with no 90-day limit since #586. */
+/** The steps of signing in and joining, which go to the logs now. The daily prune empties it. */
 export const funnelEvents = sqliteTable(
   'funnel_events',
   {
@@ -134,7 +135,7 @@ export const funnelEvents = sqliteTable(
   t => [index('funnel_events_at_idx').on(t.at), index('funnel_events_user_idx').on(t.userId, t.at)]
 )
 
-/** Page views. */
+/** Page views. The daily prune empties it. */
 export const pageViews = sqliteTable(
   'page_views',
   {
