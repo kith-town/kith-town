@@ -66,24 +66,26 @@ type KithPick = TablesToLink['campaigns'][number]
 
 /**
  * The campaigns `viewer` runs on Kith that a new one on the site may be linked to, newest first.
- * `held` is what the site keeps of picks that then made nothing: Kith leaves those out until its
- * hourly look, and they are still theirs to start. Throws `away`, or `unknown` for somebody with
+ * `held` reads what the site keeps of picks that then made nothing: Kith leaves those out until its
+ * hourly look, and they are still theirs to start. It is read once Kith has answered, so a pick
+ * noted while Kith was asked is in one or the other. Throws `away`, or `unknown` for somebody with
  * no open account there, whose campaign could be kept nowhere.
  */
 export async function kithPicks(
   kith: KithBinding,
   viewer: string,
-  held: readonly KithPick[] = []
+  held: () => Promise<readonly KithPick[]> = async () => []
 ): Promise<KithPick[]> {
+  let campaigns: readonly KithPick[]
   try {
-    const { campaigns } = await siteGateway(kith, viewer).tablesToLink()
-    const listed = new Set(campaigns.map(one => one.campaignId))
-    return [...campaigns, ...held.filter(one => !listed.has(one.campaignId))]
+    campaigns = (await siteGateway(kith, viewer).tablesToLink()).campaigns
   } catch (error) {
     if (error instanceof KithError && error.status === 403) throw new KithStartRefusal('unknown')
     console.warn('[kith] could not be asked before a campaign', error)
     throw new KithStartRefusal('away')
   }
+  const listed = new Set(campaigns.map(one => one.campaignId))
+  return [...campaigns, ...(await held()).filter(one => !listed.has(one.campaignId))]
 }
 
 /** The longest campaign name Kith takes from a site, though it holds longer ones of its own. */
