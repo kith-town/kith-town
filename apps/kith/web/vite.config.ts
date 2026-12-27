@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { robotsTxt } from '@kithtown/api'
 import { readReleaseNotes } from '@kithtown/astro/changelog'
 import { urlsetXml } from '@kithtown/astro/urlset'
 import { loadAbout } from '@kithtown/core'
@@ -110,6 +111,19 @@ function firstLoad(): Plugin {
   }
 }
 
+/** Signing in and what comes after it: nothing there for a crawler to read. */
+const CLOSED_TO_CRAWLERS = [
+  '/add-password',
+  '/auth/',
+  '/console',
+  '/forgot-password',
+  '/reset-password',
+  '/sign-in',
+  '/sign-up',
+  '/signed-in',
+  '/verify-email'
+]
+
 /**
  * About, Privacy and How to use as pages of their own: the site's page with their title
  * and link preview, and the words of the last two already in them, so they read with no
@@ -174,7 +188,7 @@ function ownPages(): Plugin {
       writeFileSync(join(dir, 'sitemap.xml'), urlsetXml(own.map(path => `${ORIGIN}/${path}`)))
       writeFileSync(
         join(dir, 'robots.txt'),
-        `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
+        robotsTxt({ sitemap: `${ORIGIN}/sitemap.xml`, closed: CLOSED_TO_CRAWLERS })
       )
     }
   }
