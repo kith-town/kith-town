@@ -46,6 +46,7 @@ an Astro site installs `@lit-labs/ssr` too.
 | Entry | What it does |
 | --- | --- |
 | `kithtown/ui/focus` | where the keyboard goes when what it pressed is gone (`keepPlace`, `markPlace`, `backTo`), and `pressable(off, press)`: a button with nothing left to do that keeps the focus |
+| `kithtown/ui/translated` | a React page that keeps working while the browser translates it: `survivesTranslation()`, once, before the first render |
 | `kithtown/ui/say` | `say(text)`: one polite status line a page |
 | `kithtown/ui/held` | `hold(tell)`: a page's parts land together, four seconds at most. `kithtown/ui/held.css` draws it, with `<st-ghost>`s in the room held; in React `useHeldWhile(waiting)` from `kithtown/ui/react/held` |
 | `kithtown/ui/stepper` | `Stepper`: a number with − and + that follows each press at once, whatever its saves are doing |

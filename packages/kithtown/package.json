@@ -274,6 +274,12 @@
         "default": "./dist/ui/select.js"
       }
     },
+    "./ui/translated": {
+      "import": {
+        "types": "./dist/ui/translated.d.ts",
+        "default": "./dist/ui/translated.js"
+      }
+    },
     "./ui/focus": {
       "import": {
         "types": "./dist/ui/focus.d.ts",

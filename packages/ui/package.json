@@ -86,6 +86,12 @@
         "default": "./dist/select.js"
       }
     },
+    "./translated": {
+      "import": {
+        "types": "./dist/translated.d.ts",
+        "default": "./dist/translated.js"
+      }
+    },
     "./focus": {
       "import": {
         "types": "./dist/focus.d.ts",
