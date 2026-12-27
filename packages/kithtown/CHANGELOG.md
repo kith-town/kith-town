@@ -1,5 +1,15 @@
 # kithtown
 
+## 8.1.0
+
+### Minor Changes
+
+- [#599](https://github.com/kith-town/kith-town/pull/599) [`8e280e1`](https://github.com/kith-town/kith-town/commit/8e280e1a28b54966d71fcb7870353a4f0e9379a1) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithtown/ui/translated`: `survivesTranslation()` keeps a React page working while the browser translates it. Without it, the first text React changes can throw `removeChild` or `insertBefore` and take the whole page down.
+
+### Patch Changes
+
+- [#597](https://github.com/kith-town/kith-town/pull/597) [`98c6205`](https://github.com/kith-town/kith-town/commit/98c62053719d2416d904f7f08775c512aa415b19) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithtown/bot` uses RANDSUM 10.2 (`@randsum/roller` and `@randsum/discord`), up from 10.1.
+
 ## 8.0.0
 
 ### Major Changes
