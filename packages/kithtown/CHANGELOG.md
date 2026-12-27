@@ -1,5 +1,13 @@
 # kithtown
 
+## 7.1.0
+
+### Minor Changes
+
+- [#588](https://github.com/kith-town/kith-town/pull/588) [`c76afe7`](https://github.com/kith-town/kith-town/commit/c76afe7021ff0f224f625a913f9987e89cb72d10) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The `migrations` gate takes `amended`: the exact text, by git blob id, that a migration on main may change to while production has not run it.
+
+- [#583](https://github.com/kith-town/kith-town/pull/583) [`50572e0`](https://github.com/kith-town/kith-town/commit/50572e035395218c5ba4b80e8533693e21bde1ce) Thanks [@alxjrvs](https://github.com/alxjrvs)! - With `cf`, `deployPreset`'s build writes `/release.json`: the commit the site runs, live with the pages it names.
+
 ## 7.0.0
 
 ### Major Changes

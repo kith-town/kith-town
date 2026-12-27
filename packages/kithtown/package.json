@@ -1,7 +1,7 @@
 {
   "name": "kithtown",
   "description": "The Kith Framework for SRD sites, in one install",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "type": "module",
   "license": "MIT",
   "repository": {
