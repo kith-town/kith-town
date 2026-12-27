@@ -11,6 +11,7 @@ import {
   jsonFile,
   jsonResponse,
   llmsTxt,
+  robotsTxt,
   withoutAgentUse,
   withSchemaId
 } from '../src'
@@ -260,4 +261,27 @@ test('llms.txt escapes what would break a link', () => {
       ]
     })
   ).toContain('- [Tables \\[d6\\]](https://x.example/t_%28d6%29/%20a)')
+})
+
+describe('robots.txt', () => {
+  const sitemap = 'https://lantern.example/sitemap.xml'
+  const groups = robotsTxt({ sitemap, closed: ['/sign-in', '/auth/'] }).split('\n\n')
+
+  test('any crawler may read all but the closed addresses, and not train on it', () => {
+    expect(groups[0]).toBe(
+      'User-agent: *\nContent-Signal: search=yes,ai-train=no\nDisallow: /sign-in\nDisallow: /auth/\nAllow: /'
+    )
+  })
+
+  test('crawlers that gather training data are kept out of everything', () => {
+    const lines = (groups[1] ?? '').split('\n')
+    expect(lines).toContain('User-agent: GPTBot')
+    expect(lines).toContain('User-agent: ClaudeBot')
+    expect(lines).not.toContain('User-agent: Googlebot')
+    expect(lines.filter(line => !line.startsWith('User-agent: '))).toEqual(['Disallow: /'])
+  })
+
+  test('ends with the sitemap', () => {
+    expect(groups[2]).toBe(`Sitemap: ${sitemap}\n`)
+  })
 })
