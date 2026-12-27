@@ -51,16 +51,23 @@ describe('kithPicks', () => {
 
   it('adds what the site holds that Kith left out', async () => {
     const { binding } = kith([200, { campaigns: [salt] }])
-    expect(await kithPicks(binding, VIEWER, [{ ...salt, name: 'Older' }, tide])).toEqual([
-      salt,
-      tide
-    ])
+    expect(
+      await kithPicks(binding, VIEWER, async () => [{ ...salt, name: 'Older' }, tide])
+    ).toEqual([salt, tide])
+  })
+
+  it('reads what the site holds after Kith has answered', async () => {
+    const { binding, bodies } = kith([200, { campaigns: [] }])
+    const held = async () => (bodies.length === 1 ? [tide] : [])
+    expect(await kithPicks(binding, VIEWER, held)).toEqual([tide])
   })
 
   it('says whether they have no account there or Kith is away', async () => {
     expect(await codeOf(kithPicks(kith(no(403, 'forbidden')).binding, VIEWER))).toBe('unknown')
     expect(await codeOf(kithPicks(kith(no(500, 'internal')).binding, VIEWER))).toBe('away')
-    expect(await codeOf(kithPicks(kith(new Error('down')).binding, VIEWER, [tide]))).toBe('away')
+    expect(
+      await codeOf(kithPicks(kith(new Error('down')).binding, VIEWER, async () => [tide]))
+    ).toBe('away')
   })
 })
 
