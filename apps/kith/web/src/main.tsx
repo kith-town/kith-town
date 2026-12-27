@@ -5,6 +5,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
+import { survivesTranslation } from '@kithtown/ui/translated'
 import { clearWithOtherTabs } from './drafts.ts'
 import { keepUnsent } from './in-turn.ts'
 import { router } from './router.tsx'
@@ -15,6 +16,7 @@ import './fonts.css'
 import './styles.css'
 
 clearWithOtherTabs()
+survivesTranslation()
 
 // A change can show on any page, so whatever was read before it is read again when next opened.
 // What is on screen is the change's own to read again. This runs before a change's own handlers:

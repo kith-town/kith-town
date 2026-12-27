@@ -24,5 +24,6 @@ export const ENTRIES: string[] = [
   'src/sign-out.ts',
   'src/ssr.ts',
   'src/stepper.ts',
-  'src/stuck.ts'
+  'src/stuck.ts',
+  'src/translated.ts'
 ]
