@@ -21,6 +21,7 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['server_requests', 'decided_by'],
   ['join_requests', 'user_id'],
   ['join_requests', 'decided_by'],
+  ['funnel_events', 'user_id'],
   ['audit_log', 'actor_user_id'],
   ['date_polls', 'opened_by'],
   ['poll_responses', 'user_id'],

@@ -1,10 +1,8 @@
--- What the tables nothing uses still held (src/db/retired-tables.ts). Emptied ahead of the migration
--- that drops them, since deleting or downloading somebody's data no longer names them.
+-- Blank rows and copies in the tables nothing uses (src/db/retired-tables.ts), emptied ahead of the
+-- migration that drops them, since deleting or downloading somebody's data no longer names them.
+-- `funnel_events`, `page_views` and `calendar_links` keep their rows: they are saved nowhere else.
 -- `pages` is left alone: 0080 kept back any it couldn't copy to a wiki. Production's is empty.
-DELETE FROM `calendar_links`;--> statement-breakpoint
 DELETE FROM `discord_tokens`;--> statement-breakpoint
-DELETE FROM `funnel_events`;--> statement-breakpoint
-DELETE FROM `page_views`;--> statement-breakpoint
 DELETE FROM `seat_asks`;--> statement-breakpoint
 DELETE FROM `site_seats`;--> statement-breakpoint
 DELETE FROM `site_shown`;--> statement-breakpoint

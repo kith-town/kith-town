@@ -55,6 +55,24 @@ describe('migrations', () => {
     ])
   })
 
+  test('a migration on main may change only to the exact text `amended` names', () => {
+    const base = on({ '0001_a.sql': 'a', '0002_b.sql': 'b' })
+    const amended = { '0001_a.sql': blobId('a fixed') }
+    const head = (a: string, b: string): Map<string, string> =>
+      new Map([
+        ['0001_a.sql', a],
+        ['0002_b.sql', b]
+      ])
+    expect(migrationProblems(base, head('a fixed', 'b'), amended)).toEqual([])
+    expect(migrationProblems(base, head('a other', 'b fixed'), amended)).toEqual([
+      '0001_a.sql is on main and was changed',
+      '0002_b.sql is on main and was changed'
+    ])
+    expect(migrationProblems(base, new Map([['0002_b.sql', 'b']]), amended)).toEqual([
+      '0001_a.sql is on main and was deleted'
+    ])
+  })
+
   test('reads main with git, and skips locally (fails in CI) when it cannot', async () => {
     const root = tree({ 'm/0001_a.sql': 'a', 'm/0002_b.sql': 'b' })
     const git: Git = args =>

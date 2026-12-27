@@ -714,7 +714,6 @@ describe('the person-keyed columns mergePeople knows', () => {
     'interest_claims',
     'circle_organisers',
     'discord_tokens',
-    'funnel_events',
     'seat_asks',
     'site_seats',
     'game_days'

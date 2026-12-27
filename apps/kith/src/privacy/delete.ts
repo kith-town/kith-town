@@ -9,6 +9,7 @@ import { PERSON_NO_EMAIL } from '../db/audit.ts'
 import { personAvailability } from '../db/availability-table.ts'
 import { personConduct } from '../db/conduct-tables.ts'
 import { db, schema } from '../db/index.ts'
+import { funnelEvents } from '../db/retired-tables.ts'
 import { discordOf } from '../db/users.ts'
 import { type DiscordId, type PersonId, personIdFor } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
@@ -136,6 +137,12 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(schema.feedback)
     .where(eq(schema.feedback.sender, person))
     .returning({ id: schema.feedback.id })
+
+  // Their steps on the way in (signed in, signed up, let in, ...), which nothing writes any more.
+  const funnel = await d
+    .delete(funnelEvents)
+    .where(eq(funnelEvents.userId, person))
+    .returning({ id: funnelEvents.id })
 
   // Their sign-in: every browser they are signed in on is signed out, and the
   // account goes (the kit's tables, src/console/session.ts). Again after the
@@ -303,6 +310,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       stop_signs: stopSigns.length,
       suggestions: suggestions.length,
       feedback: feedbackNotes.length,
+      funnel_events: funnel.length,
       sign_in_accounts: signIn.accounts + raced.accounts,
       sign_in_sessions: signIn.sessions + raced.sessions,
       circle_visits: visits.length,

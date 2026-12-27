@@ -15,8 +15,9 @@ import { sessions } from './schema.ts'
 import { site } from './site-tables.ts'
 
 /**
- * Tables no code names. Migration 0087 emptied those that held anything. The next migration drops them (Jrvs, Dec 26
- * 2026), once a release without them is on kith.town, with the columns that point at
+ * Tables nothing uses. `funnel_events`, `page_views` and `calendar_links` stay: their rows are saved
+ * nowhere else, and only deleting, downloading and merging people name them. Migration 0087 emptied
+ * the others. The next one drops those, once a release without them is on kith.town, with the columns that point at
  * `./retired-games.ts`, gone from `schema.ts` already. Until then `drizzle-kit generate` puts those
  * drops in any migration: take them out by hand. `date_polls.game_id` is in a foreign key of the
  * table itself, so SQLite won't drop it, and the rebuild drizzle-kit writes instead would take
@@ -119,7 +120,7 @@ export const discordTokens = sqliteTable('discord_tokens', {
   updatedAt: integer('updated_at').notNull().default(now)
 })
 
-/** The steps of signing in and joining, which go to the logs now. */
+/** The steps of signing in and joining, which go to the logs now. Kept, with no 90-day limit since #586. */
 export const funnelEvents = sqliteTable(
   'funnel_events',
   {
