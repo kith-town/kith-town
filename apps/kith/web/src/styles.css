@@ -2861,6 +2861,9 @@ a.month-session:hover {
 .reading > * {
   max-width: 72ch;
 }
+.reading section > p + p {
+  margin-top: 0.6em;
+}
 .side-nav,
 .side-nav > div {
   display: flex;
