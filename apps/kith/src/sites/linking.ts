@@ -112,17 +112,17 @@ export async function makeLink(
     run(
       `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail)
        SELECT lower(hex(randomblob(16))), NULL, 'member.add', 'campaign', ?1,
-         json_object('userId', u.discord_id, 'before', NULL,
+         json_object('userId', u.person_id, 'before', NULL,
            'after', json_object('role', 'player'), 'via', 'site')
-       FROM json_each(?3) p JOIN users u ON u.discord_id = p.value
+       FROM json_each(?3) p JOIN users u ON u.person_id = p.value
        WHERE ${fresh} AND NOT EXISTS (SELECT 1 FROM campaign_members m
-         WHERE m.campaign_id = ?1 AND m.user_id = u.discord_id)`,
+         WHERE m.campaign_id = ?1 AND m.user_id = u.person_id)`,
       id,
       players
     ),
     run(
       `INSERT INTO campaign_members (campaign_id, user_id, role)
-       SELECT ?1, u.discord_id, 'player' FROM json_each(?3) p JOIN users u ON u.discord_id = p.value
+       SELECT ?1, u.person_id, 'player' FROM json_each(?3) p JOIN users u ON u.person_id = p.value
        WHERE ${fresh} ON CONFLICT DO NOTHING`,
       id,
       players
@@ -181,7 +181,7 @@ async function playersToSeat(
       if (player.name?.trim())
         await env.DB.prepare(
           `UPDATE users SET global_name = ?2
-           WHERE discord_id = ?1 AND global_name IS NULL AND username IS NULL`
+           WHERE person_id = ?1 AND global_name IS NULL AND username IS NULL`
         )
           .bind(person, player.name.trim())
           .run()

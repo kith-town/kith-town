@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
@@ -45,7 +46,7 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values([GM, OTHER].map((id, i) => ({ ...bothIds(id), username: `u${i}`, feedToken: `t${i}` })))
 })
 

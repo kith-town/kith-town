@@ -64,7 +64,7 @@ export async function gmFor(
 ): Promise<PersonId | null> {
   const { results } = await env.DB.prepare(
     `SELECT m.user_id AS id, u.off_at IS NULL AND coalesce(u.bot, 0) = 0 AS answers
-     FROM campaign_members m JOIN users u ON u.discord_id = m.user_id
+     FROM campaign_members m JOIN users u ON u.person_id = m.user_id
      WHERE m.campaign_id = ?1 AND m.role = 'gm'
      ORDER BY m.user_id = ?2 DESC, answers DESC, m.joined_at, m.rowid`
   )
@@ -73,7 +73,7 @@ export async function gmFor(
   if (results[0]) return results[0].id
   const owner = await env.DB.prepare(
     `SELECT ci.owner_user_id AS id FROM campaigns c JOIN circles ci ON ci.id = coalesce(c.circle_id, ?2)
-     JOIN users u ON u.discord_id = ci.owner_user_id WHERE c.id = ?1`
+     JOIN users u ON u.person_id = ci.owner_user_id WHERE c.id = ?1`
   )
     .bind(campaignId, FIRST_CIRCLE_ID)
     .first<{ id: PersonId }>()

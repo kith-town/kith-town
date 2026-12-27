@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
@@ -38,7 +39,7 @@ async function player(
   { reminders, address }: { reminders: boolean; address?: string }
 ) {
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values({
       ...bothIds(person),
       globalName: person,
@@ -405,7 +406,7 @@ describe('the setting', () => {
 
   it('will not turn on with nowhere to send them', async () => {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds('1001'), feedToken: 't-1001' })
     const cookie = await as('1001')
     const refused = await call('/api/v1/me/email-reminders', cookie, { emailReminders: true })

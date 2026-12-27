@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
@@ -40,7 +41,7 @@ beforeEach(async () => {
   ).run()
   for (const id of ['owner-1', 'gm-1', 'p-1', 'org-2']) {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
   await makeGm(env, 'org-2', 'second')
@@ -94,7 +95,7 @@ describe('the Circle page', () => {
     for (let i = 0; i < many.length; i += 5) {
       const part = many.slice(i, i + 5)
       await db(env)
-        .insert(schema.users)
+        .insert(usersToWrite)
         .values(part.map(id => ({ ...bothIds(id), username: id, feedToken: `t${id}` })))
       await db(env)
         .insert(schema.campaigns)

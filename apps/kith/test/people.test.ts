@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -59,7 +60,7 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values(
       [GM, ADA, BEA, OTHER_GM].map((id, i) => ({
         ...bothIds(id),

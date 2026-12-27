@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -159,7 +160,7 @@ describe('what is assumed', () => {
     // a row with a null intent. "Silence is in" applied to every row marked them as
     // having played the session.
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds('passer-by'), username: 'passer-by', feedToken: 't-pb' })
     await db(env)
       .insert(schema.attendance)

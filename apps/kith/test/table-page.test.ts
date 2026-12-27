@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
@@ -42,7 +43,7 @@ beforeEach(async () => {
     .onConflictDoNothing()
   for (const id of ['owner-1', 'gm-1', 'p-1', 'org-2']) {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
   await makeGm(env, 'org-2', 'second')

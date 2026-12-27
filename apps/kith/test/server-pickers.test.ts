@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
@@ -66,7 +67,7 @@ beforeEach(async () => {
     ['p-3', '50%off']
   ] as const) {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds(id), username: `u${id}`, globalName: name, feedToken: `t${id}` })
   }
   await addCampaign('elsewhere', { name: 'Elsewhere', circleId: 'second' })

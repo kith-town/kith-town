@@ -16,16 +16,18 @@ import type { InteractionUser } from '../discord/types.ts'
 async function newPerson(env: Env, discordId: DiscordId): Promise<PersonId> {
   const account = await env.DB.prepare(
     `SELECT account_id AS id FROM sign_in_accounts WHERE discord_id = ?
-       AND account_id NOT IN (SELECT discord_id FROM users)`
+       AND account_id NOT IN (SELECT person_id FROM users)`
   )
     .bind(discordId)
     .first<{ id: PersonId }>()
   const id = account?.id ?? crypto.randomUUID()
   try {
     await env.DB.batch([
-      env.DB.prepare(
-        'INSERT INTO users (discord_id, discord_user_id, feed_token) VALUES (?, ?, ?)'
-      ).bind(id, discordId, mintFeedToken()),
+      env.DB.prepare(newUser({ id: '?1', discordId: '?2', feedToken: '?3' })).bind(
+        id,
+        discordId,
+        mintFeedToken()
+      ),
       ...renamePerson(env, personIdFor(discordId), id)
     ])
     return id
@@ -90,7 +92,7 @@ export async function ensureUser(env: Env, named: PersonId): Promise<PersonId> {
   if (discordId !== null) return newPerson(env, discordId)
   // Signed up by email or Google, and never on Kith's own pages: as their first visit makes them.
   await env.DB.prepare(
-    `${WELCOME} SELECT account_id, null, name, ?, 'closed', 0 FROM sign_in_accounts
+    `${newUser(WELCOME)} FROM sign_in_accounts
      WHERE account_id = ? AND (password_email IS NULL OR email_verified_at IS NOT NULL)
      ON CONFLICT DO NOTHING`
   )
@@ -99,13 +101,41 @@ export async function ensureUser(env: Env, named: PersonId): Promise<PersonId> {
   return person
 }
 
+/** What a new row holds, each as SQL; what is left out takes the column's default. */
+interface NewUser {
+  id: string
+  feedToken: string
+  discordId?: string
+  globalName?: string
+  dmState?: string
+  bot?: string
+}
+
 /**
- * The row of somebody without Discord, its values to follow: nobody to DM
+ * SQL making a `users` row, to end as a select does (`FROM`, `WHERE`). It names no
+ * columns, so it goes in table order: the key has one name in this release and another
+ * in the next (migration 0089), and either release's code must be able to write one.
+ * So `users` can gain no column until that next release names them again.
+ */
+export const newUser = (row: NewUser): string => {
+  const { id, feedToken, discordId = 'null', globalName = 'null' } = row
+  const { dmState = "'unknown'", bot = 'null' } = row
+  return `INSERT INTO users SELECT ${id}, null, ${globalName}, ${feedToken}, ${dmState},
+    unixepoch(), unixepoch(), null, 1, ${bot}, 0, ${discordId}, null, null, null`
+}
+
+/**
+ * The row of somebody without Discord, from their sign-in account: nobody to DM
  * (dm_state closed: their Inbox is where Kith reaches them), and not a Discord
  * bot (bot 0: Discord is never asked about them).
  */
-export const WELCOME =
-  'INSERT INTO users (discord_id, username, global_name, feed_token, dm_state, bot)'
+export const WELCOME: NewUser = {
+  id: 'sign_in_accounts.account_id',
+  globalName: 'sign_in_accounts.name',
+  feedToken: '?',
+  dmState: "'closed'",
+  bot: '0'
+}
 
 /** The person a Discord account is, or that Discord id while Kith holds nobody for it. */
 export async function personOfDiscord(env: Env, discordId: DiscordId): Promise<PersonId> {

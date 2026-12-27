@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import type { DiscordId } from '../src/people.ts'
 import { personOfDiscord } from '../src/db/users.ts'
@@ -56,7 +57,7 @@ beforeEach(async () => {
   ).run()
   for (const id of ['owner-1', 'owner-2', 'gm-1', 'p-1']) {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
   await db(env)
@@ -122,7 +123,7 @@ describe("a campaign's Party tab", () => {
     }
     expect(await signedUp()).toEqual([])
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds('gone-1'), username: 'gone', feedToken: 'gone' })
     const claim = (userId: string, state: 'in' | 'waitlisted' | 'interested' | 'out') => ({
       targetType: 'campaign_forming' as const,

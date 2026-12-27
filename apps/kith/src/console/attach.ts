@@ -2,7 +2,7 @@ import type { Env } from '../env.ts'
 import { inviteEverywhere } from '../hub/server-invite.ts'
 import { failUnlessChanged, mergePeople, renamePerson } from '../people-move.ts'
 import { type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
-import { ensureUser, mintFeedToken, personOfDiscord } from '../db/users.ts'
+import { ensureUser, mintFeedToken, newUser, personOfDiscord } from '../db/users.ts'
 import { mintState, readCookie, SESSION_COOKIE, sign, verify } from './cookies.ts'
 import { personOfAccount, SIGN_IN_TABLES } from './session.ts'
 import { sha256Hex } from '@kithtown/worker/auth'
@@ -144,9 +144,9 @@ const known = async (env: Env, discordId: DiscordId): Promise<'met' | 'named' | 
   const row = await env.DB.prepare(
     `select username is not null or exists (select 1 from ${SIGN_IN_TABLES.accounts} a
        where a.discord_id = users.discord_user_id)
-       or exists (select 1 from campaign_members m where m.user_id = users.discord_id)
-       or exists (select 1 from signups s where s.user_id = users.discord_id)
-       or exists (select 1 from server_requests r where r.user_id = users.discord_id) as met
+       or exists (select 1 from campaign_members m where m.user_id = users.person_id)
+       or exists (select 1 from signups s where s.user_id = users.person_id)
+       or exists (select 1 from server_requests r where r.user_id = users.person_id) as met
      from users where discord_user_id = ?`
   )
     .bind(discordId)
@@ -193,9 +193,12 @@ export async function join(
       await env.DB.batch([
         ...attach,
         env.DB.prepare(
-          `INSERT INTO users (discord_id, discord_user_id, feed_token) VALUES (?, ?, ?)
-           ON CONFLICT (discord_id) DO UPDATE
-             SET discord_user_id = excluded.discord_user_id, dm_state = 'unknown', bot = NULL`
+          `UPDATE users SET discord_user_id = ?2, dm_state = 'unknown', bot = NULL
+           WHERE person_id = ?1`
+        ).bind(person, discordId),
+        env.DB.prepare(
+          `${newUser({ id: '?1', discordId: '?2', feedToken: '?3' })}
+           WHERE NOT EXISTS (SELECT 1 FROM users WHERE person_id = ?1)`
         ).bind(person, discordId, mintFeedToken()),
         // What is kept under the Discord id alone is theirs too (`newPerson`).
         ...renamePerson(env, personIdFor(discordId), person)
@@ -243,7 +246,7 @@ export async function signInsOf(
   const row = await env.DB.prepare(
     `select a.account_id as account, a.discord_id is not null as born,
        exists (select 1 from users u where u.discord_user_id = a.linked_discord_id
-         and u.discord_id = a.account_id) as linked,
+         and u.person_id = a.account_id) as linked,
        a.linked_discord_id is not null as attached,
        a.google_id is not null as google, a.password_hash is not null as password,
        a.password_email as email,
@@ -320,7 +323,7 @@ export async function detachSignIn(
     env.DB.prepare(
       `UPDATE users SET discord_user_id = NULL, username = NULL, avatar = NULL, dm_state = 'closed',
          bot = 0, global_name = coalesce((SELECT name FROM ${accounts} WHERE account_id = ?2), global_name)
-       WHERE discord_id = ?1`
+       WHERE person_id = ?1`
     ).bind(who.person, who.account),
     env.DB.prepare("DELETE FROM server_requests WHERE user_id = ? AND state = 'approved'").bind(
       who.person
@@ -340,7 +343,7 @@ export async function detachSignIn(
     return true
   } catch (error) {
     // Only the guard's own refusal is an answer; anything else is a failure.
-    if (String(error).includes('NOT NULL constraint failed: users.discord_id')) return false
+    if (String(error).includes('NOT NULL constraint failed: users.')) return false
     throw error
   }
 }

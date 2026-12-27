@@ -52,7 +52,7 @@ function stillHasGm(env: Env, campaignId: string, userId: PersonId) {
       and(
         eq(campaigns.id, campaignId),
         isNull(users.offAt),
-        sql`NOT EXISTS (SELECT 1 FROM campaign_members m JOIN users u ON u.discord_id = m.user_id
+        sql`NOT EXISTS (SELECT 1 FROM campaign_members m JOIN users u ON u.person_id = m.user_id
           WHERE m.campaign_id = ${campaignId} AND m.role = 'gm' AND u.off_at IS NULL)`
       )
     )

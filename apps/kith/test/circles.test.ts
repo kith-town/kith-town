@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { clearSetting, resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
@@ -95,7 +96,7 @@ describe('the first circle follows the settings it was made from', () => {
     await env.DB.prepare("UPDATE circles SET owner_user_id = 'user-owner' WHERE id = 'kith'").run()
     await setSetting(env, SETTING_KEYS.adminUserId, 'user-a', FIRST_CIRCLE_ID)
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values([
         { ...bothIds('user-organiser'), feedToken: 'feed-organiser' },
         { ...bothIds('user-c'), feedToken: 'feed-c' }

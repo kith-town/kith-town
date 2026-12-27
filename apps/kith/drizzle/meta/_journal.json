@@ -624,6 +624,13 @@
       "when": 1798362412510,
       "tag": "0088_drop_unused_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "6",
+      "when": 1798412160080,
+      "tag": "0089_person_id",
+      "breakpoints": true
     }
   ]
 }

@@ -80,6 +80,8 @@ Worker. It takes the kit from the workspace, so a kit change and Kith's use of i
   trouble (a job that keeps failing) goes to #alerts, `ALERTS_CHANNEL_ID`, naming no campaign
   (`tellKithOnce`, `src/obs/tell-admin.ts`).
 - **Kith writes to nobody's calendar.** People subscribe to its feeds (`src/ics/`), whose ids never change.
+- **Two ids for a person.** In D1 `users.person_id` (`id` in code) is Kith's own, which every other table
+  holds; `users.discord_user_id` and `sign_in_accounts.discord_id` are Discord's.
 - Every component id goes through `src/discord/custom-id.ts` (the kit's `customIds`), and a new
   action joins its `ACTIONS`. Unknown ids must degrade to the retired-post response, never to
   "interaction failed". The request check and command registration are the kit's too

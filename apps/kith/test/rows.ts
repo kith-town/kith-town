@@ -1,4 +1,5 @@
 /** Rows a test puts in D1, each with what the row must have and the rest up to the test. */
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
@@ -58,7 +59,7 @@ export async function addPerson(
   over: string | Partial<typeof schema.users.$inferInsert> = {}
 ): Promise<void> {
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values({
       ...bothIds(id),
       username: id,

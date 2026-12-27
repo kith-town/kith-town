@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -28,7 +29,7 @@ async function seedCampaign(state: CampaignState): Promise<void> {
 
 async function seedSignup(userId: string, state: 'in' | 'waitlisted' | 'out', character?: string) {
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values({ ...bothIds(userId), username: `user-${userId}`, feedToken: `tok-${userId}` })
     .onConflictDoNothing()
   await db(env)
@@ -69,7 +70,7 @@ beforeEach(async () => {
   // on login, and `audit_log.actor_user_id` references `users` so the log can
   // never name someone who does not exist.
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values({ ...bothIds(ACTOR), username: 'ada', feedToken: 'tok-actor' })
 })
 

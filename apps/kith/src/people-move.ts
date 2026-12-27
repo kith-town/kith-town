@@ -76,14 +76,14 @@ export async function mergePeople(
     ...first,
     // One at a time may have a Discord: it comes off the one, then goes on the other.
     env.DB.prepare(
-      'UPDATE users SET discord_user_id = NULL WHERE discord_id = ? AND discord_user_id = ?'
+      'UPDATE users SET discord_user_id = NULL WHERE person_id = ? AND discord_user_id = ?'
     ).bind(from, discordId),
     failUnlessChanged(env),
     env.DB.prepare(
       `UPDATE users SET discord_user_id = ?3, (username, global_name, avatar, dm_state, bot) =
          (SELECT username, coalesce(global_name, users.global_name), avatar, dm_state, bot
-          FROM users f WHERE f.discord_id = ?2)
-       WHERE discord_id = ?1`
+          FROM users f WHERE f.person_id = ?2)
+       WHERE person_id = ?1`
     ).bind(to, from, discordId),
     failUnlessChanged(env),
     ...reconcile(env, from, to),
@@ -95,7 +95,7 @@ export async function mergePeople(
   // rotate on Account.
   statements.push(
     env.DB.prepare(
-      'INSERT OR IGNORE INTO feed_aliases (token, user_id) SELECT feed_token, ? FROM users WHERE discord_id = ?'
+      'INSERT OR IGNORE INTO feed_aliases (token, user_id) SELECT feed_token, ? FROM users WHERE person_id = ?'
     ).bind(to, from),
     // A job or a posted button that names `from` still finds them (`currentPerson`).
     env.DB.prepare('INSERT OR REPLACE INTO person_ids (old_id, user_id) VALUES (?, ?)').bind(
@@ -108,14 +108,14 @@ export async function mergePeople(
       `UPDATE users SET (email_reminders, bot_dms, timezone, email_timezone) =
          (SELECT max(f.email_reminders, users.email_reminders), CASE WHEN min(f.bot_dms, users.bot_dms) = 0 THEN 0 ELSE max(f.bot_dms, users.bot_dms) END,
                  coalesce(users.timezone, f.timezone), CASE WHEN coalesce(users.timezone, f.timezone) IS NULL THEN coalesce(users.email_timezone, f.email_timezone) END
-          FROM users f WHERE f.discord_id = ?2)
-       WHERE discord_id = ?1`
+          FROM users f WHERE f.person_id = ?2)
+       WHERE person_id = ?1`
     ).bind(to, from)
   )
   // What could not move (a seat or answer `to` already had) goes with `from`'s own row.
   for (const [table, column] of PERSON_COLUMNS)
     statements.push(env.DB.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).bind(from))
-  statements.push(env.DB.prepare('DELETE FROM users WHERE discord_id = ?').bind(from))
+  statements.push(env.DB.prepare('DELETE FROM users WHERE person_id = ?').bind(from))
   await env.DB.batch(statements)
 }
 
@@ -163,7 +163,7 @@ export function renamePerson(env: Env, from: PersonId, to: PersonId): D1Prepared
 
 /** Ends the batch with nothing changed when the statement before found no row: the key cannot be null. */
 export const failUnlessChanged = (env: Env): D1PreparedStatement =>
-  env.DB.prepare('INSERT INTO users (discord_id) SELECT NULL WHERE changes() = 0')
+  env.DB.prepare('INSERT INTO users (feed_token) SELECT NULL WHERE changes() = 0')
 
 /**
  * Both of them on one table, session or signup, merging: the one person keeps

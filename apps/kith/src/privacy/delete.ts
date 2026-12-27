@@ -261,7 +261,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   // keeps the owner it had, as before. Not a removal, so not on the receipt.
   const heir = `SELECT m.user_id FROM campaign_members m
        JOIN campaigns c ON c.id = m.campaign_id
-       JOIN users u ON u.discord_id = m.user_id
+       JOIN users u ON u.person_id = m.user_id
        WHERE COALESCE(u.bot, 0) = 0 AND m.ghost = 0
          AND (c.circle_id = circles.id OR (c.circle_id IS NULL AND circles.id = ?2))
          AND m.role = 'gm' AND m.user_id != ?1 AND c.state != 'CONCLUDED'
@@ -280,9 +280,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   // `newPerson` reads back: a circle nobody else could run is theirs if they
   // return, and a table whose GM took them off still refuses them.
   const [users] = await env.DB.batch<{ id: string }>([
-    env.DB.prepare('DELETE FROM users WHERE discord_id = ? RETURNING discord_id AS id').bind(
-      person
-    ),
+    env.DB.prepare('DELETE FROM users WHERE person_id = ? RETURNING person_id AS id').bind(person),
     ...(discordId === null ? [] : renamePerson(env, person, personIdFor(discordId)))
   ])
   const raced = await forgetSignIn(env, person, discordId)
