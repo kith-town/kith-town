@@ -151,7 +151,7 @@
     },
     "packages/create-kithtown": {
       "name": "create-kithtown",
-      "version": "7.2.0",
+      "version": "8.0.0",
       "bin": {
         "create-kithtown": "./dist/bin.js",
       },
@@ -165,14 +165,14 @@
     },
     "packages/kithtown": {
       "name": "kithtown",
-      "version": "7.2.0",
+      "version": "8.0.0",
       "bin": {
         "kithtown": "./bin/kithtown.js",
       },
       "dependencies": {
         "@astrojs/sitemap": "^3.7.8",
-        "@randsum/discord": "10.1.0",
-        "@randsum/roller": "~10.1.0",
+        "@randsum/discord": "10.2.0",
+        "@randsum/roller": "~10.2.0",
         "arctic": "3.7.0",
         "lit": "^3.3.3",
       },
