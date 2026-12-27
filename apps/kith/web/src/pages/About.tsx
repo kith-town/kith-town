@@ -1,3 +1,4 @@
+import { LLM_STATEMENT } from '@kithtown/core'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { SAFETY_CREDIT_IDS } from '../../../src/safety-credits.ts'
@@ -19,7 +20,7 @@ interface AboutText {
 /**
  * About: who makes Kith.town. The words are Jrvs's one "About the dev" bio,
  * shared by every family site and written at build into `/about.json`
- * (vite.config.ts); this page only gives it Kith's look. Anybody may read
+ * (vite.config.ts), and the kit's LLM statement; this page only gives them Kith's look. Anybody may read
  * it, signed in or not, so it wears the header itself (router.tsx).
  */
 export function About() {
@@ -82,6 +83,12 @@ export function About() {
               </Link>
               .
             </p>
+          </section>
+          <section>
+            <h2>{LLM_STATEMENT.heading}</h2>
+            {LLM_STATEMENT.paragraphs.map(paragraph => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
           </section>
           <section>
             <h2>Get in touch</h2>

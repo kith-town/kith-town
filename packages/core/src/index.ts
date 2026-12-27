@@ -70,3 +70,4 @@ export type {
   PrivacySignIn
 } from './privacy'
 export { privacyBasics } from './privacy'
+export { LLM_STATEMENT } from './llm-statement'
