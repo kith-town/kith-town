@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
@@ -129,7 +130,7 @@ describe('/console/me/sites', () => {
     const out = await app.fetch(new Request('https://kith.test/console/me/sites'), sites)
     expect(out.status).toBe(401)
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds(ME), username: 'me', feedToken: 'feed-token' })
       .onConflictDoNothing()
     const cookie = `${SESSION_COOKIE}=${await signedIn(sites, ME, new Date())}`

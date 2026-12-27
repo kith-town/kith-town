@@ -46,7 +46,7 @@ export async function readyToDate(env: Env, gm: PersonId): Promise<ReadyToDate[]
        SELECT t.*, j.at, row_number() OVER (PARTITION BY t.id ORDER BY j.at, j.user_id) AS nth,
          count(*) OVER (PARTITION BY t.id) AS players
        FROM theirs t JOIN joined j ON j.campaign_id = t.id
-       JOIN users u ON u.discord_id = j.user_id AND u.off_at IS NULL
+       JOIN users u ON u.person_id = j.user_id AND u.off_at IS NULL
      )
      SELECT id, name, circle_id, players, at FROM counted
      WHERE nth = max(1, min(?4, coalesce(capacity, ?4)))`

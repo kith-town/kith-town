@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
@@ -67,7 +68,7 @@ beforeEach(async () => {
   }) as typeof fetch
   await wipe()
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values([
       { ...bothIds('1001'), username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
       { ...bothIds('1002'), username: 'grace', globalName: 'Grace', feedToken: 't-1002' }

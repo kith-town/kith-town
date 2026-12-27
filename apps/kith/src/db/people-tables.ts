@@ -10,13 +10,14 @@ export const person = <T extends string>(column: T) => text(column).$type<Person
 
 /**
  * A person. `id` is Kith's own name for them, what every other table keys them
- * by; its column keeps the name it had when that was their Discord id, since
- * the release before still reads it. `discordId` is the Discord account they
- * sign in with or attached, null for somebody without one, and only that is
- * ever said to Discord. Names are a cache, never a source of truth.
+ * by. Its column is `discord_id` too until the release before stops reading
+ * that, so nothing here writes `id` through drizzle: `newUser` (`users.ts`) does.
+ * `discordId` is the Discord account they sign in with or attached, null for
+ * somebody without one, and only that is ever said to Discord. Names are a
+ * cache, never a source of truth.
  */
-export const users = sqliteTable('users', {
-  id: person('discord_id').primaryKey(),
+const userColumns = {
+  id: person('person_id').primaryKey(),
   discordId: text('discord_user_id').$type<DiscordId>().unique(),
   username: text('username'),
   globalName: text('global_name'),
@@ -57,6 +58,13 @@ export const users = sqliteTable('users', {
   offAt: integer('off_at'),
   createdAt: integer('created_at').notNull().default(now),
   updatedAt: integer('updated_at').notNull().default(now)
+}
+export const users = sqliteTable('users', userColumns)
+
+/** `users` for a test to write: drizzle can't write `id` by the new name while it has two. */
+export const usersToWrite = sqliteTable('users', {
+  ...userColumns,
+  id: person('discord_id').primaryKey()
 })
 
 /**

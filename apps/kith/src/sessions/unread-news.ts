@@ -51,7 +51,7 @@ export async function unreadStatements(
         sql`SELECT ${id}, value, ${startsAt}, ${Number(state === 'CANCELLED')}, ${Number(moved)},
             ${Number(resized)}, ${Number(to?.placed ?? false)}, unixepoch()
           FROM json_each(${JSON.stringify(people)})
-          WHERE value IN (SELECT discord_id FROM users)`
+          WHERE value IN (SELECT person_id FROM users)`
       )
       .onConflictDoUpdate({
         target: [unreadNews.sessionId, unreadNews.userId],

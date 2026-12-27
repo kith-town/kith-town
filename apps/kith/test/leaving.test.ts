@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { rearm } from '../src/jobs/arm.ts'
 import { placeJob } from '../src/jobs/place.ts'
 import { env } from 'cloudflare:test'
@@ -55,7 +56,7 @@ beforeEach(async () => {
   await resetSettings()
   for (const id of ['gm-1', 'p-1']) {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds(id), username: `u${id}`, globalName: `Name ${id}`, feedToken: `t${id}` })
   }
   await db(env)
@@ -91,7 +92,7 @@ describe('leaving', () => {
     })
   const newcomer = () =>
     db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds(NEW), username: 'new', globalName: 'New', feedToken: 'tn' })
   const invite = async (campaignId = 'hollowmere') => {
     const link = await api('GET', `/campaigns/${campaignId}/invite`, await as('gm-1'))

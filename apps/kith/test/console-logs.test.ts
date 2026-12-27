@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { PersonId } from '../src/people.ts'
@@ -115,7 +116,7 @@ describe("one session's log", () => {
 
   it('falls back to the id when the name cache has not caught up', async () => {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds('ghost'), feedToken: 't-ghost' })
     await log('umbra-s12', 'Somebody wrote this.', 'ghost')
 

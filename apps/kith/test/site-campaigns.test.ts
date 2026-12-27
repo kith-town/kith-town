@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -146,7 +147,7 @@ describe('a campaign made on a site', () => {
 describe('POST /v1/site-campaigns through the gateway', () => {
   it('makes it, and asks the site to link it at once for a GM who has signed in', async () => {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds(GM), username: 'gm', feedToken: 't-gm2' })
     await db(env)
       .insert(schema.signInAccounts)
@@ -284,7 +285,7 @@ describe('a table the GM already has on Kith', () => {
       [OTHER, 't-other']
     ] as const)
       await db(env)
-        .insert(schema.users)
+        .insert(usersToWrite)
         .values({ ...bothIds(who), username: `u${who.slice(0, 3)}`, feedToken: token })
         .onConflictDoNothing()
     await db(env)

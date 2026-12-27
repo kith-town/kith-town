@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -81,7 +82,7 @@ beforeEach(async () => {
     { number: 12, startsAt: STARTS_AT, endsAt: STARTS_AT + 3 * 3600, location: 'The Wreck' }
   )
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values({ ...bothIds('gm-1'), username: 'ugm', feedToken: 'tgm' })
   await db(env)
     .insert(schema.campaignMembers)

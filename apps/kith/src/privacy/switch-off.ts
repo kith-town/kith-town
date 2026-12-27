@@ -16,7 +16,7 @@ export async function switchOff(env: Env, person: PersonId, now: Date): Promise<
     WHERE (?1 IS NULL AND account_id = ?2) OR discord_id = ?1 OR linked_discord_id = ?1`
   const whose = [await discordOf(env, person), person] as const
   await env.DB.batch([
-    env.DB.prepare('UPDATE users SET off_at = coalesce(off_at, ?2) WHERE discord_id = ?1').bind(
+    env.DB.prepare('UPDATE users SET off_at = coalesce(off_at, ?2) WHERE person_id = ?1').bind(
       person,
       Math.floor(now.getTime() / 1000)
     ),
@@ -31,14 +31,14 @@ export async function switchOff(env: Env, person: PersonId, now: Date): Promise<
  */
 export async function switchOn(env: Env, person: PersonId): Promise<void> {
   await env.DB.batch([
-    env.DB.prepare('UPDATE users SET off_at = NULL WHERE discord_id = ?').bind(person),
+    env.DB.prepare('UPDATE users SET off_at = NULL WHERE person_id = ?').bind(person),
     ...settle(env)
   ])
 }
 
 /** Whether somebody's Kith.town account is switched off. */
 export async function isOff(env: Env, person: PersonId): Promise<boolean> {
-  const row = await env.DB.prepare('SELECT off_at FROM users WHERE discord_id = ?')
+  const row = await env.DB.prepare('SELECT off_at FROM users WHERE person_id = ?')
     .bind(person)
     .first<{ off_at: number | null }>()
   return row?.off_at != null
@@ -54,10 +54,10 @@ export async function settleCampaigns(env: Env): Promise<void> {
 
 /** Somebody who can run the campaign (`canAct`: its GM, or its circle's), whose account is as asked. */
 const runBy = (account: string) => `(
-  EXISTS (SELECT 1 FROM campaign_members m JOIN users u ON u.discord_id = m.user_id
+  EXISTS (SELECT 1 FROM campaign_members m JOIN users u ON u.person_id = m.user_id
     WHERE m.campaign_id = campaigns.id AND m.role = 'gm' AND m.ghost = 0
       AND coalesce(u.bot, 0) = 0 AND ${account})
-  OR EXISTS (SELECT 1 FROM circles c JOIN users u ON u.discord_id = c.owner_user_id
+  OR EXISTS (SELECT 1 FROM circles c JOIN users u ON u.person_id = c.owner_user_id
     WHERE c.id = coalesce(campaigns.circle_id, '${FIRST_CIRCLE_ID}') AND ${account}))`
 
 /** Hidden: somebody switched off could run it, and nobody whose account is on can. */

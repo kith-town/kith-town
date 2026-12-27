@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -188,7 +189,7 @@ describe('posting it', () => {
 
   it('renders the people who have answered, newest answer last', async () => {
     const d = db(env)
-    await d.insert(schema.users).values([
+    await d.insert(usersToWrite).values([
       { ...bothIds('1'), username: 'ada', globalName: 'Ada', feedToken: 't1' },
       { ...bothIds('2'), username: 'bob', globalName: null, feedToken: 't2' }
     ])

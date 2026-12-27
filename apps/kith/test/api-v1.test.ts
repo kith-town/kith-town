@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
@@ -65,7 +66,7 @@ beforeEach(async () => {
   await wipe()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values([
       { ...bothIds('1001'), username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
       { ...bothIds('1002'), username: 'grace', globalName: 'Grace', feedToken: 't-1002' }

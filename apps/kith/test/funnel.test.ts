@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
@@ -36,7 +37,7 @@ beforeEach(async () => {
   }
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values({ ...bothIds('2001'), username: 'newcomer', globalName: 'Newcomer', feedToken: 't' })
 })
 

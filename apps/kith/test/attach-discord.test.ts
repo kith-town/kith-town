@@ -719,7 +719,7 @@ describe('the person-keyed columns mergePeople knows', () => {
         from: string
       }>()
       for (const key of keys.results)
-        if (key.table === 'users' && key.to === 'discord_id') pointing.push(`${name}.${key.from}`)
+        if (key.table === 'users') pointing.push(`${name}.${key.from}`)
     }
     const known = new Set(PERSON_COLUMNS.map(([table, column]) => `${table}.${column}`))
     expect(pointing).not.toEqual([])

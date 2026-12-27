@@ -170,7 +170,7 @@ async function personFor(env: Env, name: string): Promise<PersonId | null> {
   const person = await kithPersonOf(env, name)
   if (person === null) return null
   const id = await ensureUser(env, person)
-  const row = await env.DB.prepare('SELECT 1 FROM users WHERE discord_id = ? AND off_at IS NULL')
+  const row = await env.DB.prepare('SELECT 1 FROM users WHERE person_id = ? AND off_at IS NULL')
     .bind(id)
     .first()
   return row === null ? null : id

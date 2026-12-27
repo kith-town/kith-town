@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -177,7 +178,7 @@ beforeEach(async () => {
 
   for (const id of ['gm-1', 'p-1', 'p-2']) {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `tok${id}` })
   }
   await db(env)
@@ -304,7 +305,7 @@ describe('asking the GM', () => {
   it('leaves a GM without Discord to decide in their Inbox, asking Discord nothing', async () => {
     const standIn = 'account:6c0ffee0-0000-4000-8000-000000000000'
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({
         ...bothIds(standIn),
         globalName: 'Bea',

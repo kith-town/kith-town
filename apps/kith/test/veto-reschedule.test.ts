@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -74,7 +75,7 @@ function polls() {
 async function roster(gm: string, players: string[]) {
   for (const id of [gm, ...players]) {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `tok${id}` })
       .onConflictDoNothing()
   }
@@ -244,7 +245,7 @@ describe('the click that vetoes', () => {
 
   it('ignores an out from somebody the session is not for', async () => {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds('stranger'), username: 'stranger', feedToken: 'tok-s' })
 
     await lock().setIntent({ sessionId: SESSION_ID, actor: actor('stranger'), intent: 'out' })

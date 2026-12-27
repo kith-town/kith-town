@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
@@ -87,7 +88,7 @@ beforeEach(async () => {
 
   const people = ['gm-1', 'p-1', 'p-2', 'stranger']
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values(
       people.map(id => ({
         ...bothIds(id),
@@ -173,7 +174,7 @@ describe('an evening on hold', () => {
 
   it('waits on the first GM only, the one the DM goes to and who may answer it', async () => {
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({ ...bothIds('gm-2'), username: 'ugm-2', feedToken: 'tokgm-2' })
     await db(env)
       .insert(schema.campaignMembers)

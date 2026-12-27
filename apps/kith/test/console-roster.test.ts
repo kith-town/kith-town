@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { personOfDiscord } from '../src/db/users.ts'
 import { env } from 'cloudflare:test'
 import type { DiscordId } from '../src/people.ts'
@@ -68,7 +69,7 @@ beforeEach(async () => {
   await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values({ ...bothIds('1001'), username: 'ada', feedToken: 't' })
   await addCampaign(CAMPAIGN)
 })

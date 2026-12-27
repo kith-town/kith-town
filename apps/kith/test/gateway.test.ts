@@ -1,3 +1,4 @@
+import { usersToWrite } from '../src/db/people-tables.ts'
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
@@ -98,7 +99,7 @@ beforeEach(async () => {
   await wipe()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env)
-    .insert(schema.users)
+    .insert(usersToWrite)
     .values([
       { ...bothIds(ADA), username: 'ada', globalName: 'Ada', feedToken: 't-ada' },
       { ...bothIds(ROWAN), username: 'rowan', globalName: 'Rowan', feedToken: 't-rowan' }
@@ -338,7 +339,7 @@ describe('reads, as the person the site names', () => {
       updatedAt: 0
     })
     await db(env)
-      .insert(schema.users)
+      .insert(usersToWrite)
       .values({
         ...bothIds(MAIL_ACCOUNT),
         globalName: 'Mail',

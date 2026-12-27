@@ -21,7 +21,7 @@ export async function accountsOff(
 ): Promise<AccountOff[]> {
   const { results } = await env.DB.prepare(
     `SELECT c.id, c.name, coalesce(c.circle_id, ?2) AS circle_id, u.off_at,
-       u.discord_id AS user_id, u.username, u.global_name, m.signed_up
+       u.person_id AS user_id, u.username, u.global_name, m.signed_up
      FROM (
        SELECT campaign_id, user_id, 0 AS signed_up FROM campaign_members WHERE role = 'player' AND ghost = 0
        UNION
@@ -31,7 +31,7 @@ export async function accountsOff(
          AND NOT EXISTS (SELECT 1 FROM campaign_members r
            WHERE r.campaign_id = s.target_id AND r.user_id = s.user_id)
      ) m
-     JOIN users u ON u.discord_id = m.user_id
+     JOIN users u ON u.person_id = m.user_id
      JOIN campaigns c ON c.id = m.campaign_id
      WHERE u.off_at > ?3 AND m.user_id <> ?1
        AND c.off_at IS NULL AND c.state <> 'CONCLUDED' AND (
