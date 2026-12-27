@@ -44,6 +44,7 @@ async function userCount(discordId: string) {
 
 beforeEach(async () => {
   await env.DB.prepare('DELETE FROM users').run()
+  await env.DB.prepare('DELETE FROM funnel_events').run()
 })
 
 describe('the privacy policy page', () => {
@@ -182,6 +183,11 @@ describe('delete-my-data', () => {
       "INSERT INTO suggestions (id, game_kind, game_id, author_user_id, body, created_at) VALUES ('g1', 'campaign', 'age-of-umbra', '1001', 'more snacks', 1), ('g2', 'campaign', 'age-of-umbra', NULL, 'fewer puns', 1)"
     ).run()
 
+    // A step on their way in, from when those were counted.
+    await env.DB.prepare(
+      "INSERT INTO funnel_events (id, user_id, step) VALUES ('f1', '1001', 'signin.done')"
+    ).run()
+
     // A server Kith saw them act in.
     await env.DB.prepare(
       "INSERT INTO circle_visits (user_id, circle_id, seen_at) VALUES ('1001', 'kith', 1)"
@@ -233,6 +239,7 @@ describe('delete-my-data', () => {
       'circle_visits',
       'empty_circles',
       'feedback',
+      'funnel_events',
       'join_requests',
       'person_availability',
       'person_conduct',
@@ -269,6 +276,7 @@ describe('delete-my-data', () => {
       person_availability: 1,
       site_backports: 1,
       feedback: 1,
+      funnel_events: 1,
       empty_circles: 0
     })
     // The table back-ported for them stays: shown to them, it became theirs like any other.
@@ -284,6 +292,7 @@ describe('delete-my-data', () => {
     for (const table of [
       'circle_visits',
       'feedback',
+      'funnel_events',
       'survey_answers',
       'survey_templates',
       'attendance',
@@ -483,6 +492,7 @@ describe('delete my data, from the console', () => {
       'circle_visits',
       'empty_circles',
       'feedback',
+      'funnel_events',
       'join_requests',
       'person_availability',
       'person_conduct',

@@ -5,6 +5,7 @@ import { withoutLinks } from '../wiki-words.ts'
 import { and, eq, gt, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { funnelEvents as funnelTable } from '../db/retired-tables.ts'
 import { discordOf } from '../db/users.ts'
 import { conductOf } from '../hub/conduct.ts'
 import type { PersonId } from '../people.ts'
@@ -55,6 +56,7 @@ export async function exportUserData(
     sessionLogs,
     stopSigns,
     suggestions,
+    funnelEvents,
     surveyAnswers,
     surveyTemplates,
     circleVisits,
@@ -75,6 +77,7 @@ export async function exportUserData(
     d.select().from(schema.sessionLogs).where(eq(schema.sessionLogs.author, person)).all(),
     d.select().from(schema.stopSigns).where(eq(schema.stopSigns.userId, person)).all(),
     d.select().from(schema.suggestions).where(eq(schema.suggestions.authorUserId, person)).all(),
+    d.select().from(funnelTable).where(eq(funnelTable.userId, person)).all(),
     d.select().from(schema.surveyAnswers).where(eq(schema.surveyAnswers.userId, person)).all(),
     d.select().from(schema.surveyTemplates).where(eq(schema.surveyTemplates.userId, person)).all(),
     d.select().from(schema.circleVisits).where(eq(schema.circleVisits.userId, person)).all(),
@@ -184,6 +187,7 @@ export async function exportUserData(
     // Without who their GM was: that is somebody else's id.
     stopSigns: stopSigns.map(({ gmUserId: _, ...sign }) => sign),
     suggestions,
+    funnelEvents,
     surveyAnswers,
     surveyTemplates,
     codeOfConduct: await conductOf(env, person),

@@ -14,6 +14,12 @@ export interface MigrationsOptions extends GateEntry {
   readonly branch?: string
   /** Fail, not skip, when the branch can't be read. Default: when `CI` is set. */
   readonly ci?: boolean
+  /**
+   * Migrations on main that may change to one exact text, by name: that text's git blob id
+   * (`git hash-object`). Only for one production has not run, since D1 never reruns a migration;
+   * a database that has run it keeps what the old text did. Take the entry out once it is merged.
+   */
+  readonly amended?: Readonly<Record<string, string>>
   /** Runs git; the real one by default (tests replace it). */
   readonly git?: Git
 }
@@ -51,13 +57,15 @@ const withoutComments = (sql: string): string => sql.replace(/--[^\n]*/g, '')
 /** Every problem with `head` (name to text) against `base` (name to blob id on main), one per line. */
 export function migrationProblems(
   base: ReadonlyMap<string, string>,
-  head: ReadonlyMap<string, string>
+  head: ReadonlyMap<string, string>,
+  amended: Readonly<Record<string, string>> = {}
 ): string[] {
   const problems: string[] = []
   for (const [name, blob] of base) {
     const text = head.get(name)
     if (text === undefined) problems.push(`${name} is on main and was deleted`)
-    else if (blobId(text) !== blob) problems.push(`${name} is on main and was changed`)
+    else if (blobId(text) !== blob && blobId(text) !== amended[name])
+      problems.push(`${name} is on main and was changed`)
   }
   const highest = Math.max(0, ...[...base.keys()].map(n => Number(n.match(NAME)?.[1] ?? 0)))
   const numbers = new Map<string, string>()
@@ -127,7 +135,7 @@ export function runMigrations(context: CheckContext, options: MigrationsOptions)
     context.error(`migrations: found ${base.size} migration(s) on ${branch} and none in ${dir}`)
     return 1
   }
-  const problems = migrationProblems(base, head)
+  const problems = migrationProblems(base, head, options.amended)
   if (problems.length > 0) {
     context.error(`migrations: ${problems.length} problem(s) in ${dir}:`)
     for (const problem of problems) context.error(`  ${problem}`)
