@@ -55,9 +55,9 @@ export function codeOf(root: string, path: string): string | null {
   if (path.endsWith('.astro')) {
     const ts = new Transpiler({ loader: 'ts' })
     // One that closes itself (`<script set:html={…} />`) holds none, and runs to no later `</script>`.
-    const paired = text.replace(/<script\b[^>]*\/>/g, '')
-    return [...paired.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
-      .filter(([, attrs]) => {
+    return [...text.matchAll(/<script\b([^>]*?)(?:\/>|>([\s\S]*?)<\/script\b[^>]*>)/gi)]
+      .filter(([, attrs, body]) => {
+        if (body === undefined) return false
         const type = (attrs ?? '').match(/\btype\s*=\s*["']?([^"'\s>]+)/i)?.[1]?.toLowerCase()
         return type === undefined || type === 'module' || type === 'text/javascript'
       })
