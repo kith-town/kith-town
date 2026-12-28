@@ -58,9 +58,9 @@ beforeEach(async () => {
   ])
     await run(`DELETE FROM ${table}`)
   for (const id of ['gm', stays])
-    await run("INSERT INTO users (discord_id, username, feed_token) VALUES (?1, ?1, 't' || ?1)", id)
+    await run("INSERT INTO users (person_id, username, feed_token) VALUES (?1, ?1, 't' || ?1)", id)
   await run(
-    "INSERT INTO users (discord_id, discord_user_id, username, feed_token) VALUES (?1, ?1, ?1, 't' || ?1)",
+    "INSERT INTO users (person_id, discord_user_id, username, feed_token) VALUES (?1, ?1, ?1, 't' || ?1)",
     goes
   )
 })

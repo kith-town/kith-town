@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
@@ -26,7 +25,7 @@ beforeEach(async () => {
   await makeGm(env, null, 'second')
   await makeGm(env, 'owner-1', FIRST)
   await db(env)
-    .insert(usersToWrite)
+    .insert(schema.users)
     .values({ ...bothIds('gm-1'), feedToken: 't-gm' })
   await db(env)
     .insert(schema.campaigns)

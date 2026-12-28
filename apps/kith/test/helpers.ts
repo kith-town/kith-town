@@ -99,3 +99,9 @@ export async function isIn(slug: string, userId: PersonId): Promise<boolean> {
   const viewer = { userId, organiser: false }
   return (await homeBase(env, slug, viewer, 'https://kith.test'))?.member ?? false
 }
+
+/** An old migration's SQL to run on today's tables: `users.discord_id` is `person_id` since 0090. */
+export const onTodaysTables = (sql: string): string =>
+  sql.replace(/(sign_in_accounts`?\.)?(`?)\bdiscord_id\b`?/g, (name, signIn, tick) =>
+    signIn === undefined ? `${tick}person_id${tick}` : name
+  )

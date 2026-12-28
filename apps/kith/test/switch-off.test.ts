@@ -323,7 +323,7 @@ describe('coming back', () => {
     expect(await isOff(env, GM)).toBe(false)
     // One asked for on Kith.town's own sign-in page, on the way to a page of its own.
     for (const to of ['/account', '/signed-in/?to=/']) {
-      await env.DB.prepare('update users set off_at = 1 where discord_id = ?').bind(GM).run()
+      await env.DB.prepare('update users set off_at = 1 where person_id = ?').bind(GM).run()
       await backOn(env, '/auth/password/reset/', Response.json({ to }, { headers }))
       expect(await isOff(env, GM)).toBe(false)
     }

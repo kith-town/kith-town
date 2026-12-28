@@ -227,7 +227,7 @@ describe('a campaign changed on its game site', () => {
     const hand = { siteCampaignId: 'g9', campaignId: 'mine', gm: PLAYER }
     expect(await changed(hand)).toBe('elsewhere')
     await env.DB.prepare('DELETE FROM site_backports').run()
-    await env.DB.prepare('UPDATE users SET off_at = 1 WHERE discord_id = ?').bind(PLAYER).run()
+    await env.DB.prepare('UPDATE users SET off_at = 1 WHERE person_id = ?').bind(PLAYER).run()
     expect(await changed(hand)).toBe('unknown-gm')
     expect(await roles()).toEqual({ [GM]: 'gm', [PLAYER]: 'player' })
   })
@@ -258,7 +258,7 @@ describe('a campaign changed on its game site', () => {
     const { gm_user_id } = (await env.DB.prepare('SELECT gm_user_id FROM site_backports').first<{
       gm_user_id: string
     }>())!
-    const gm = await env.DB.prepare('SELECT discord_user_id FROM users WHERE discord_id = ?')
+    const gm = await env.DB.prepare('SELECT discord_user_id FROM users WHERE person_id = ?')
       .bind(gm_user_id)
       .first()
     expect(gm).toEqual({ discord_user_id: STRANGER })
@@ -268,7 +268,7 @@ describe('a campaign changed on its game site', () => {
     await env.DB.prepare('DELETE FROM campaign_members').run()
     await standsFor(GM, null)
     await env.DB.batch([
-      env.DB.prepare('UPDATE users SET off_at = 1 WHERE discord_id = ?').bind(GM),
+      env.DB.prepare('UPDATE users SET off_at = 1 WHERE person_id = ?').bind(GM),
       env.DB.prepare('UPDATE campaigns SET off_at = 1'),
       env.DB.prepare(
         `INSERT INTO sign_in_accounts (account_id, discord_id, name, created_at, updated_at) VALUES ('acc-bo', ?, 'Bo', 1, 1)`

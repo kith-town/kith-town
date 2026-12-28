@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -88,7 +87,7 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env)
-    .insert(usersToWrite)
+    .insert(schema.users)
     .values(
       [GM, ADA, BEA, STRANGER].map((id, i) => ({
         ...bothIds(id),

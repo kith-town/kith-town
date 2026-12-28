@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -286,7 +285,7 @@ describe('whose session it is', () => {
     await addMember('age-of-umbra', 'ada')
     const id = await session('age-of-umbra', 12, 14)
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds('stranger'), username: 'stranger', feedToken: 't-s' })
 
     const res = await app.fetch(await command(id, 'stranger'), discord.env(env))
@@ -303,7 +302,7 @@ describe('whose session it is', () => {
     await addMember('age-of-umbra', 'ada')
     const id = await session('age-of-umbra', 12, 14)
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds('stranger'), username: 'stranger', feedToken: 't-s' })
 
     const res = await app.fetch(await submit(id, '2026-12-01 19:00', 'stranger'), discord.env(env))

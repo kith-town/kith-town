@@ -111,17 +111,12 @@ interface NewUser {
   bot?: string
 }
 
-/**
- * SQL making a `users` row, to end as a select does (`FROM`, `WHERE`). It names no
- * columns, so it goes in table order: the key has one name in this release and another
- * in the next (migration 0089), and either release's code must be able to write one.
- * So `users` can gain no column until that next release names them again.
- */
+/** SQL making a `users` row, to end as a select does (`FROM`, `WHERE`). */
 export const newUser = (row: NewUser): string => {
   const { id, feedToken, discordId = 'null', globalName = 'null' } = row
   const { dmState = "'unknown'", bot = 'null' } = row
-  return `INSERT INTO users SELECT ${id}, null, ${globalName}, ${feedToken}, ${dmState},
-    unixepoch(), unixepoch(), null, 1, ${bot}, 0, ${discordId}, null, null, null`
+  return `INSERT INTO users (person_id, discord_user_id, global_name, feed_token, dm_state, bot)
+    SELECT ${id}, ${discordId}, ${globalName}, ${feedToken}, ${dmState}, ${bot}`
 }
 
 /**

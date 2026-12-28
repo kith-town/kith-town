@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -82,7 +81,7 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await db(env)
-    .insert(usersToWrite)
+    .insert(schema.users)
     .values({ ...bothIds(GM), username: 'gm', feedToken: 't-gm' })
 })
 

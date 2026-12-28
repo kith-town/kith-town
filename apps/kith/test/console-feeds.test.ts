@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { signedIn as kitSession } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
@@ -46,7 +45,7 @@ async function send(
 
 async function signedIn(discordId: string, token: string) {
   await db(env)
-    .insert(usersToWrite)
+    .insert(schema.users)
     .values({ ...bothIds(discordId), username: discordId, feedToken: token })
     .onConflictDoNothing()
 }

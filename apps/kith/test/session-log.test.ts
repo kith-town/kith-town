@@ -140,7 +140,7 @@ describe('what takes it with it', () => {
     await addSessionLog(env, { sessionId: SESSION_ID, authorId: 'ada', body: 'ada wrote this' })
     await addSessionLog(env, { sessionId: SESSION_ID, authorId: 'bea', body: 'bea wrote this' })
 
-    await env.DB.prepare('DELETE FROM users WHERE discord_id = ?').bind('ada').run()
+    await env.DB.prepare('DELETE FROM users WHERE person_id = ?').bind('ada').run()
 
     expect((await sessionLogs(env, SESSION_ID)).map(row => row.body)).toEqual(['bea wrote this'])
   })

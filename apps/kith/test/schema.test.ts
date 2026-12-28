@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -81,7 +80,7 @@ describe('the phase-1 campaigns', () => {
     const d = db(env)
     await d.insert(schema.campaigns).values(campaign)
     await d.insert(schema.sessions).values(session)
-    await d.insert(usersToWrite).values({ ...bothIds('1001'), username: 'ada', feedToken: 'tok' })
+    await d.insert(schema.users).values({ ...bothIds('1001'), username: 'ada', feedToken: 'tok' })
 
     const row = { sessionId: session.id, userId: '1001' }
     await d.insert(schema.attendance).values({ ...row, intent: 'maybe' })
@@ -153,7 +152,7 @@ describe('the roster, the signup and the log', () => {
 
   it('refuses a signup that names a session', async () => {
     const d = db(env)
-    await d.insert(usersToWrite).values(player)
+    await d.insert(schema.users).values(player)
     await d.insert(schema.campaigns).values(campaign)
     await d.insert(schema.sessions).values(session)
 
@@ -170,7 +169,7 @@ describe('the roster, the signup and the log', () => {
 
   it('takes a claim on a forming campaign, and only one per person', async () => {
     const d = db(env)
-    await d.insert(usersToWrite).values(player)
+    await d.insert(schema.users).values(player)
     await d.insert(schema.campaigns).values({ ...campaign, state: 'FORMING' })
     const claim = {
       targetType: 'campaign_forming',
@@ -191,7 +190,7 @@ describe('the roster, the signup and the log', () => {
 
   it('keeps one roster row per person per campaign', async () => {
     const d = db(env)
-    await d.insert(usersToWrite).values(player)
+    await d.insert(schema.users).values(player)
     await d.insert(schema.campaigns).values(campaign)
     const member = { campaignId: campaign.id, userId: player.id } as const
 
@@ -251,7 +250,7 @@ describe('what a person played', () => {
       "INSERT INTO sessions (id, kind, starts_at, ends_at) VALUES ('s3', 'one_off', 1, 2)"
     ).run()
     await env.DB.prepare(
-      "INSERT INTO users (discord_id, discord_user_id, feed_token) VALUES ('ada', 'ada', 't-ada')"
+      "INSERT INTO users (person_id, discord_user_id, feed_token) VALUES ('ada', 'ada', 't-ada')"
     ).run()
 
     await env.DB.prepare(

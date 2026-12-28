@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -75,7 +74,7 @@ async function bigRoster(campaignId: string, sessionId: string, size: number) {
   for (let from = 0; from < size; from += 12) {
     const chunk = everyone.slice(from, from + 12)
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values(
         chunk.map(i => ({
           ...bothIds(`p${i}`),

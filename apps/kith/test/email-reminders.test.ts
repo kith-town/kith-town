@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
@@ -39,7 +38,7 @@ async function player(
   { reminders, address }: { reminders: boolean; address?: string }
 ) {
   await db(env)
-    .insert(usersToWrite)
+    .insert(schema.users)
     .values({
       ...bothIds(person),
       globalName: person,
@@ -129,9 +128,7 @@ describe('email reminders', () => {
       address: 'c@example.com'
     })
     const zone = (person: string, column: string, value: string) =>
-      env.DB.prepare(`UPDATE users SET ${column} = ? WHERE discord_id = ?`)
-        .bind(value, person)
-        .run()
+      env.DB.prepare(`UPDATE users SET ${column} = ? WHERE person_id = ?`).bind(value, person).run()
     await zone('00000000-0000-4000-8000-0000000000a1', 'timezone', 'Asia/Tokyo')
     await zone('00000000-0000-4000-8000-0000000000a1', 'email_timezone', 'America/Denver')
     await zone('00000000-0000-4000-8000-0000000000a2', 'email_timezone', 'America/Denver')
@@ -194,7 +191,7 @@ describe("a running campaign's day-of reminder", () => {
       address: 'b@example.com'
     })
     await env.DB.prepare(
-      "UPDATE users SET timezone = 'Europe/Kyiv' WHERE discord_id = '00000000-0000-4000-8000-0000000000a1'"
+      "UPDATE users SET timezone = 'Europe/Kyiv' WHERE person_id = '00000000-0000-4000-8000-0000000000a1'"
     ).run()
     // Three hours later than it was seeded: 10:00 PM in London, past midnight in Kyiv.
     await env.DB.prepare('UPDATE sessions SET starts_at = starts_at + 10800').run()
@@ -222,7 +219,7 @@ describe("a running campaign's day-of reminder", () => {
     // Midday for the reader, whenever this runs, so an hour from now is still today.
     const ahead = 12 - new Date().getUTCHours()
     await env.DB.prepare(
-      "UPDATE users SET timezone = ? WHERE discord_id = '00000000-0000-4000-8000-0000000000a1'"
+      "UPDATE users SET timezone = ? WHERE person_id = '00000000-0000-4000-8000-0000000000a1'"
     )
       .bind(`Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`) // the sign is the zone's, reversed
       .run()
@@ -406,7 +403,7 @@ describe('the setting', () => {
 
   it('will not turn on with nowhere to send them', async () => {
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds('1001'), feedToken: 't-1001' })
     const cookie = await as('1001')
     const refused = await call('/api/v1/me/email-reminders', cookie, { emailReminders: true })

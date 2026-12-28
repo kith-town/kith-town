@@ -84,7 +84,7 @@ describe('what somebody says', () => {
     await put(ADA, { away: [one] })
     await put(BO, { days: [6], away: [one, two] })
     await mergePeople(env, BO as PersonId, ADA as PersonId, BO as DiscordId, [
-      env.DB.prepare('UPDATE users SET discord_user_id = NULL WHERE discord_id = ?').bind(ADA)
+      env.DB.prepare('UPDATE users SET discord_user_id = NULL WHERE person_id = ?').bind(ADA)
     ])
     expect(await mine(ADA)).toEqual({ days: [6], away: [one, two], timezone: 'UTC' })
   })
@@ -96,7 +96,7 @@ describe('what somebody says', () => {
     await put(ADA, { away: everyOther(3) })
     await put(BO, { away: everyOther(4) })
     await mergePeople(env, BO as PersonId, ADA as PersonId, BO as DiscordId, [
-      env.DB.prepare('UPDATE users SET discord_user_id = NULL WHERE discord_id = ?').bind(ADA)
+      env.DB.prepare('UPDATE users SET discord_user_id = NULL WHERE person_id = ?').bind(ADA)
     ])
     const { away } = (await mine(ADA)) as { away: object[] }
     expect(away).toEqual(Array.from({ length: MAX_AWAY }, (_, i) => single(3 + i)))
@@ -108,9 +108,9 @@ describe('what their GM reads', () => {
   it('names who said when, who hasn’t, and nobody whose account is off', async () => {
     await put(ADA, { days: [5] })
     await put(BO, { days: [1] })
-    await env.DB.prepare('UPDATE users SET off_at = 1 WHERE discord_id = ?').bind(BO).run()
+    await env.DB.prepare('UPDATE users SET off_at = 1 WHERE person_id = ?').bind(BO).run()
     // The zone they chose on Account wins over their browser's.
-    await env.DB.prepare("UPDATE users SET timezone = 'Asia/Tokyo' WHERE discord_id = ?")
+    await env.DB.prepare("UPDATE users SET timezone = 'Asia/Tokyo' WHERE person_id = ?")
       .bind(ADA)
       .run()
     expect(await party()).toEqual({

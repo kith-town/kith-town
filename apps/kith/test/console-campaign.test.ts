@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -79,7 +78,7 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env)
-    .insert(usersToWrite)
+    .insert(schema.users)
     .values({ ...bothIds('1001'), username: 'ada', feedToken: 't' })
 })
 
@@ -233,7 +232,7 @@ describe('moving it through its lifecycle', () => {
 
   it('starts it, and says how many signups became members', async () => {
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds('2002'), username: 'bob', feedToken: 't2' })
     await db(env).insert(schema.signups).values({
       targetType: 'campaign_forming',
