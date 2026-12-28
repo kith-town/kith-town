@@ -3,6 +3,7 @@
 import './campaign'
 import './campaign-card'
 import './campaign-row'
+import './hand-over'
 import './link-dialog'
 import './people'
 import './safety'

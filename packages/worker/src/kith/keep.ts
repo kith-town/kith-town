@@ -197,6 +197,8 @@ export interface NotChangedOnKith {
   /** What an HTTP answer would say. */
   readonly status: number
   readonly message: string
+  /** Kith's own code for its no, with `refused`. */
+  readonly code?: string
 }
 
 const STATUS = { away: 503, unsure: 504, refused: 409, gone: 409 } as const
@@ -251,13 +253,13 @@ export async function changeOnKith(
   if (asked === null) return 'alone'
   const answer = await askKithChange(kith, viewer, held.link, asked)
   if (!answer.ok) {
-    const { why, message } = answer
+    const { why, message, code } = answer
     if (why === 'gone') {
       // Unless it was linked again while Kith was asked.
       if ((await site.held(id))?.link === held.link) await site.letGo(id)
       if (asked.change === 'delete') return 'alone'
     }
-    return { why, status: STATUS[why], message }
+    return { why, status: STATUS[why], message, ...(code === undefined ? {} : { code }) }
   }
   if (answer.copy !== null)
     // Kith has made the change: kept here now, or when Kith sends it again.

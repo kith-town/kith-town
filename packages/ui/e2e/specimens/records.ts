@@ -271,6 +271,24 @@ export const RECORDS: Specimens = {
       </st-inbox-item>`
     }
   ],
+  'st-hand-over': [
+    {
+      state: 'picking a player',
+      markup: html`<st-hand-over open campaign="The Salt Road" goes="The campaign, its party and its invite." stays="Your notes and encounters." players='[{"accountId":"a1","name":"Mira"},{"accountId":"a2","name":"Tomas"}]'></st-hand-over>`
+    },
+    {
+      state: 'nobody to hand it to',
+      markup: html`<st-hand-over open campaign="The Salt Road" goes="The campaign, its party and its invite." stays="Your notes and encounters."></st-hand-over>`
+    },
+    {
+      state: 'being handed over',
+      markup: html`<st-hand-over open campaign="The Salt Road" goes="The campaign, its party and its invite." stays="Your notes and encounters." busy players='[{"accountId":"a1","name":"Mira"},{"accountId":"a2","name":"Tomas"}]'></st-hand-over>`
+    },
+    {
+      state: 'not handed over',
+      markup: html`<st-hand-over open campaign="The Salt Road" goes="The campaign, its party and its invite." stays="Your notes and encounters." players='[{"accountId":"a1","name":"Mira"},{"accountId":"a2","name":"Tomas"}]' error="Kith.town can’t be reached, so nothing was changed. Try again in a few minutes."></st-hand-over>`
+    }
+  ],
   'st-link-dialog': [
     {
       state: 'signed in',

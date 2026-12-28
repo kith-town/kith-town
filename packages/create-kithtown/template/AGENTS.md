@@ -42,6 +42,12 @@ repo, a PR body, an issue or a commit message unless the licence allows it.
   is on kith.town, an `<st-managed-by>` line before that. It follows the page's
   light or dark mode through `color-scheme`. All
   three are in `kithtown/kith/ui/`, the kit's opt-in Kith.town area.
+{{#kith}}
+- A campaign's name, GM, players and invite are Kith.town's, and change there first: only through
+  `kithOf(env)` (`apps/web/src/worker/kith.ts`), never by writing the tables from a route.
+  `CampaignSite` there is the site's own half; the rest is the kit's (`kithCampaigns`).
+- The site's name on Kith.town (`SITE_ID` in `apps/web/src/lib/kith.ts`) never changes.
+{{/kith}}
 - Every entry in `packages/reference/data` cites its book and page, and links
   use slugs, never ids.
 - A migration on main is never edited: change the database in a new file.

@@ -1,0 +1,165 @@
+---
+/**
+ * /campaigns/: the campaigns somebody runs and plays in, starting one, and an invite
+ * (`?join=<code>`). Campaigns are kept on Kith.town, so it asks for a linked account first
+ * (`<st-link-dialog>`), and offers the ones they run there already.
+ */
+import Base from '../../layouts/Base.astro'
+import { SIGN_IN_PAGES } from '../../lib/kith'
+---
+<Base title="Campaigns" description="Campaigns on {{name}}.">
+  <div class="prose">
+    <h1>Campaigns</h1>
+    <p data-error role="alert" hidden></p>
+    <p data-signed-out hidden>
+      <a data-sign-in href={SIGN_IN_PAGES.signIn}>Sign in</a> to run a campaign or join one.
+    </p>
+    <section data-invite hidden>
+      <h2 data-invite-name></h2>
+      <p><st-button data-join variant="primary">Join this campaign</st-button></p>
+    </section>
+    <div data-signed-in hidden>
+      <p data-none hidden>You aren’t in a campaign yet.</p>
+      <ul data-list></ul>
+      <form data-start>
+        <label for="campaign-name">Name</label>
+        <input id="campaign-name" name="name" maxlength="80" required autocomplete="off" />
+        <st-button type="submit" variant="primary">Start a campaign</st-button>
+      </form>
+    </div>
+    <st-link-dialog
+      data-link
+      site="{{name}}"
+      keeps="Your account and everything that happens in play."
+      returns="your account here stays"
+    ></st-link-dialog>
+  </div>
+</Base>
+
+<script>
+  import 'kithtown/ui/button'
+  import 'kithtown/kith/ui/link-dialog'
+  import type { LinkChoice, StLinkDialog } from 'kithtown/kith/ui/link-dialog'
+  import type { KithStart } from 'kithtown/kith/worker'
+  import { call, part, signedIn, wordsOf } from '../../lib/api'
+
+  type Listed = { id: string; name: string; role: 'gm' | 'player' }
+
+  const API = '/api/campaigns/'
+  const dialog = part<StLinkDialog>('link')
+  const form = part<HTMLFormElement>('start')
+  const invite = new URLSearchParams(location.search).get('join')
+
+  const say = (error: unknown) => {
+    const line = part('error')
+    line.textContent = wordsOf(error)
+    line.hidden = false
+  }
+  const open = (id: string) => location.assign(`/campaigns/${id}/`)
+
+  async function draw() {
+    if (!(await signedIn())) return
+    const { campaigns } = await call<{ campaigns: Listed[] }>(API)
+    part('list').replaceChildren(
+      ...campaigns.map(({ id, name, role }) => {
+        const link = document.createElement('a')
+        link.href = `/campaigns/${id}/`
+        link.textContent = name
+        const row = document.createElement('li')
+        row.append(link, role === 'gm' ? ' (you run it)' : '')
+        return row
+      })
+    )
+    part('none').hidden = campaigns.length > 0
+    part('signed-in').hidden = false
+    if (invite !== null) await invited(invite)
+  }
+
+  async function invited(code: string) {
+    const to = `${API}join/${encodeURIComponent(code)}/`
+    const { name } = await call<{ name: string }>(to)
+    part('invite-name').textContent = name
+    part('invite').hidden = false
+    part('join').addEventListener('click', () =>
+      call<{ id: string }>(to, 'POST').then(({ id }) => open(id), say)
+    )
+  }
+
+  /** One id for each press, so an answer that got lost is asked for again, not made twice. */
+  let id = crypto.randomUUID()
+
+  async function start(kithCampaignId: string | null) {
+    const name = String(new FormData(form).get('name') ?? '')
+    const made = await call<{ id: string }>(API, 'POST', {
+      id,
+      name,
+      ...(kithCampaignId === null ? {} : { kithCampaignId })
+    })
+    id = crypto.randomUUID()
+    open(made.id)
+  }
+
+  /** What Kith.town says before one starts, on the dialog. */
+  async function look(): Promise<KithStart> {
+    const said = await call<KithStart>(`${API}start/`)
+    dialog.linked = said.linked
+    dialog.away = said.away
+    dialog.tables = said.tables
+    return said
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    look()
+      .then(said => {
+        if (said.linked && !said.away && said.tables.length === 0) return start(null)
+        dialog.error = undefined
+        dialog.open = true
+        return undefined
+      })
+      .catch(say)
+  })
+  const asked = async (work: () => Promise<unknown>) => {
+    dialog.busy = true
+    dialog.error = undefined
+    try {
+      await work()
+    } catch (error) {
+      dialog.error = wordsOf(error)
+    } finally {
+      dialog.busy = false
+    }
+  }
+  dialog.addEventListener('st-retry', () => void asked(look))
+  dialog.addEventListener('st-link', event => {
+    const { campaignId } = (event as CustomEvent<LinkChoice>).detail
+    void asked(async () => {
+      if (!dialog.linked) await call(`${API}start/`, 'POST')
+      await start(campaignId)
+    })
+  })
+
+  draw().catch(say)
+</script>
+
+<style>
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem 1rem;
+  }
+  label {
+    flex-basis: 100%;
+    font-weight: 600;
+  }
+  input {
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--st-line-strong);
+    border-radius: var(--st-radius);
+    background: var(--st-raised);
+    color: var(--st-ink);
+    font: inherit;
+  }
+</style>

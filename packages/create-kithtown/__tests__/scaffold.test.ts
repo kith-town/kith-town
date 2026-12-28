@@ -29,7 +29,10 @@ afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function site(rulesRepo?: string): {
+function site(
+  rulesRepo?: string,
+  kith?: boolean
+): {
   dir: string
   files: string[]
   read: (path: string) => string
@@ -40,7 +43,8 @@ function site(rulesRepo?: string): {
     name: 'Moves Town',
     domain: 'moves.town',
     kithtownVersion: VERSION,
-    rulesRepo
+    rulesRepo,
+    kith
   })
   return { dir, files, read: path => readFileSync(join(dir, path), 'utf8') }
 }
@@ -122,6 +126,10 @@ describe('parseArgs', () => {
     expect('options' in parsed && parsed.options.rulesRepo).toBe('moves-rules')
     expect('error' in parseArgs(['moves.town', '--rules-repo', '../x y'], '1')).toBe(true)
   })
+  test('--kith takes no value', () => {
+    const parsed = parseArgs(['--kith', 'moves.town'], '1')
+    expect('options' in parsed && parsed.options).toMatchObject({ dir: 'moves.town', kith: true })
+  })
   test('a folder that is no domain needs --domain', () => {
     expect(parseArgs(['site'], '1')).toEqual({ error: expect.stringContaining('--domain') })
   })
@@ -195,8 +203,10 @@ describe('scaffold', () => {
     const packed = Bun.spawnSync(['bun', 'pm', 'pack', '--dry-run'], {
       cwd: root
     }).stdout.toString()
-    const files = [...new Bun.Glob('template/**/*').scanSync({ cwd: root, dot: true })]
-    expect(files.length).toBeGreaterThan(50)
+    const files = ['template/**/*', 'template-kith/**/*'].flatMap(glob => [
+      ...new Bun.Glob(glob).scanSync({ cwd: root, dot: true })
+    ])
+    expect(files.length).toBeGreaterThan(65)
     expect(files.filter(file => !packed.includes(` ${file}\n`))).toEqual([])
   })
 
@@ -258,6 +268,34 @@ describe('scaffold', () => {
     )
     const sql = kit.match(/export const SIGN_IN_SQL = `([^`]*)`/)?.[1]
     expect(site().read(join('apps', 'web', 'migrations', '0001_sign_in.sql'))).toBe(sql ?? '')
+  })
+
+  test('with --kith, the site keeps its campaigns on Kith.town', () => {
+    const { files, read } = site(undefined, true)
+    const web = (...path: string[]): string => join('apps', 'web', ...path)
+    for (const file of files) expect(read(file)).not.toMatch(/\{\{[#/a-zA-Z]+\}\}/)
+    expect(new Set(files).size).toBe(files.length)
+    // Kith.town's binding to the site, and the site's to it.
+    expect(read(web('src', 'worker', 'index.ts'))).toContain('export class KithSite')
+    expect(read(web('cloudflare.config.ts'))).toContain("props: { site: 'moves-town' }")
+    expect(read(web('src', 'lib', 'kith.ts'))).toContain("SITE_ID = 'moves-town'")
+    // The addresses Kith.town knows every site by.
+    for (const page of [['auth', '[...path].ts'], ['campaigns', '[id].ts'], ['account.astro']])
+      expect(files).toContain(web('src', 'pages', ...page))
+    // The kit's tables, whole.
+    const worker = (...path: string[]): string =>
+      readFileSync(join(import.meta.dir, '..', '..', 'worker', 'src', ...path), 'utf8')
+    const [, sql = '?'] =
+      worker('kith', 'tables.ts').match(/KITH_CAMPAIGNS_SQL = `([\s\S]*?)`\n/) ?? []
+    const kit = sql.replaceAll('\\`', '`').trim()
+    expect(kit.length).toBeGreaterThan(1000)
+    expect(read(web('migrations', '0002_campaigns.sql'))).toContain(kit)
+  })
+
+  test('without --kith, nothing in the site reaches Kith.town', () => {
+    const { files, read } = site()
+    for (const file of files.filter(one => /\.(ts|astro)$/.test(one)))
+      expect(read(file)).not.toMatch(/kithtown\/kith|kith\.town/)
   })
 
   test('the gates cover build, Biome, typecheck, the reference, the rules-text guard and tests, and pre-push runs them', () => {

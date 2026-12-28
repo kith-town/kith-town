@@ -39,9 +39,33 @@ On Kith.town (`apps/kith`):
 
 On the site, whose addresses are `/auth/hand-off/`, `/campaigns/…` and `/account/`:
 
-1. Sign in with Kith: `handOff` in its sign-in configuration (`kithtown/worker/auth`).
+`bun create kithtown <domain> --kith` writes all of this for a new site, over the smallest tables a
+campaign can have. A site that exists already adds:
+
+1. Sign in with Kith: `handOff` in its sign-in configuration (`kithtown/worker/auth`), and
+   `HAND_OFF_TIE_SQL` in a migration.
 2. The `KITH` binding.
-3. A `KithSite` class that implements the kit's `KithSite`: `account`, `campaign`, `link`,
-   `characters` and `stopped`.
-4. A `KeptCampaigns`: how it stores its linked campaigns. `linkOnKith`, `changeOnKith` and
-   `checkKithCopies` do the rest, and `kithPicks` and `pickOnKith` start a campaign.
+3. `KITH_CAMPAIGNS_SQL` in a migration: the kit's own tables for what Kith keeps, the same on every
+   site.
+4. A `CampaignSite`: the site's own campaigns, in a dozen short functions (read one, find one, make
+   one, write Kith's copy into one, hand one over, hide one, who plays whom). `kithCampaigns(site)`
+   does the rest, and every route goes through it.
+5. A `KithSite` entrypoint. `kithCampaigns(site).calls(props, accountPage)` answers `account`,
+   `campaign`, `link` and `characters`; `stopped` is the site's, as its rooms are.
+6. `kithCampaigns(site).check()` once a night.
+7. The pages, from `kithtown/kith/ui`: `<st-link-dialog>` before a campaign is started,
+   `<st-kith-tab>` on one, and `<st-hand-over>` for its GM.
+
+## What is the same everywhere
+
+- **Starting one** (`start`, then `link`): the GM links their account once, and may pick a campaign
+  they run on Kith already. None starts while Kith is away.
+- **Changing one** (`change`): on Kith first, and on the site by the copy it answers with. Kith away,
+  nothing changes.
+- **Handing one over** (`handOver`): its GM picks one of its players, and plays in it from then on.
+- **An account that is deleted** (`giveUp`): each campaign it runs goes to the first player who can
+  take it.
+- **A Discord channel** (`CampaignSite.channels`) is one campaign's: the first to have it keeps it,
+  and another Kith gives it to goes without until it is free.
+- **A Discord role** is one campaign's too. Kith refuses one another campaign has; two campaigns may
+  share a server.

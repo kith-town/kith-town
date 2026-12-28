@@ -15,6 +15,7 @@
     "dist",
     "!dist/**/*.map",
     "template",
+    "template-kith",
     "README.md"
   ],
   "module": "./dist/index.js",

@@ -1,0 +1,56 @@
+---
+/**
+ * The site's own sign-in, create-account and reset pages, for a Kith.town account: the kit's
+ * `<st-sign-in>`. Email and password go to Kith.town from this site's Worker (`/auth/relay/`),
+ * never from the page; Discord and Google pass through Kith.town and come straight back.
+ */
+import 'kithtown/kith/ui/sign-in.css'
+import Base from '../layouts/Base.astro'
+import { SIGN_IN_PAGES } from '../lib/kith'
+
+interface Props {
+  view: 'sign-in' | 'sign-up' | 'reset'
+  title: string
+}
+const { view, title } = Astro.props
+const through = (provider: 'discord' | 'google') => `/auth/hand-off/?from=kith&sign-in=${provider}`
+const paths = JSON.stringify({
+  passwordSignIn: '/auth/relay/sign-in/',
+  signUp: '/auth/relay/sign-up/',
+  forgotPassword: '/auth/relay/forgot/',
+  resetPassword: '/auth/relay/reset/',
+  discord: through('discord'),
+  google: through('google')
+})
+---
+<Base title={title} description="Your Kith.town account, for {{name}} and every Kith.town site." noindex>
+  <st-sign-in
+    data-kith-sign-in
+    data-paths={paths}
+    view={view}
+    methods="email google discord"
+    site="{{name}}"
+    account="Kith.town"
+    sign-in-href={SIGN_IN_PAGES.signIn}
+    sign-up-href={SIGN_IN_PAGES.signUp}
+  ></st-sign-in>
+</Base>
+
+<script>
+  import 'kithtown/kith/ui/sign-in'
+  import type { StSignIn } from 'kithtown/kith/ui/sign-in'
+  import { SITE_HOST } from '../lib/kith'
+
+  // Before the first draw: the element waits a frame before drawing its form.
+  for (const el of document.querySelectorAll<StSignIn>('[data-kith-sign-in]')) {
+    if (location.hostname === SITE_HOST) {
+      el.paths = JSON.parse(el.dataset['paths'] ?? '{}')
+    } else {
+      // A local build has no Kith.town to ask: Discord's own round trip only.
+      el.view = 'sign-in'
+      el.methods = 'discord'
+      el.account = undefined
+      el.paths = { discord: '/auth/sign-in/' }
+    }
+  }
+</script>

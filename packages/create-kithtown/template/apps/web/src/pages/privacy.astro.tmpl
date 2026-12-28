@@ -1,16 +1,23 @@
 ---
 // /privacy: what {{name}} handles, then the sections every Kith Framework family
 // site says the same way (kithtown's privacyBasics). Keep "What it handles" true
-// to the site: add what it saves here as the site grows, and
-// switch signIn to KITH_ACCOUNT (kithtown/kith/core) once it signs in through Kith.town.
+// to the site: add what it saves here as the site grows.
 import { privacyBasics } from 'kithtown/core/privacy'
+{{#kith}}
+import { KITH_ACCOUNT } from 'kithtown/kith/core'
+{{/kith}}
 import Base from '../layouts/Base.astro'
 
 // The shared email section is for a site that holds email addresses; this one says its own below.
 const basics = privacyBasics({
   site: '{{name}}',
   contact: 'privacy@{{domain}}',
+{{#kith}}
+  signIn: KITH_ACCOUNT
+{{/kith}}
+{{#noKith}}
   signIn: 'own'
+{{/noKith}}
 }).filter(({ id }) => id !== 'email')
 ---
 <Base title="Privacy" description="What {{name}} handles about you, and what it never does.">
@@ -24,9 +31,18 @@ const basics = privacyBasics({
       most. If a page breaks, your browser sends what went wrong, never what you wrote.
     </p>
     <p>
+{{#kith}}
+      You can read everything without signing in, and then it sets no cookies. If you sign in with
+      your Kith.town account, it keeps your name and picture, your Discord id if you have one, the
+      campaigns you are in, and one cookie that keeps you signed in. Kith.town keeps your campaigns
+      too, and who is in them. This site never keeps your email address, and sends you no email.
+      You can <a href="/account/">download or delete your account</a>.
+{{/kith}}
+{{#noKith}}
       You can read everything without signing in, and then it sets no cookies. If you sign in with
       Discord, it keeps your Discord id, name and picture, and one cookie that keeps you signed in. It
       never asks for your email address, and sends you no email. You can <a href="/auth/export-account/">download your account</a>.
+{{/noKith}}
     </p>
     {
       basics.map(section => (

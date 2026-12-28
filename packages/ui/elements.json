@@ -1196,6 +1196,62 @@
     "events": []
   },
   {
+    "module": "kith/hand-over",
+    "name": "HandOver",
+    "tag": "st-hand-over",
+    "wrappers": ["react"],
+    "types": {
+      "kith/hand-over": ["HandOverPlayer"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "open",
+        "type": "boolean"
+      },
+      {
+        "name": "campaign",
+        "type": "string"
+      },
+      {
+        "name": "gm",
+        "type": "string"
+      },
+      {
+        "name": "players",
+        "type": "readonly HandOverPlayer[]"
+      },
+      {
+        "name": "goes",
+        "type": "string"
+      },
+      {
+        "name": "stays",
+        "type": "string"
+      },
+      {
+        "name": "busy",
+        "type": "boolean"
+      },
+      {
+        "name": "error",
+        "type": "string"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStHandOver",
+        "event": "st-hand-over",
+        "type": "CustomEvent<HandOverPlayer>"
+      },
+      {
+        "name": "onStCancel",
+        "event": "st-cancel",
+        "type": "CustomEvent<null>"
+      }
+    ]
+  },
+  {
     "module": "kith/link-dialog",
     "name": "LinkDialog",
     "tag": "st-link-dialog",

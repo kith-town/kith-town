@@ -6,6 +6,7 @@ Start a new game site on [the Kith Framework](https://dev.kith.town):
 bun create kithtown moves.town
 bun create kithtown my-site --domain moves.town --name "Moves Town"
 bun create kithtown moves.town --rules-repo moves-rules
+bun create kithtown moves.town --kith
 ```
 
 It writes a Bun workspace on `kithtown`, pinned to the same version as this package, laid out as Duality.town and SalvageUnion.io are:
@@ -27,5 +28,7 @@ In them:
 The folder's name is the domain unless `--domain` says otherwise, and the display name is the domain unless `--name` does. It refuses a folder that already holds anything.
 
 `--rules-repo` names the private repo that holds the game's rules text, checked out beside the site: the site gets `bun run rules:find` and `rules:extract` (the `kithtown rules` CLI), a gitignored `rules/` folder, and an `AGENTS.md` section on finding and citing a rule.
+
+`--kith` keeps the site's accounts and campaigns on [Kith.town](https://kith.town), the way its game sites do ([`docs/GAME-SITES.md`](https://github.com/kith-town/kith-town/blob/main/docs/GAME-SITES.md)): sign-in through it on the site's own pages, campaigns to start, join, leave, delete and hand to another GM, the `KithSite` entrypoint it calls, a nightly check, and tests over a fake Kith.town. Without it, nothing in the site calls Kith.town.
 
 MIT. Part of [the Kith Framework](https://dev.kith.town).

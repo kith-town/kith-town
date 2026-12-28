@@ -21,6 +21,7 @@ import { slotChange } from './slot-change.ts'
 import { PLACEHOLDER_LOCATION, placeholderLocation, slotId } from './materialise.ts'
 import { isGameTime, nextEvening, startsLike, type Cadenced } from './recurrence.ts'
 import { startsOf, type Rezoned } from './starts.ts'
+import { roleTaken } from '../circles/discord-ids.ts'
 import { HOME_CIRCLE } from '../circles/index.ts'
 
 /**
@@ -118,6 +119,19 @@ export function validate(
   }
 }
 
+/** Refuses a Discord role that another campaign has. */
+async function roleIsFree(
+  env: Env,
+  roleId: string | null | undefined,
+  campaignId?: string
+): Promise<void> {
+  const other = roleId ? await roleTaken(env, roleId, campaignId) : undefined
+  if (other !== undefined)
+    throw new InvalidCampaign(
+      `That role is ${other}’s, and each campaign needs its own. Pick another, or take it off ${other} first.`
+    )
+}
+
 export async function createCampaign(
   env: Env,
   input: CampaignInput,
@@ -140,6 +154,7 @@ export async function createCampaign(
   // Ids are Kith-wide, so the table holding the name may be another circle's,
   // or hidden: say only that the name is taken.
   if (existing) throw new InvalidCampaign('that name is taken; give the campaign another one')
+  await roleIsFree(env, input.discordRoleId)
 
   const d = db(env)
   await d.batch([
@@ -188,6 +203,8 @@ export async function updateCampaign(
   validate(input, { ...(before as unknown as Partial<CampaignInput>), ...input })
 
   const changes = columns(input)
+  if (changes.discordRoleId !== before.discordRoleId)
+    await roleIsFree(env, changes.discordRoleId, id)
   const zoneWas =
     changes.timezone === undefined ? undefined : await zoneLeft(env, before, changes.timezone)
   const zone = await campaignZone(env, { ...before, ...changes } as typeof before)

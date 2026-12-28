@@ -123,6 +123,13 @@ describe('observability', () => {
     expect(observabilityProblems(root, bare)).toEqual([])
   })
 
+  test('codeOf reads past a script that closes itself', () => {
+    const root = tree({
+      'a.astro': '<head><script is:inline set:html={first()} /></head>\n<script>\nh()\n</script>\n'
+    })
+    expect(codeOf(root, 'a.astro')).toBe('h();\n')
+  })
+
   test('codeOf drops comments, reads an .astro file by its scripts, and is null when absent', () => {
     const root = tree({
       'a.ts': '/* f() */ g()\n',

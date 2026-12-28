@@ -91,3 +91,26 @@ export async function claimedElsewhere(
   ])
   return wanted.find(id => taken.has(id))
 }
+
+/**
+ * The name of another campaign that has role `roleId`, ended ones too: two campaigns may share a
+ * Discord server, never a role (Jrvs, 2026-12-28). A role says who is in a campaign, so a shared one
+ * would put each campaign's players in the other. An ended campaign's is free once taken off it.
+ */
+export async function roleTaken(
+  env: Env,
+  roleId: string,
+  campaignId?: string
+): Promise<string | undefined> {
+  const other = await db(env)
+    .select({ name: schema.campaigns.name })
+    .from(schema.campaigns)
+    .where(
+      and(
+        eq(schema.campaigns.discordRoleId, roleId),
+        campaignId === undefined ? undefined : ne(schema.campaigns.id, campaignId)
+      )
+    )
+    .get()
+  return other?.name
+}
