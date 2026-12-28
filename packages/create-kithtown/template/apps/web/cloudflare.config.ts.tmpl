@@ -3,7 +3,12 @@
  * pre-rendered, so the script (src/worker/index.ts) runs only for what no file
  * answers. The Astro build reads this and writes what `cf deploy --prebuilt` ships.
  */
+{{#kith}}
+import { bindings, type ConfigContext, defineConfig, triggers } from 'cf/config'
+{{/kith}}
+{{#noKith}}
 import { bindings, type ConfigContext, defineConfig } from 'cf/config'
+{{/noKith}}
 import { DATABASE } from './database.ts'
 
 /** The modes: a deploy's `production`, and `development` for this computer (`astro dev`). */
@@ -26,6 +31,10 @@ export default defineConfig(({ mode }: ConfigContext) => {
       // Logs, traces, and Issues, the error tracker. The `workers` gate
       // (gates.config.ts) holds both Workers to the same settings.
       observability: { enabled: true, traces: { enabled: true }, issues: { enabled: true } },
+{{#kith}}
+      // The nightly check of the campaigns Kith.town keeps (src/worker/index.ts `scheduled`).
+      triggers: [triggers.scheduled({ schedule: '0 7 * * *' })],
+{{/kith}}
       // What the code reads of these is `SiteEnv` (src/worker/auth.ts).
       env: {
         ASSETS: bindings.assets(),
@@ -38,6 +47,19 @@ export default defineConfig(({ mode }: ConfigContext) => {
           namespace: '{{rateLimitId}}',
           simple: { limit: 30, period: 60 }
         }),
+{{#kith}}
+        // Kith.town's gateway, where campaigns are kept; it knows this site by `site`. A local
+        // build has none, and its campaigns are its own.
+        ...(mode === 'development'
+          ? {}
+          : {
+              KITH: bindings.worker({
+                worker: 'kith',
+                exportName: 'KithGateway',
+                props: { site: '{{worker}}' }
+              })
+            }),
+{{/kith}}
         // Secrets, both optional: the Discord application's OAuth client. Without them
         // /auth/sign-in/ answers 503. The live Worker's are set by hand and a deploy keeps
         // them; here they are read from apps/web/.dev.vars, and only for `development`,

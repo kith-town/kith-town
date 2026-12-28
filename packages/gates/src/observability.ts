@@ -54,7 +54,9 @@ export function codeOf(root: string, path: string): string | null {
   const { Transpiler } = bun()
   if (path.endsWith('.astro')) {
     const ts = new Transpiler({ loader: 'ts' })
-    return [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+    // One that closes itself (`<script set:html={…} />`) holds none, and runs to no later `</script>`.
+    const paired = text.replace(/<script\b[^>]*\/>/g, '')
+    return [...paired.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
       .filter(([, attrs]) => {
         const type = (attrs ?? '').match(/\btype\s*=\s*["']?([^"'\s>]+)/i)?.[1]?.toLowerCase()
         return type === undefined || type === 'module' || type === 'text/javascript'

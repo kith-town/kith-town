@@ -1,0 +1,137 @@
+---
+/**
+ * One campaign, at `/campaigns/<id>/` (`./[id].ts`): who is in it, its Kith.town side
+ * (`<st-kith-tab>`), and for its GM the invite and handing it to another GM (`<st-hand-over>`).
+ */
+import Base from '../../layouts/Base.astro'
+import { SIGN_IN_PAGES } from '../../lib/kith'
+---
+<Base title="Campaign" description="A campaign on {{name}}." noindex>
+  <div class="prose">
+    <p><a href="/campaigns/">Campaigns</a></p>
+    <p data-error role="alert" hidden></p>
+    <p data-signed-out hidden><a data-sign-in href={SIGN_IN_PAGES.signIn}>Sign in</a> to see this campaign.</p>
+    <div data-campaign hidden>
+      <h1 data-name></h1>
+      <h2>Players</h2>
+      <p data-none hidden>Nobody has joined yet.</p>
+      <ul data-players></ul>
+      <p data-invite hidden>Send players this link to join: <a data-invite-link></a></p>
+      <h2>Kith.town</h2>
+      <st-kith-tab data-kith></st-kith-tab>
+      <p class="actions">
+        <st-button data-hand-over hidden>Hand over the campaign</st-button>
+        <st-button data-leave></st-button>
+      </p>
+    </div>
+    <st-hand-over
+      data-dialog
+      goes="The campaign, its players and its invite."
+    ></st-hand-over>
+  </div>
+</Base>
+
+<script>
+  import 'kithtown/ui/button'
+  import 'kithtown/kith/ui/hand-over'
+  import 'kithtown/kith/ui/tab'
+  import type { HandOverPlayer, StHandOver } from 'kithtown/kith/ui/hand-over'
+  import { type KithSide, KithSideReader } from 'kithtown/kith/ui/side'
+  import type { StKithTab } from 'kithtown/kith/ui/tab'
+  import { confirmDialog } from 'kithtown/ui/confirm'
+  import { call, part, signedIn, wordsOf } from '../../lib/api'
+
+  type Campaign = {
+    name: string
+    runs: boolean
+    players: HandOverPlayer[]
+    waiting: string[]
+    invite?: string
+  }
+
+  const id = location.pathname.split('/').filter(Boolean).at(-1) ?? ''
+  const API = `/api/campaigns/${id}/`
+  const dialog = part<StHandOver>('dialog')
+  const tab = part<StKithTab>('kith')
+  let now: Campaign | undefined
+
+  const say = (error: unknown) => {
+    const line = part('error')
+    line.textContent = wordsOf(error)
+    line.hidden = false
+  }
+
+  async function draw() {
+    now = await call<Campaign>(API)
+    const { name, runs, players, waiting, invite } = now
+    document.title = `${name} · {{name}}`
+    part('name').textContent = name
+    const names = [...players.map(one => one.name), ...waiting]
+    part('players').replaceChildren(
+      ...names.map(one => {
+        const row = document.createElement('li')
+        row.textContent = one
+        return row
+      })
+    )
+    part('none').hidden = names.length > 0
+    part('invite').hidden = invite === undefined
+    const link = part<HTMLAnchorElement>('invite-link')
+    link.href = `/campaigns/?join=${encodeURIComponent(invite ?? '')}`
+    link.textContent = link.href
+    part('hand-over').hidden = !runs
+    part('leave').textContent = runs ? 'Delete the campaign' : 'Leave the campaign'
+    dialog.campaign = name
+    dialog.players = players
+    tab.runs = runs
+    tab.reader ??= new KithSideReader({
+      read: () => call<KithSide>(`${API}kith/`),
+      answer: (sessionId, intent) => call<KithSide>(`${API}kith/`, 'PUT', { sessionId, intent })
+    })
+    part('campaign').hidden = false
+  }
+
+  part('hand-over').addEventListener('click', () => {
+    dialog.error = undefined
+    dialog.open = true
+  })
+  dialog.addEventListener('st-hand-over', async event => {
+    const { accountId } = (event as CustomEvent<HandOverPlayer>).detail
+    dialog.busy = true
+    dialog.error = undefined
+    try {
+      await call(`${API}gm/`, 'PUT', { accountId })
+      dialog.open = false
+      await draw()
+    } catch (error) {
+      if (dialog.open) dialog.error = wordsOf(error)
+      else say(error)
+    } finally {
+      dialog.busy = false
+    }
+  })
+  part('leave').addEventListener('click', async () => {
+    const runs = now?.runs === true
+    const sure = await confirmDialog({
+      heading: runs ? 'Delete this campaign?' : 'Leave this campaign?',
+      message: runs
+        ? 'It goes from Kith.town too, for everybody in it. This can’t be undone.'
+        : 'You need its invite to come back.',
+      confirmLabel: runs ? 'Delete it' : 'Leave it',
+      danger: true
+    })
+    if (sure) call(API, 'DELETE').then(() => location.assign('/campaigns/'), say)
+  })
+
+  signedIn()
+    .then(is => (is ? draw() : undefined))
+    .catch(say)
+</script>
+
+<style>
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+</style>

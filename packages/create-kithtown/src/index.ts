@@ -10,8 +10,11 @@
  * - `{{key}}` is replaced by the value `placeholders()` gives it. An unknown key is an error,
  *   so a typo never ships;
  * - lines between `{{#section}}` and `{{/section}}` lines are kept only when the site has
- *   that section (`rules`: a private rules repo; `noRules`: none), and the marker lines go
- *   either way.
+ *   that section (`rules`: a private rules repo; `noRules`: none; `kith`: its campaigns are kept
+ *   on Kith.town; `noKith`: they are not), and the marker lines go either way.
+ *
+ * A site kept on Kith.town also gets `template-kith/`, whose files are added to `template/`'s or
+ * take their place.
  *
  * Node >= 20 APIs only: `bun create` runs it under Bun, `npm create` under Node.
  */
@@ -33,11 +36,16 @@ export interface SiteOptions {
    * site. Given, the site gets `rules:find` and `rules:extract` and a gitignored `rules/`.
    */
   readonly rulesRepo?: string | undefined
+  /** Whether it signs in through Kith.town and keeps its campaigns there, as Kith.town's game sites do. */
+  readonly kith?: boolean | undefined
 }
 
 /** The optional parts a template file may mark, by name. */
 export function sections(options: SiteOptions): ReadonlySet<string> {
-  return new Set([options.rulesRepo === undefined ? 'noRules' : 'rules'])
+  return new Set([
+    options.rulesRepo === undefined ? 'noRules' : 'rules',
+    options.kith ? 'kith' : 'noKith'
+  ])
 }
 
 /** A domain as the CLI accepts it: lowercase labels joined by dots, no scheme or path. */
@@ -108,7 +116,7 @@ export function fill(
   file = 'template',
   kept: ReadonlySet<string> = new Set()
 ): string {
-  const known = new Set(['rules', 'noRules'])
+  const known = new Set(['rules', 'noRules', 'kith', 'noKith'])
   const sectioned = text.replace(
     /^\{\{#([a-zA-Z]+)\}\}\n([\s\S]*?)^\{\{\/\1\}\}\n/gm,
     (_match, name: string, body: string) => {
@@ -140,6 +148,17 @@ function isText(bytes: Buffer): boolean {
 }
 
 /**
+ * The template's files for these options, by where each lands: `template-kith/`, beside
+ * `templateDir`, is laid over it for a site on Kith.town.
+ */
+function templateFiles(templateDir: string, kith: boolean): Map<string, string> {
+  const files = new Map<string, string>()
+  for (const root of [templateDir, ...(kith ? [`${templateDir}-kith`] : [])])
+    for (const file of listFiles(root)) files.set(outputPath(file), join(root, file))
+  return files
+}
+
+/**
  * Writes the site from `templateDir` into `options.dir` and returns the paths it wrote,
  * relative to it. Refuses a folder that already holds anything.
  */
@@ -151,9 +170,8 @@ export function scaffold(templateDir: string, options: SiteOptions): string[] {
   const values = placeholders(options)
   const kept = sections(options)
   const written: string[] = []
-  for (const file of listFiles(templateDir)) {
-    const out = outputPath(file)
-    const bytes = readFileSync(join(templateDir, file))
+  for (const [out, file] of templateFiles(resolve(templateDir), options.kith === true)) {
+    const bytes = readFileSync(file)
     const content = isText(bytes) ? fill(bytes.toString('utf8'), values, file, kept) : bytes
     mkdirSync(dirname(join(target, out)), { recursive: true })
     writeFileSync(join(target, out), content)
@@ -176,10 +194,15 @@ export function parseArgs(
 ): { readonly options: SiteOptions } | { readonly error: string } {
   const positional: string[] = []
   const flags: Record<string, string> = {}
+  let kith = false
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? ''
     if (!arg.startsWith('--')) {
       positional.push(arg)
+      continue
+    }
+    if (arg === '--kith') {
+      kith = true
       continue
     }
     const [key = '', inline] = arg.slice(2).split('=', 2)
@@ -214,7 +237,8 @@ export function parseArgs(
       name,
       domain,
       kithtownVersion,
-      ...(rulesRepo === undefined ? {} : { rulesRepo })
+      ...(rulesRepo === undefined ? {} : { rulesRepo }),
+      ...(kith ? { kith } : {})
     }
   }
 }

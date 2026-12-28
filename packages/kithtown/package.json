@@ -846,6 +846,18 @@
         "default": "./dist/ui/react/menu.js"
       }
     },
+    "./kith/ui/hand-over": {
+      "import": {
+        "types": "./dist/ui/kith/hand-over.d.ts",
+        "default": "./dist/ui/kith/hand-over.js"
+      }
+    },
+    "./kith/ui/react/hand-over": {
+      "import": {
+        "types": "./dist/ui/kith/react/hand-over.d.ts",
+        "default": "./dist/ui/kith/react/hand-over.js"
+      }
+    },
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * `bun create kithtown <folder> [--name <display name>] [--domain <domain>] [--rules-repo <repo>]`
+ * `bun create kithtown <folder> [--name <display name>] [--domain <domain>] [--rules-repo <repo>] [--kith]`
  *
  * The folder's name is the domain unless --domain says otherwise, and the display name is
- * the domain unless --name says otherwise.
+ * the domain unless --name says otherwise. --kith keeps its accounts and campaigns on Kith.town.
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

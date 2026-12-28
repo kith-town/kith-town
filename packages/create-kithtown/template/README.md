@@ -3,6 +3,9 @@
 A tabletop game site built on [the Kith Framework](https://dev.kith.town), at https://{{domain}}.
 
 - `apps/web`: the site: Astro pages, and the `{{worker}}` Cloudflare Worker with sign-in on D1.
+{{#kith}}
+  Its campaigns are kept on Kith.town.
+{{/kith}}
 - `apps/discord-bot`: the Discord bot, `/rule` and `/roll`, on its own Worker (`{{worker}}-discord-bot`).
 - `packages/reference`: the game's data as JSON, its schemas and its licence, which both apps read.
 - `tools`: what a deploy does (`workers-builds.ts`).
@@ -30,6 +33,18 @@ One Discord application serves sign-in and the bot. Until it is set up, sign-in 
 2. For sign-in, list `https://{{domain}}/auth/callback/` as a redirect, run `bunx cf workers secrets update DISCORD_CLIENT_ID --worker {{worker}} --type secret_text` and the same for `DISCORD_CLIENT_SECRET`, each value piped in on stdin with no spaces or line end around it, and link to `/auth/sign-in/`.
 3. Register the slash commands with `bun --filter discord-bot register`, with `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` set, or have each deploy do it (the `bot` job in `deploy.yml` says how).
 
+{{#kith}}
+## Join Kith.town
+
+Accounts and campaigns are kept on Kith.town, the same way on every game site ([how](https://github.com/kith-town/kith-town/blob/main/docs/GAME-SITES.md)). The site's half is written: sign-in (`src/worker/auth.ts`), its campaigns (`src/worker/kith.ts`, `src/worker/campaigns.ts`) and Kith.town's calls to it (`KithSite` in `src/worker/index.ts`).
+
+1. Add this site to Kith.town as `{{worker}}`: an entry in its `apps/kith/src/game-sites.ts`, with its binding. Until then nobody can sign in with a Kith.town account.
+2. Deploy this site first, then Kith.town: Kith.town's binding needs `KithSite` to be there.
+3. As the site grows, answer who plays which character in `characters` (`src/worker/kith.ts`), and add `channels` there once the bot posts a campaign's news.
+
+A local build signs in with Discord, and its campaigns are its own.
+
+{{/kith}}
 ## Develop
 
 ```bash

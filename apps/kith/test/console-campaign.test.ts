@@ -208,6 +208,19 @@ describe('editing one', () => {
     expect(await refusal(edit({ recurrenceAnchor: null }))).toBeDefined()
   })
 
+  it('refuses a role another campaign has, an ended one included, until it is taken off', async () => {
+    await addCampaign('coast', { name: 'The Coast', discordRoleId: 'role-2', state: 'CONCLUDED' })
+    expect(await refusal(edit({ discordRoleId: 'role-2' }))).toContain('That role is The Coast’s')
+    expect((await campaign())?.discordRoleId).toBe('role-1')
+    // Its own again, and the server they share, are nobody else's business.
+    expect(await refusal(edit({ discordRoleId: 'role-1', quorum: 4 }))).toBeUndefined()
+    expect(await refusal(edit({ discordRoleId: null }, 'coast'))).toBeUndefined()
+    expect(await refusal(edit({ discordRoleId: 'role-2' }))).toBeUndefined()
+    expect(await refusal(create({ ...valid, name: 'New', discordRoleId: 'role-2' }))).toContain(
+      'Age of Umbra’s'
+    )
+  })
+
   it('says so plainly about a campaign that does not exist', async () => {
     expect(await refusal(edit({ quorum: 4 }, 'nope'))).toContain('no campaign')
   })

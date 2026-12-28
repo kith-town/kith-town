@@ -89,6 +89,8 @@ export type KithChange =
       readonly ok: false
       readonly why: 'away' | 'unsure' | 'refused' | 'gone'
       readonly message: string
+      /** Kith's own code for its no (`forbidden`, `conflict`, …), with `refused`. */
+      readonly code?: string
     }
 
 /**
@@ -109,7 +111,7 @@ export async function askKithChange(
     if (!(error instanceof KithError)) return AWAY
     if (error.status >= 500) return UNSURE
     if (error.code === 'not_found') return GONE
-    return { ok: false, why: 'refused', message: error.message }
+    return { ok: false, why: 'refused', message: error.message, code: error.code }
   }
 }
 

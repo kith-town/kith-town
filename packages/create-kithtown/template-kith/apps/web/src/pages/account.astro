@@ -1,0 +1,70 @@
+---
+/** /account/: download or delete what {{name}} keeps. Kith.town's Account page links here. */
+import { kithAccountSettings } from 'kithtown/kith/core'
+import Base from '../layouts/Base.astro'
+import { SIGN_IN_PAGES } from '../lib/kith'
+
+// What Kith.town owns for this account: sign-ins, email and notifications, set there once.
+const kith = kithAccountSettings('{{name}}')
+---
+<Base title="Your account" description="Download or delete your {{name}} account." noindex>
+  <div class="prose">
+    <h1>Your account</h1>
+    <p data-error role="alert" hidden></p>
+    <p data-signed-out hidden><a data-sign-in href={SIGN_IN_PAGES.signIn}>Sign in</a> to see your account.</p>
+    <div data-signed-in hidden>
+      <h2>{kith.heading}</h2>
+      <p>{kith.body}</p>
+      <p><a href={kith.href}>{kith.label}</a></p>
+      <h2>Your data</h2>
+      <p><a href="/auth/export-account/" download>Download my data</a></p>
+      <p>
+        Deleting your account deletes it here only. A campaign you run goes to the player who has
+        been in it longest, or is deleted if it has none.
+      </p>
+      <p class="actions">
+        <st-button data-sign-out>Sign out</st-button>
+        <st-button data-delete variant="danger">Delete my account</st-button>
+      </p>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import 'kithtown/ui/button'
+  import { confirmDialog } from 'kithtown/ui/confirm'
+  import { call, part, signedIn, wordsOf } from '../lib/api'
+
+  const say = (error: unknown) => {
+    const line = part('error')
+    line.textContent = wordsOf(error)
+    line.hidden = false
+  }
+  const then = (path: string) =>
+    call(path, 'POST').then(() => location.assign('/'), say)
+
+  part('sign-out').addEventListener('click', () => void then('/auth/sign-out/'))
+  part('delete').addEventListener('click', async () => {
+    const sure = await confirmDialog({
+      heading: 'Delete your {{name}} account?',
+      message: 'This can’t be undone. Your Kith.town account stays.',
+      confirmLabel: 'Delete it',
+      danger: true
+    })
+    if (sure) await then('/auth/delete-account/')
+  })
+
+  signedIn()
+    .then(is => {
+      part('signed-in').hidden = !is
+    })
+    .catch(say)
+</script>
+
+<style>
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+</style>
