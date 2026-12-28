@@ -303,8 +303,11 @@ test('a campaign opens on its Overview with its plan in, and is there at once on
   release()
   await expect(inside).toHaveAttribute('aria-busy', 'false')
   const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
+  // The address and the tab change first: the page left stays up until the new one is drawn.
+  const drawn = (tab: string) => expect(inside.locator('> h2')).toHaveText(tab)
   await tabs.getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
+  await drawn('Settings')
   await expect(inside).toHaveAttribute('aria-busy', 'false')
   // Every frame from here on: a page read before is never drawn waiting.
   await page.evaluate(`
@@ -317,6 +320,7 @@ test('a campaign opens on its Overview with its plan in, and is there at once on
   `)
   await tabs.getByRole('link', { name: 'Overview' }).click()
   await expect(page).toHaveURL(/\/lantern-road$/)
+  await drawn('Overview')
   await page.waitForTimeout(300)
   expect(await page.evaluate('window.blank')).toBe(0)
 })
