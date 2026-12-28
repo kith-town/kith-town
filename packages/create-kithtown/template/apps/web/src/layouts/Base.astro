@@ -3,11 +3,13 @@
 // with the footer at its foot, in the flow, and a long one pushes it below.
 // Never fix the footer or give a page a height of its own.
 import 'kithtown/ui/focus.css'
+import 'kithtown/ui/page-change.css'
 import 'kithtown/ui/themes/sage.css'
 import '../styles/global.css'
 import { speculationRulesScript } from 'kithtown/astro/head-tags'
 import Footer from 'kithtown/ui/astro/footer'
 import Page from 'kithtown/ui/astro/page'
+import { PAGE_CHANGE_STYLE } from 'kithtown/ui/page-change'
 import { firstLoadHeadScript } from 'kithtown/worker/errors/browser'
 
 interface Props {
@@ -29,8 +31,11 @@ const sections = [
   { href: '/build/', label: 'Builder', here: top === 'build' },
   { href: '/campaigns/', label: 'Campaigns', here: top === 'campaigns' }
 ]
-/* A hovered link to a reference page is drawn before the click. The app halves run signed in, and sign-in answers each request it gets: never speculated. */
-const speculation = speculationRulesScript({ exclude: ['/build/*', '/campaigns/*', '/auth/*'] })
+/* A hovered link to a reference page is drawn before the click. The app halves run signed in, so they are only fetched ahead; sign-in answers each request it gets: never speculated. */
+const speculation = speculationRulesScript({
+  exclude: ['/auth/*', '/api/*'],
+  prefetchOnly: ['/build/*', '/campaigns/*']
+})
 const footerLinks = [
   { href: '/rules/', label: 'Rules' },
   { href: '/license/', label: 'License' },
@@ -44,6 +49,7 @@ const footerLinks = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {/* Ahead of the page's own files: one a deploy is still bringing reloads the page. */}
     <script is:inline set:html={firstLoadHeadScript()} />
+    <style is:inline set:html={PAGE_CHANGE_STYLE} />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
@@ -60,7 +66,7 @@ const footerLinks = [
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <Page>
-      <header slot="header" class="site-header">
+      <header slot="header" class="site-header" data-st-bar>
         <a class="lockup" href="/">{{name}}</a>
         <nav aria-label="Sections">
           {sections.map(({ href, label, here }) => (

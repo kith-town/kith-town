@@ -18,6 +18,7 @@ export const ENTRIES: string[] = [
   'src/held.ts',
   'src/kith/ssr.ts',
   'src/react/held.ts',
+  'src/page-change.ts',
   'src/roving.ts',
   'src/caret.ts',
   'src/say.ts',

@@ -63,6 +63,11 @@ export interface SpeculationOptions {
    * (`document.prerendering`).
    */
   readonly prerender?: boolean
+  /**
+   * Same-site paths fetched ahead but never drawn before the click, as URL patterns: an app's
+   * pages, whose document is the same for everybody but whose script signs in and starts work.
+   */
+  readonly prefetchOnly?: readonly string[]
 }
 
 /**
@@ -70,15 +75,21 @@ export interface SpeculationOptions {
  * and prerendered, as the reader reaches for it, so the click lands on a page already drawn.
  */
 export function speculationRules(options: SpeculationOptions = {}): Record<string, unknown> {
-  const where = {
-    and: [
-      { href_matches: '/*' },
-      ...(options.exclude ?? []).map(href_matches => ({ not: { href_matches } }))
-    ]
-  }
   // `moderate`: on hover, or a press on touch screens.
-  const rule = [{ source: 'document', where, eagerness: 'moderate' }]
-  return options.prerender === false ? { prefetch: rule } : { prerender: rule, prefetch: rule }
+  const ahead = (not: readonly string[]) => [
+    {
+      source: 'document',
+      where: {
+        and: [{ href_matches: '/*' }, ...not.map(href_matches => ({ not: { href_matches } }))]
+      },
+      eagerness: 'moderate'
+    }
+  ]
+  const never = options.exclude ?? []
+  const prefetch = ahead(never)
+  return options.prerender === false
+    ? { prefetch }
+    : { prerender: ahead([...never, ...(options.prefetchOnly ?? [])]), prefetch }
 }
 
 /**

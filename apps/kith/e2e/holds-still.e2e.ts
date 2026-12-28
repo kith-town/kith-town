@@ -303,8 +303,11 @@ test('a campaign opens on its Overview with its plan in, and is there at once on
   release()
   await expect(inside).toHaveAttribute('aria-busy', 'false')
   const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
+  // The address and the tab change first: the page left stays up until the new one is drawn.
+  const drawn = (tab: string) => expect(inside.locator('> h2')).toHaveText(tab)
   await tabs.getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
+  await drawn('Settings')
   await expect(inside).toHaveAttribute('aria-busy', 'false')
   // Every frame from here on: a page read before is never drawn waiting.
   await page.evaluate(`
@@ -317,6 +320,7 @@ test('a campaign opens on its Overview with its plan in, and is there at once on
   `)
   await tabs.getByRole('link', { name: 'Overview' }).click()
   await expect(page).toHaveURL(/\/lantern-road$/)
+  await drawn('Overview')
   await page.waitForTimeout(300)
   expect(await page.evaluate('window.blank')).toBe(0)
 })
@@ -617,3 +621,26 @@ for (const [path, held, answers = AT_HOME] of [
     await expect(page.locator('st-ghost')).toHaveCount(0)
     expect(await places(...parts)).toEqual(before)
   })
+
+test('the page left is held over the next one, then let go', async ({ page }) => {
+  const release = await answer(page, {
+    '/api/v1/session': SIGNED_IN,
+    '/api/v1/agenda': { asOf: 0, rows: [] }
+  })
+  // In words: this workspace's types have no DOM.
+  await page.addInitScript(`
+    window.holds = []
+    new MutationObserver(() => holds.push(document.documentElement.hasAttribute('data-page-held')))
+      .observe(document, { subtree: true, attributeFilter: ['data-page-held'] })
+  `)
+  await page.goto('/about')
+  await page.locator('h1').waitFor()
+  await page.locator('.site-header a[href="/agenda"]').click()
+  release()
+  await expect(page.locator('main [data-waiting="held"]')).toHaveCount(0)
+  await expect.poll(() => page.evaluate('holds')).toEqual([true, false])
+  // The bar is drawn on its own for that; its menu still opens over the page.
+  await page.locator('st-account-menu.account-menu').click()
+  await page.locator('.account-menu a[href="/account"]').click()
+  await expect(page).toHaveURL(/\/account$/)
+})

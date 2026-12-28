@@ -49,6 +49,7 @@ an Astro site installs `@lit-labs/ssr` too.
 | `kithtown/ui/translated` | a React page that keeps working while the browser translates it: `survivesTranslation()`, once, before the first render |
 | `kithtown/ui/say` | `say(text)`: one polite status line a page |
 | `kithtown/ui/held` | `hold(tell)`: a page's parts land together, four seconds at most. `kithtown/ui/held.css` draws it, with `<st-ghost>`s in the room held; in React `useHeldWhile(waiting)` from `kithtown/ui/react/held` |
+| `kithtown/ui/page-change` | one page to the next with nothing blank between: `changePage(update, waits)` round an app's own page change, `ARRIVAL_SCRIPT` and `pageDrawn(waits)` for an app opened from another document. `kithtown/ui/page-change.css` draws it, and with `PAGE_CHANGE_STYLE` inline in each head is all a static site needs; the site's bar wears `data-st-bar` |
 | `kithtown/ui/stepper` | `Stepper`: a number with − and + that follows each press at once, whatever its saves are doing |
 | `kithtown/ui/roving` | `roving(row, items)`: one Tab stop for a row of buttons, arrows, Home and End inside it |
 | `kithtown/ui/stuck` | `makeRoom(bar, edge)`: scroll-padding as tall as a stuck bar, so it never covers what has the focus; `showTop(list)`: back to the top of a list that changed out of sight |

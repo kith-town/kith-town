@@ -282,6 +282,9 @@ img {
   min-height: 52px;
   background: var(--bar);
   border-bottom: 1px solid var(--deep);
+  /* Its menu opens over all the page has (`data-st-bar`, @kithtown/ui/page-change.css). */
+  position: relative;
+  z-index: 40;
 }
 .wordmark {
   display: inline-flex;

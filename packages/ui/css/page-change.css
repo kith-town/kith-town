@@ -1,0 +1,56 @@
+/*
+ * @kithtown/ui going from one page to the next, between two documents or inside
+ * an app (`@kithtown/ui/page-change`). The page left lies over the new one and
+ * fades off it quickly. The new one stands still and whole beneath, so nothing
+ * dims, and no title is drawn through another for long. While the document
+ * wears `data-page-held` the page left stays put: the new one is still coming.
+ *
+ * The site's bar wears `data-st-bar`. It changes at once, over both, and takes
+ * presses while the page is held; the page under the held one takes none. That
+ * makes the bar a stacking context: one whose menus hang over the page needs a
+ * place above the page's own layers (`position: relative` and a `z-index`).
+ *
+ * A document asks for it with PAGE_CHANGE_STYLE in its head, inline: this file can
+ * arrive too late for that. With less motion asked for, none does.
+ */
+[data-st-bar] {
+  view-transition-name: st-bar;
+}
+:root[data-page-held] body {
+  pointer-events: none;
+}
+:root[data-page-held] [data-st-bar] {
+  pointer-events: auto;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: 80ms;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(root) {
+  z-index: 1;
+  animation: st-page-leaves 80ms ease-out both;
+}
+:root[data-page-held]::view-transition-old(root) {
+  animation-play-state: paused;
+}
+::view-transition-group(st-bar),
+::view-transition-new(st-bar) {
+  animation: none;
+}
+::view-transition-old(st-bar) {
+  display: none;
+}
+@keyframes st-page-leaves {
+  to {
+    opacity: 0;
+  }
+}

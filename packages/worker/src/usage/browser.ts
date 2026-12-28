@@ -49,13 +49,15 @@ function countView(
 /**
  * Count this page now, then every later view: a single-page app's
  * `history.pushState` and back or forward, and Astro's `astro:page-load`.
- * The same path twice in a row is one view. Returns a function that stops.
+ * The same path twice in a row is one view. A page the browser drew ahead of a
+ * click counts once it is opened. Returns a function that stops.
  */
 export function countViews(options: CountOptions = {}): () => void {
   let last: string | null = null
   let stopped = false
+  const document = globalThis.document as (Document & { prerendering?: boolean }) | undefined
   const view = (): void => {
-    if (stopped) return
+    if (stopped || document?.prerendering) return
     const path = globalThis.location?.pathname ?? '/'
     if (path === last) return
     last = path
@@ -70,13 +72,15 @@ export function countViews(options: CountOptions = {}): () => void {
   }
   if (history !== undefined && push !== undefined) history.pushState = wrapped
   globalThis.addEventListener?.('popstate', view)
-  globalThis.document?.addEventListener('astro:page-load', view)
+  document?.addEventListener('astro:page-load', view)
+  document?.addEventListener('prerenderingchange', view)
   return () => {
     stopped = true
     // Only our own wrapper is taken off: one installed after it stays.
     if (history !== undefined && push !== undefined && history.pushState === wrapped)
       history.pushState = push
     globalThis.removeEventListener?.('popstate', view)
-    globalThis.document?.removeEventListener('astro:page-load', view)
+    document?.removeEventListener('astro:page-load', view)
+    document?.removeEventListener('prerenderingchange', view)
   }
 }
