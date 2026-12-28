@@ -1,8 +1,10 @@
 # create-kithtown
 
-## 8.1.0
+## 8.2.0
 
-No changes in this release.
+### Minor Changes
+
+- [#600](https://github.com/kith-town/kith-town/pull/600) [`70c66b1`](https://github.com/kith-town/kith-town/commit/70c66b10b5778fcb65d2f320da24d82fe37a3972) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site joins Kith.town one way. `kithCampaigns(site)` in `kithtown/kith/worker` keeps a site's campaigns there: it starts, links, changes, hands over, hides and lets go of one, takes Kith.town's copies, binds its Discord channel, answers the `KithSite` calls and checks them nightly, over the tables of `KITH_CAMPAIGNS_SQL`. A site brings a `CampaignSite`, what is its own. `<st-hand-over>` (`kithtown/kith/ui/hand-over`) lets a GM hand a campaign to one of its players. `bun create kithtown <domain> --kith` writes a site that is connected already. The `observability` gate reads past an Astro `<script />` that closes itself.
 
 ## 6.0.0
 

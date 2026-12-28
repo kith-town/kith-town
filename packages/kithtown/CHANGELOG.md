@@ -1,5 +1,19 @@
 # kithtown
 
+## 8.2.0
+
+### Minor Changes
+
+- [#600](https://github.com/kith-town/kith-town/pull/600) [`70c66b1`](https://github.com/kith-town/kith-town/commit/70c66b10b5778fcb65d2f320da24d82fe37a3972) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site joins Kith.town one way. `kithCampaigns(site)` in `kithtown/kith/worker` keeps a site's campaigns there: it starts, links, changes, hands over, hides and lets go of one, takes Kith.town's copies, binds its Discord channel, answers the `KithSite` calls and checks them nightly, over the tables of `KITH_CAMPAIGNS_SQL`. A site brings a `CampaignSite`, what is its own. `<st-hand-over>` (`kithtown/kith/ui/hand-over`) lets a GM hand a campaign to one of its players. `bun create kithtown <domain> --kith` writes a site that is connected already. The `observability` gate reads past an Astro `<script />` that closes itself.
+
+- [#601](https://github.com/kith-town/kith-town/pull/601) [`cc0030b`](https://github.com/kith-town/kith-town/commit/cc0030be5d1981fe67bac8d1f84277235d18c4a7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - One page to the next with nothing blank between them: `kithtown/ui/page-change.css` fades the page left off the new one, and `kithtown/ui/page-change` holds it until an app's page is whole. Speculation rules take `prefetchOnly`, for an app's pages: fetched ahead, never drawn before the click. A page drawn ahead of a click counts as a view only once it is opened.
+
+### Patch Changes
+
+- [#602](https://github.com/kith-town/kith-town/pull/602) [`5379202`](https://github.com/kith-town/kith-town/commit/537920273bebb040c476ab6900f4fc105216942f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The `observability` gate reads an `.astro` page's scripts in one pass, whatever case their tags are in.
+
+- [#603](https://github.com/kith-town/kith-town/pull/603) [`98f6781`](https://github.com/kith-town/kith-town/commit/98f6781a181fc0b6d87a847ccd86e80882403553) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithCampaigns` no longer says a campaign is handed over while the site still has its old GM, and gives a campaign its Discord channel back if another took it while it was hidden.
+
 ## 8.1.0
 
 ### Minor Changes
