@@ -75,6 +75,7 @@ export function Header({
   return (
     <header
       className={over ? 'site-header over' : 'site-header'}
+      data-st-bar
       data-st-mode={over || coal ? 'dark' : undefined}
     >
       <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'} aria-label="Kith.town">

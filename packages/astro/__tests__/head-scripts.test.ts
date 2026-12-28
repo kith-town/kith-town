@@ -33,6 +33,22 @@ describe('speculationRules', () => {
     expect(speculationRules({ exclude: ['/app/*'] })).toEqual({ prerender: rule, prefetch: rule })
   })
 
+  test('an app’s pages are fetched ahead and never drawn', () => {
+    const rules = (not: string[]) => [
+      {
+        source: 'document',
+        where: {
+          and: [{ href_matches: '/*' }, ...not.map(href_matches => ({ not: { href_matches } }))]
+        },
+        eagerness: 'moderate'
+      }
+    ]
+    expect(speculationRules({ exclude: ['/auth/*'], prefetchOnly: ['/build/*'] })).toEqual({
+      prerender: rules(['/auth/*', '/build/*']),
+      prefetch: rules(['/auth/*'])
+    })
+  })
+
   test('only prefetches without prerender', () => {
     expect(speculationRules({ prerender: false })).toEqual({
       prefetch: [

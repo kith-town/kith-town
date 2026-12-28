@@ -62,7 +62,7 @@ What it does:
 
 ## Page heads
 
-`kithtown/astro/head-tags` writes the parts of a page's head that need care; the title, description, canonical and Open Graph tags are the site's own layout's. `componentEmbedScript(json)` adds the card Discord draws when the page's link is pasted, built with `kithtown/bot/components`. `breadcrumbList(site, crumbs)` is the page's trail as schema.org data, every address absolute. `speculationRulesScript({ exclude, prerender })` writes the browser-native rules that prefetch and prerender a same-site link as the reader reaches for it (`speculationRules` is the same as data). Exclude any path that runs signed in or is an app's shell. Every script is escaped so no value can close it.
+`kithtown/astro/head-tags` writes the parts of a page's head that need care; the title, description, canonical and Open Graph tags are the site's own layout's. `componentEmbedScript(json)` adds the card Discord draws when the page's link is pasted, built with `kithtown/bot/components`. `breadcrumbList(site, crumbs)` is the page's trail as schema.org data, every address absolute. `speculationRulesScript({ exclude, prefetchOnly, prerender })` writes the browser-native rules that prefetch and prerender a same-site link as the reader reaches for it (`speculationRules` is the same as data). An app's pages, whose script signs in, go in `prefetchOnly`: fetched ahead, never drawn before the click. Exclude any path that starts work when it is asked for (`/auth/*`, `/api/*`). Every script is escaped so no value can close it.
 
 ```astro
 ---

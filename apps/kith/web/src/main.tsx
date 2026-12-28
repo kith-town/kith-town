@@ -9,14 +9,17 @@ import { survivesTranslation } from '@kithtown/ui/translated'
 import { clearWithOtherTabs } from './drafts.ts'
 import { keepUnsent } from './in-turn.ts'
 import { router } from './router.tsx'
+import { smoothly } from './smoothly.ts'
 import '@kithtown/ui/themes/lantern.css'
 import '@kithtown/ui/how-to.css'
 import '@kithtown/ui/held.css'
+import '@kithtown/ui/page-change.css'
 import './fonts.css'
 import './styles.css'
 
 clearWithOtherTabs()
 survivesTranslation()
+smoothly(router)
 
 // A change can show on any page, so whatever was read before it is read again when next opened.
 // What is on screen is the change's own to read again. This runs before a change's own handlers:

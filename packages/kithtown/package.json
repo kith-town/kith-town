@@ -310,6 +310,12 @@
         "default": "./dist/ui/held.js"
       }
     },
+    "./ui/page-change": {
+      "import": {
+        "types": "./dist/ui/page-change.d.ts",
+        "default": "./dist/ui/page-change.js"
+      }
+    },
     "./ui/react/held": {
       "import": {
         "types": "./dist/ui/react/held.d.ts",
@@ -611,6 +617,7 @@
     "./ui/held.css": "./files/ui/css/held.css",
     "./ui/frame.css": "./files/ui/css/frame.css",
     "./ui/page.css": "./files/ui/css/page.css",
+    "./ui/page-change.css": "./files/ui/css/page-change.css",
     "./ui/how-to.css": "./files/ui/css/how-to.css",
     "./ui/sheet": {
       "import": {
