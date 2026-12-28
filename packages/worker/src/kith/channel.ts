@@ -8,8 +8,10 @@ const TRY_AGAIN_MS = 3_600_000
 /**
  * Bind Kith's `channel` to campaign `id`, or let go of it when Kith has none. Each channel Kith
  * gives is bound once, so one let go here stays so until Kith's changes: the old one is then let go
- * at once, so two campaigns may swap. One bound by hand stays as it is. A channel is its first campaign's: another Kith gives
- * it to goes without, and is tried again hourly. Best effort: a campaign plays on without one.
+ * at once, so two campaigns may swap. One bound by hand stays as it is. A channel is its first
+ * campaign's: another Kith gives it to goes without, and is tried again hourly. A hidden campaign
+ * may lose its to another, and is tried again once it shows. Best effort: a campaign plays on
+ * without one.
  */
 export async function keepChannel(
   { sql, channels }: Pick<CampaignSite, 'sql' | 'channels'>,
@@ -46,6 +48,12 @@ export async function keepChannel(
         channelId,
         id,
         row.kith_campaign_id
+      )
+      await sql.run(
+        `update kith_campaigns set channel_id = null where channel_id = ? and id <> ?
+           and kith_campaign_id in (select kith_campaign_id from kith_away)`,
+        channelId,
+        id
       )
       return
     }

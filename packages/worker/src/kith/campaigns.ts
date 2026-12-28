@@ -114,6 +114,11 @@ const NOT_IN_IT: NotChangedOnKith = {
   status: 409,
   message: 'They aren’t in this campaign any more, so they can’t be handed it.'
 }
+const NOT_HERE_YET: NotChangedOnKith = {
+  why: 'unsure',
+  status: 503,
+  message: 'Kith.town has handed it over, but it isn’t here yet. Reload in a minute.'
+}
 const UNKNOWN_TO_KITH: NotChangedOnKith = {
   why: 'refused',
   status: 409,
@@ -232,7 +237,13 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
       return person === null ? null : { change: 'hand-over', person }
     })
     if (unknown) return UNKNOWN_TO_KITH
-    if (answer === 'done') return null
+    if (answer === 'done') {
+      // Kith has done it, though writing its copy here may have been cut short: once more, then
+      // the nightly check or its next copy does it.
+      if ((await site.read(id))?.gm !== accountId) return null
+      await self.settle(id).catch(() => undefined)
+      return (await site.read(id))?.gm === accountId ? NOT_HERE_YET : null
+    }
     if (answer !== 'alone') return answer
     // Made on Kith for its old GM and never linked: that one goes, and its new GM's is made.
     await dropAsked(id, viewer)

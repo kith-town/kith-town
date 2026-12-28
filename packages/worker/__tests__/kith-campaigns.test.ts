@@ -313,6 +313,30 @@ describe('Kith’s channel', () => {
     ])
   })
 
+  it('comes back to a campaign that lost it while hidden', async () => {
+    const { calls, add, sql, own } = site()
+    await add('g1')
+    await add('g2')
+    await calls.campaign(copyOf({ channel: CHANNEL }))
+    await calls.campaign(copyOf({ number: 11, channel: CHANNEL, shown: false }))
+    // The site lets a hidden campaign's channel be taken.
+    await sql.run('delete from channels')
+    await calls.campaign(
+      copyOf({
+        campaignId: 'c2',
+        siteCampaignId: 'g2',
+        link: 'l2',
+        invite: 'code2',
+        channel: CHANNEL
+      })
+    )
+    expect(await sql.all('select id from channels')).toEqual([{ id: 'row-g2' }])
+    await sql.run('delete from channels')
+    await calls.campaign(copyOf({ number: 12, channel: CHANNEL }))
+    await kithCampaigns(own).settle('row-g1')
+    expect(await sql.all('select id from channels')).toEqual([{ id: 'row-g1' }])
+  })
+
   it('stays unbound once let go here, until Kith’s changes', async () => {
     const { calls, add, sql } = site()
     await add('g1')
@@ -420,6 +444,19 @@ describe('handing a campaign over', () => {
     expect(did).toEqual([])
     // Theirs no more.
     expect(await campaigns.handOver(id, who, 'player')).toMatchObject({ status: 403 })
+  })
+
+  it('is not said to be done while the site still has the old GM', async () => {
+    const { campaigns, own, add } = site()
+    const id = await add('g1', 'gm', ['player'])
+    await campaigns.link(id)
+    const { keep } = own
+    let fails = 2
+    own.keep = (...args) => (fails-- > 0 ? Promise.reject(new Error('cut short')) : keep(...args))
+    expect(await quiet(() => campaigns.handOver(id, who, 'player'))).toMatchObject({ status: 503 })
+    // Its copy is held, so the next look at it finishes it.
+    await campaigns.settle(id)
+    expect((await own.read(id))?.gm).toBe('player')
   })
 
   it('changes nothing while Kith is away, or for somebody Kith can’t name', async () => {
