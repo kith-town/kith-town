@@ -43,17 +43,17 @@ export interface CampaignToKeep {
 }
 
 /**
- * Where a site keeps which Discord channel is which campaign's. A channel is one campaign's: the
- * first to have it keeps it, on every site.
+ * Where a site keeps which Discord channels its campaigns have. Campaigns may share a channel, on
+ * every site, so it is kept by channel and campaign, never by channel alone.
  */
 export interface SiteChannels {
-  /** The key of the campaign that has it, `other` when something else does, or null when it is free. */
-  holder(channelId: string): Promise<string | null>
+  /** Whether campaign `id` has it already, from Kith or bound by hand. */
+  has(id: string, channelId: string): Promise<boolean>
   /** The channel campaign `id` has from Kith, not the one its GM bound by hand. */
   ofKith(id: string): Promise<string | null>
-  /** Bind it to `id` as Kith's. False where it can't be just now; never one something else has. */
+  /** Bind it to `id` as Kith's, beside any other campaign that has it. False where it can't be just now. */
   bind(id: string, channel: NonNullable<CampaignCopy['channel']>): Promise<boolean>
-  /** Let go of Kith's channel for `id`; one bound by hand stays. */
+  /** Let go of Kith's channel for `id` alone; one bound by hand stays. */
   unbind(id: string, channelId: string): Promise<void>
 }
 

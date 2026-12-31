@@ -8,10 +8,8 @@ const TRY_AGAIN_MS = 3_600_000
 /**
  * Bind Kith's `channel` to campaign `id`, or let go of it when Kith has none. Each channel Kith
  * gives is bound once, so one let go here stays so until Kith's changes: the old one is then let go
- * at once, so two campaigns may swap. One bound by hand stays as it is. A channel is its first
- * campaign's: another Kith gives it to goes without, and is tried again hourly. A hidden campaign
- * may lose its to another, and is tried again once it shows. Best effort: a campaign plays on
- * without one.
+ * at once. One bound by hand stays as it is. Campaigns may share a channel. One that can't be bound
+ * just now is tried again hourly. Best effort: a campaign plays on without one.
  */
 export async function keepChannel(
   { sql, channels }: Pick<CampaignSite, 'sql' | 'channels'>,
@@ -36,24 +34,18 @@ export async function keepChannel(
     const { channelId } = channel
     if (row.channel_id === channelId) return
     if (was !== null && was !== channelId) await channels.unbind(id, was)
-    const holder = await channels.holder(channelId)
+    // Its own already, bound by hand: it takes Kith's news too.
+    const has = await channels.has(id, channelId)
     const tried =
       row.channel_tried === channelId && now - (row.channel_tried_at ?? 0) < TRY_AGAIN_MS
-    if (holder !== id && tried) return
-    // Its own already, bound by hand: it takes Kith's news too.
-    if (holder === id || (holder === null && (await channels.bind(id, channel)))) {
+    if (!has && tried) return
+    if (has || (await channels.bind(id, channel))) {
       await sql.run(
         `update kith_campaigns set channel_id = ?, channel_tried = null, channel_tried_at = null
          where id = ? and kith_campaign_id = ?`,
         channelId,
         id,
         row.kith_campaign_id
-      )
-      await sql.run(
-        `update kith_campaigns set channel_id = null where channel_id = ? and id <> ?
-           and kith_campaign_id in (select kith_campaign_id from kith_away)`,
-        channelId,
-        id
       )
       return
     }
