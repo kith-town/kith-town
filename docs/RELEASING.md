@@ -61,9 +61,10 @@ ship without asking (Jrvs, 22 Dec 2026).
 - **`A page of staging's is broken`:** the `FAIL` lines above it say which and how. Fix it on main,
   or run `scripts/release.sh ship` again if GitHub's own run fell over.
 - **The live site is broken:** fix forward, or revert on main and ship the revert. Rolling back
-  has limits: migrations don't roll back, older Kith.town code makes calls the game sites no longer
-  answer, and older game-site code registers a Discord command we removed. Never go earlier than
-  Kith.town `9d6fcbf`, Duality.town `a3815e9` or SalvageUnion.io `1927739`.
+  has limits: migrations don't roll back, older Kith.town code reads a column that is gone
+  (`users.discord_id`, now `person_id`), and older game-site code reads campaign links from tables
+  nothing writes any more. Never go earlier than Kith.town `e836961`, Duality.town `5975545` or
+  SalvageUnion.io `90e50dc`.
 
 ## Traps
 
