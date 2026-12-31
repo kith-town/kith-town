@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -60,7 +59,7 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env)
-    .insert(usersToWrite)
+    .insert(schema.users)
     .values(
       [GM, ADA, BEA, OTHER_GM].map((id, i) => ({
         ...bothIds(id),
@@ -112,7 +111,7 @@ beforeEach(async () => {
       { sessionId: 'r1', userId: ADA, intent: 'out', attended: 0, note: 'elsewhere' }
     ])
   await env.DB.prepare(`UPDATE campaign_members SET joined_at = ${past - HOUR}`).run()
-  await env.DB.prepare(`UPDATE users SET dm_state = 'closed' WHERE discord_id = '${ADA}'`).run()
+  await env.DB.prepare(`UPDATE users SET dm_state = 'closed' WHERE person_id = '${ADA}'`).run()
 })
 
 describe('People', () => {

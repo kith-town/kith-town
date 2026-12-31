@@ -36,7 +36,7 @@ function click(customId: string, userId = '1001') {
 }
 
 async function userCount(discordId: string) {
-  const row = await env.DB.prepare('SELECT count(*) AS n FROM users WHERE discord_id = ?')
+  const row = await env.DB.prepare('SELECT count(*) AS n FROM users WHERE person_id = ?')
     .bind(discordId)
     .first<{ n: number }>()
   return row?.n ?? 0

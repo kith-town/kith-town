@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import type { DiscordId } from '../src/people.ts'
 import { personOfDiscord } from '../src/db/users.ts'
@@ -57,7 +56,7 @@ beforeEach(async () => {
   ).run()
   for (const id of ['owner-1', 'owner-2', 'gm-1', 'p-1']) {
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
   await db(env)
@@ -109,7 +108,7 @@ describe("a campaign's Party tab", () => {
       .insert(schema.campaignMembers)
       .values({ campaignId: 'hollowmere', userId: 'owner-2', role: 'gm', joinedAt: 1 })
     expect(await asks()).toBe('owner-2')
-    await env.DB.prepare("UPDATE users SET off_at = 1 WHERE discord_id = 'owner-2'").run()
+    await env.DB.prepare("UPDATE users SET off_at = 1 WHERE person_id = 'owner-2'").run()
     expect(await asks()).toBe('gm-1')
   })
 
@@ -123,7 +122,7 @@ describe("a campaign's Party tab", () => {
     }
     expect(await signedUp()).toEqual([])
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds('gone-1'), username: 'gone', feedToken: 'gone' })
     const claim = (userId: string, state: 'in' | 'waitlisted' | 'interested' | 'out') => ({
       targetType: 'campaign_forming' as const,
@@ -199,9 +198,9 @@ describe("a campaign's Party tab", () => {
     }
     await api('PUT', '/campaigns/hollowmere/members/p-1', owner, { role: 'gm' })
     // A GM whose account is off can't be asked, so they aren't somebody else.
-    await env.DB.prepare("UPDATE users SET off_at = 1 WHERE discord_id = 'p-1'").run()
+    await env.DB.prepare("UPDATE users SET off_at = 1 WHERE person_id = 'p-1'").run()
     expect((await api('PUT', gm, owner, { role: 'player' })).status).toBe(409)
-    await env.DB.prepare("UPDATE users SET off_at = NULL WHERE discord_id = 'p-1'").run()
+    await env.DB.prepare("UPDATE users SET off_at = NULL WHERE person_id = 'p-1'").run()
     const res = await api('PUT', gm, owner, { role: 'player' })
     expect(res.status).toBe(200)
     expect(ids((await res.json()) as Roster)).toEqual(['gm-1:player', 'p-1:gm'])

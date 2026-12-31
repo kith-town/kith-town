@@ -68,7 +68,7 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
   await env.DB.prepare(
-    "INSERT INTO users (discord_id, discord_user_id, username, global_name, feed_token) VALUES ('1001', '1001', 'ada', 'Ada', 'ft-1001')"
+    "INSERT INTO users (person_id, discord_user_id, username, global_name, feed_token) VALUES ('1001', '1001', 'ada', 'Ada', 'ft-1001')"
   ).run()
 })
 
@@ -164,7 +164,7 @@ describe('Sign in with Kith', () => {
     const discord = `${SESSION_COOKIE}=${await signedIn(env, '1001')}`
     expect((await send('/auth/delete-account/', discord)).status).toBe(409)
     expect(
-      await env.DB.prepare("SELECT count(*) AS n FROM users WHERE discord_id = '1001'").first<{
+      await env.DB.prepare("SELECT count(*) AS n FROM users WHERE person_id = '1001'").first<{
         n: number
       }>()
     ).toEqual({ n: 1 })

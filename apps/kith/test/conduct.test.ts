@@ -4,7 +4,7 @@ import { deleteUserData } from '../src/privacy/delete.ts'
 import { exportUserData } from '../src/privacy/export.ts'
 import type { PersonId } from '../src/people.ts'
 import migration from '../drizzle/0073_codes_of_conduct.sql?raw'
-import { as, caller, testEnv } from './helpers.ts'
+import { as, caller, onTodaysTables, testEnv } from './helpers.ts'
 import { resetSettings } from './reset-settings.ts'
 import { addCampaign, addMember, addPerson } from './rows.ts'
 
@@ -98,7 +98,7 @@ describe('codes of conduct', () => {
   })
 
   it('make the site-wide one the first circle’s GM’s', async () => {
-    const seed = migration.split('--> statement-breakpoint').at(-1)!
+    const seed = onTodaysTables(migration.split('--> statement-breakpoint').at(-1)!)
     await env.DB.prepare("UPDATE circles SET owner_user_id = ? WHERE id = 'kith'").bind(GM).run()
     await env.DB.prepare(seed).run()
     const { gms } = (await read('/homes/umbra/conduct', ADA)) as { gms: { body: string }[] }

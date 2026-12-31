@@ -202,9 +202,7 @@ it('is not brought back by a merge once taken off, and goes on a seat that never
   await put({ name: 'Wren', sheetUrl: SHEET })
   const third = '900000000000000005'
   await addMember('c', third)
-  await env.DB.prepare('UPDATE users SET discord_user_id = NULL WHERE discord_id = ?')
-    .bind(ME)
-    .run()
+  await env.DB.prepare('UPDATE users SET discord_user_id = NULL WHERE person_id = ?').bind(ME).run()
   await mergePeople(env, third as PersonId, ME as PersonId, discord(third))
   expect(await onRoster()).toMatchObject(WREN)
 })

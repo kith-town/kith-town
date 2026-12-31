@@ -165,7 +165,7 @@ describe('whose evenings on hold are, read for every circle at once', () => {
     await setSetting(env, SETTING_KEYS.adminUserId, '1003', 'c0')
     expect(await holds('1003')).toBe(1)
     expect(await holds(GM)).toBe(0)
-    await env.DB.prepare("UPDATE users SET off_at = 1 WHERE discord_id = '1003'").run()
+    await env.DB.prepare("UPDATE users SET off_at = 1 WHERE person_id = '1003'").run()
     expect(await holds(GM)).toBe(1)
   })
 })

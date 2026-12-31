@@ -11,7 +11,7 @@ import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
-import { as, caller, testEnv } from './helpers.ts'
+import { as, caller, onTodaysTables, testEnv } from './helpers.ts'
 import type { DiscordId } from '../src/people.ts'
 import { addMember, addPerson } from './rows.ts'
 import { emailInto } from './outbox.ts'
@@ -601,7 +601,7 @@ describe('the GM hears it by DM', () => {
     await call('POST', '/api/v1/homes/umbra/stop', await as('1003'), {})
     await env.DB.prepare('UPDATE stop_signs SET gm_user_id = NULL').run()
     const backfill = env.TEST_MIGRATIONS.find(m => m.name.startsWith('0065_'))!.queries[1]!
-    await env.DB.prepare(backfill).run()
+    await env.DB.prepare(onTodaysTables(backfill)).run()
     expect((await signs()).map(s => [s.userId, s.gmUserId]).sort()).toEqual([
       ['1001', '1003'],
       ['1003', null]

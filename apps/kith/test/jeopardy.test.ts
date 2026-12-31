@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -58,7 +57,7 @@ async function setQuorum(quorum: number | null) {
 async function roster(gm: string, players: string[]) {
   for (const id of [gm, ...players]) {
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `tok${id}` })
       .onConflictDoNothing()
   }
@@ -78,7 +77,7 @@ async function roster(gm: string, players: string[]) {
 async function saidIn(count: number) {
   for (let i = 0; i < count; i++) {
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds(`p${i}`), username: `p${i}`, feedToken: `t${i}` })
       .onConflictDoNothing()
     await db(env)
@@ -411,7 +410,7 @@ describe('the notice', () => {
 
   it('manages without a GM rather than inventing one', async () => {
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds('p-1'), username: 'p', feedToken: 't' })
     await db(env)
       .insert(schema.campaignMembers)

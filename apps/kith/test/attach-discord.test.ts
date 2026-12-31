@@ -143,7 +143,7 @@ describe('attaching Discord to an account born by email', () => {
     expect(await personOf(bea.cookie)).toBe(bea.person)
     expect(await ownerOf(circle)).toBe(bea.person)
     const rows = await env.DB.prepare(
-      'SELECT discord_id AS id, discord_user_id AS discord, global_name AS name FROM users'
+      'SELECT person_id AS id, discord_user_id AS discord, global_name AS name FROM users'
     ).all()
     expect(rows.results).toEqual([{ id: bea.person, discord: '1001', name: 'Ada' }])
     const session = await (await call('/api/v1/session', { cookie: bea.cookie })).json()
@@ -156,7 +156,7 @@ describe('attaching Discord to an account born by email', () => {
   it('can be DMed once attached, and the kit takes them to Delete permanently', async () => {
     const bea = await signUp()
     await callback(bea.cookie)
-    const row = await env.DB.prepare('SELECT dm_state AS dm FROM users WHERE discord_id = ?')
+    const row = await env.DB.prepare('SELECT dm_state AS dm FROM users WHERE person_id = ?')
       .bind(bea.person)
       .first<{ dm: string }>()
     expect(row?.dm).toBe('unknown')
@@ -261,7 +261,7 @@ describe('attaching Discord to an account born by email', () => {
     expect(await personOf(bea.cookie)).toBe(bea.person)
     expect(await signIns(bea.cookie)).toEqual({ attached: [], elsewhere: false })
     const row = await env.DB.prepare(
-      'SELECT discord_user_id AS discord, username, global_name AS name, dm_state AS dm FROM users WHERE discord_id = ?'
+      'SELECT discord_user_id AS discord, username, global_name AS name, dm_state AS dm FROM users WHERE person_id = ?'
     )
       .bind(bea.person)
       .first()
@@ -481,7 +481,7 @@ describe('attaching Discord to an account born by email', () => {
     await callback('', false)
     const bea = await signUp()
     const token = (
-      await env.DB.prepare('SELECT feed_token AS t FROM users WHERE discord_id = ?')
+      await env.DB.prepare('SELECT feed_token AS t FROM users WHERE person_id = ?')
         .bind(bea.person)
         .first<{ t: string }>()
     )?.t
@@ -517,7 +517,7 @@ describe('attaching Discord to an account born by email', () => {
       .bind(`email:message:s1:day-of:1:${bea.person}`)
       .run()
     // Email reminders, turned on as the email account: still on, merged.
-    await env.DB.prepare('UPDATE users SET email_reminders = 1 WHERE discord_id = ?')
+    await env.DB.prepare('UPDATE users SET email_reminders = 1 WHERE person_id = ?')
       .bind(bea.person)
       .run()
     const both = `${bea.cookie}; ${offerCookie}`
@@ -550,7 +550,7 @@ describe('attaching Discord to an account born by email', () => {
     expect(await ownerOf(mine)).toBe(bea.person)
     expect(await ownerOf(hers)).toBe(bea.person)
     const rows = await env.DB.prepare(
-      'SELECT discord_id AS id, discord_user_id AS discord, username, email_reminders AS reminders FROM users'
+      'SELECT person_id AS id, discord_user_id AS discord, username, email_reminders AS reminders FROM users'
     ).all()
     expect(rows.results).toEqual([
       { id: bea.person, discord: '1001', username: 'ada', reminders: 1 }
@@ -579,7 +579,7 @@ describe('attaching Discord to an account born by email', () => {
     const ada = await adaIs()
     await env.DB.batch([
       env.DB.prepare(
-        "UPDATE users SET bot_dms = 0, timezone = 'America/New_York' WHERE discord_id = ?"
+        "UPDATE users SET bot_dms = 0, timezone = 'America/New_York' WHERE person_id = ?"
       ).bind(ada),
       env.DB.prepare(
         "INSERT INTO publications (id, surface, kind, target_id, state) VALUES ('discord:message:server-request:' || ?1 || '.c2:ask:dm:' || ?1, 'discord', 'message', 'server-request:' || ?1 || '.c2', 'published')"
@@ -589,7 +589,7 @@ describe('attaching Discord to an account born by email', () => {
       ).bind(ada)
     ])
     const bea = await signUp()
-    await env.DB.prepare("UPDATE users SET email_timezone = 'Asia/Tokyo' WHERE discord_id = ?")
+    await env.DB.prepare("UPDATE users SET email_timezone = 'Asia/Tokyo' WHERE person_id = ?")
       .bind(bea.person)
       .run()
     const response = await callback(bea.cookie)
@@ -631,7 +631,7 @@ describe('attaching Discord to an account born by email', () => {
   it('attaches one a game site named, to an account that never opened Kith', async () => {
     await ensureUser(env, '1001')
     const bea = await signUp()
-    await env.DB.prepare('DELETE FROM users WHERE discord_id = ?').bind(bea.person).run()
+    await env.DB.prepare('DELETE FROM users WHERE person_id = ?').bind(bea.person).run()
     expect((await callback(bea.cookie)).headers.get('location')).toBe('/account?attached=discord')
     expect(await personOf(bea.cookie)).toBe(await adaIs())
   })

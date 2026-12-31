@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { signedIn as kitSession } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -53,7 +52,7 @@ async function get(path: string, signedIn = true) {
 async function seed() {
   await addCampaign('umbra')
   await db(env)
-    .insert(usersToWrite)
+    .insert(schema.users)
     .values([
       { ...bothIds('1001'), username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
       { ...bothIds('b'), username: 'bo', globalName: 'Bo', feedToken: 't-b' }

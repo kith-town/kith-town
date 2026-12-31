@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
@@ -88,7 +87,7 @@ beforeEach(async () => {
 
   const people = ['gm-1', 'p-1', 'p-2', 'stranger']
   await db(env)
-    .insert(usersToWrite)
+    .insert(schema.users)
     .values(
       people.map(id => ({
         ...bothIds(id),
@@ -174,7 +173,7 @@ describe('an evening on hold', () => {
 
   it('waits on the first GM only, the one the DM goes to and who may answer it', async () => {
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds('gm-2'), username: 'ugm-2', feedToken: 'tokgm-2' })
     await db(env)
       .insert(schema.campaignMembers)
@@ -1079,7 +1078,7 @@ describe('the agenda', () => {
 
 describe('a player whose account was deleted', () => {
   const off = (userId: string, at: number | null) =>
-    env.DB.prepare('UPDATE users SET off_at = ? WHERE discord_id = ?').bind(at, userId).run()
+    env.DB.prepare('UPDATE users SET off_at = ? WHERE person_id = ?').bind(at, userId).run()
 
   it('is said to the GM while they still have their seat, and to nobody else', async () => {
     const gm = await db(env)

@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
@@ -110,7 +109,7 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.horizonSessions, 3, FIRST_CIRCLE_ID)
   for (const id of ['gm-1', 'p-1', 'x-1']) {
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
 })

@@ -232,7 +232,7 @@ describe('its number', () => {
       'signup given up': sql("UPDATE signups SET state = 'out'"),
       invite: () => resetInvite(env, 'mine', GM),
       'new invite': () => resetInvite(env, 'mine', GM),
-      'their name': sql(`UPDATE users SET global_name = 'Bobo' WHERE discord_id = '${PLAYER}'`),
+      'their name': sql(`UPDATE users SET global_name = 'Bobo' WHERE person_id = '${PLAYER}'`),
       'their account': sql(
         `UPDATE sign_in_accounts SET discord_id = NULL, linked_discord_id = '${PLAYER}'`
       ),
@@ -465,7 +465,7 @@ describe('what is easy to lose', () => {
   it('keeps its GM while their account is off, for when they are back', async () => {
     await link()
     await addMember('mine', NEW, { role: 'gm' })
-    await env.DB.prepare('UPDATE users SET off_at = 5 WHERE discord_id = ?').bind(GM).run()
+    await env.DB.prepare('UPDATE users SET off_at = 5 WHERE person_id = ?').bind(GM).run()
     expect((await copyOf()).gm.person).toBe(GM)
   })
 

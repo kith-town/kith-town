@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, expect, it } from 'vitest'
 import migration from '../drizzle/0076_a_gm_for_each.sql?raw'
+import { onTodaysTables } from './helpers.ts'
 import { resetSettings } from './reset-settings.ts'
 import { addCampaign, addMember, addPerson } from './rows.ts'
 
@@ -46,7 +47,7 @@ it('seats the circle’s owner where nobody is the GM, and nowhere else', async 
   await env.DB.prepare(
     "INSERT INTO site_backports (site, site_campaign_id, campaign_id, gm_user_id) VALUES ('duality', 'x', 'waiting', '1002')"
   ).run()
-  await env.DB.prepare(migration).run()
+  await env.DB.prepare(onTodaysTables(migration)).run()
   expect(await gms()).toEqual([
     'empty:1004',
     'ghost:1001',
@@ -60,8 +61,8 @@ it('seats the circle’s owner where nobody is the GM, and nowhere else', async 
 
 it('seats nobody whose account is switched off', async () => {
   await addCampaign('empty')
-  await env.DB.prepare('UPDATE users SET off_at = 1 WHERE discord_id = ?').bind(OWNER).run()
-  await env.DB.prepare(migration).run()
+  await env.DB.prepare('UPDATE users SET off_at = 1 WHERE person_id = ?').bind(OWNER).run()
+  await env.DB.prepare(onTodaysTables(migration)).run()
   expect(await gms()).toEqual([])
 })
 
@@ -75,9 +76,9 @@ it('leaves a circle whose Settings name somebody else to ask', async () => {
       .bind(JSON.stringify(who))
       .run()
   await admin('1005')
-  await env.DB.prepare(migration).run()
+  await env.DB.prepare(onTodaysTables(migration)).run()
   expect(await gms()).toEqual([])
   await admin(OWNER)
-  await env.DB.prepare(migration).run()
+  await env.DB.prepare(onTodaysTables(migration)).run()
   expect(await gms()).toEqual(['empty:1004'])
 })

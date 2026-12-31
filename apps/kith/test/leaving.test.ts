@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { rearm } from '../src/jobs/arm.ts'
 import { placeJob } from '../src/jobs/place.ts'
 import { env } from 'cloudflare:test'
@@ -56,7 +55,7 @@ beforeEach(async () => {
   await resetSettings()
   for (const id of ['gm-1', 'p-1']) {
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds(id), username: `u${id}`, globalName: `Name ${id}`, feedToken: `t${id}` })
   }
   await db(env)
@@ -92,7 +91,7 @@ describe('leaving', () => {
     })
   const newcomer = () =>
     db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds(NEW), username: 'new', globalName: 'New', feedToken: 'tn' })
   const invite = async (campaignId = 'hollowmere') => {
     const link = await api('GET', `/campaigns/${campaignId}/invite`, await as('gm-1'))
@@ -159,7 +158,7 @@ describe('leaving', () => {
     await api('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
     // Signups outlived a removal once.
     await signUp('p-1', 'hollowmere')
-    await env.DB.prepare("UPDATE users SET discord_user_id = NULL WHERE discord_id = 'p-1'").run()
+    await env.DB.prepare("UPDATE users SET discord_user_id = NULL WHERE person_id = 'p-1'").run()
     await mergePeople(env, from, 'p-1' as PersonId, NEW as DiscordId)
     const back = await api('POST', `/invites/${await invite()}`, await as(NEW), {})
     expect(back.status).toBe(409)

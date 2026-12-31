@@ -1,4 +1,3 @@
-import { usersToWrite } from '../src/db/people-tables.ts'
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -89,7 +88,7 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await env.DB.prepare('DELETE FROM circles WHERE owner_user_id IN (?1, ?2)').bind(GM, OTHER).run()
-  await env.DB.prepare('DELETE FROM users WHERE discord_id = ?1 OR discord_user_id IN (?1, ?2)')
+  await env.DB.prepare('DELETE FROM users WHERE person_id = ?1 OR discord_user_id IN (?1, ?2)')
     .bind(GM, OTHER)
     .run()
 })
@@ -147,7 +146,7 @@ describe('a campaign made on a site', () => {
 describe('POST /v1/site-campaigns through the gateway', () => {
   it('makes it, and asks the site to link it at once for a GM who has signed in', async () => {
     await db(env)
-      .insert(usersToWrite)
+      .insert(schema.users)
       .values({ ...bothIds(GM), username: 'gm', feedToken: 't-gm2' })
     await db(env)
       .insert(schema.signInAccounts)
@@ -285,7 +284,7 @@ describe('a table the GM already has on Kith', () => {
       [OTHER, 't-other']
     ] as const)
       await db(env)
-        .insert(usersToWrite)
+        .insert(schema.users)
         .values({ ...bothIds(who), username: `u${who.slice(0, 3)}`, feedToken: token })
         .onConflictDoNothing()
     await db(env)
@@ -541,9 +540,9 @@ describe('a table the GM already has on Kith', () => {
       .insert(schema.campaignMembers)
       .values({ campaignId: 'mine', userId: id, role: 'gm' })
     // Deleted, until they sign in again.
-    await env.DB.prepare('UPDATE users SET off_at = 1 WHERE discord_id = ?').bind(id).run()
+    await env.DB.prepare('UPDATE users SET off_at = 1 WHERE person_id = ?').bind(id).run()
     expect((await post(undefined, GM, 'GET')).status).toBe(403)
-    await env.DB.prepare('UPDATE users SET off_at = NULL WHERE discord_id = ?').bind(id).run()
+    await env.DB.prepare('UPDATE users SET off_at = NULL WHERE person_id = ?').bind(id).run()
     const list = await post(undefined, GM, 'GET')
     expect(await list.json()).toEqual({ campaigns: [{ campaignId: 'mine', name: 'Mine' }] })
     const res = await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })

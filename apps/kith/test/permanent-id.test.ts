@@ -26,7 +26,7 @@ beforeEach(async () => {
        VALUES (?1, 'Bea', NULL, 'bea@example.com', 1, 'hash', 1, 1), (?2, 'Ada', '1001', NULL, NULL, NULL, 1, 1)`
     ).bind(EMAIL, DISCORD),
     env.DB.prepare(
-      `INSERT INTO users (discord_id, discord_user_id, global_name, feed_token)
+      `INSERT INTO users (person_id, discord_user_id, global_name, feed_token)
        VALUES (?1, NULL, 'Bea', 'feed-bea'), (?2, '1001', 'Ada', 'feed-ada')`
     ).bind(EMAIL, DISCORD),
     env.DB.prepare(
@@ -57,8 +57,8 @@ describe('somebody keyed by their account', () => {
 
   it('is never taken for whoever has their old Discord now', async () => {
     await env.DB.batch([
-      env.DB.prepare('UPDATE users SET discord_user_id = NULL WHERE discord_id = ?').bind(DISCORD),
-      env.DB.prepare("UPDATE users SET discord_user_id = '1001' WHERE discord_id = ?").bind(EMAIL)
+      env.DB.prepare('UPDATE users SET discord_user_id = NULL WHERE person_id = ?').bind(DISCORD),
+      env.DB.prepare("UPDATE users SET discord_user_id = '1001' WHERE person_id = ?").bind(EMAIL)
     ])
     expect(await currentPerson(env, '1001')).toBe(EMAIL)
   })
@@ -81,7 +81,7 @@ describe('somebody keyed by their account', () => {
       env.DB.prepare(
         "UPDATE sign_in_accounts SET linked_discord_id = '1002' WHERE account_id = ?"
       ).bind(EMAIL),
-      env.DB.prepare("UPDATE users SET discord_user_id = '1002' WHERE discord_id = ?").bind(EMAIL)
+      env.DB.prepare("UPDATE users SET discord_user_id = '1002' WHERE person_id = ?").bind(EMAIL)
     ])
     expect(await siteNamesOf(env, EMAIL)).toEqual({
       accountId: EMAIL,
@@ -99,7 +99,7 @@ describe('somebody keyed by their account', () => {
       env.DB.prepare(
         "UPDATE sign_in_accounts SET linked_discord_id = '1002' WHERE account_id = ?"
       ).bind(EMAIL),
-      env.DB.prepare("UPDATE users SET discord_user_id = '1002' WHERE discord_id = ?").bind(EMAIL),
+      env.DB.prepare("UPDATE users SET discord_user_id = '1002' WHERE person_id = ?").bind(EMAIL),
       env.DB.prepare(
         "INSERT INTO person_ids (old_id, user_id) VALUES ('1002', ?1), ('merged-id', ?1), ('account:' || ?1, ?1) ON CONFLICT DO NOTHING"
       ).bind(EMAIL)

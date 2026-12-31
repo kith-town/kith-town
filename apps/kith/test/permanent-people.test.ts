@@ -4,7 +4,7 @@ import { noteSeen } from '../src/circles/visits.ts'
 import { openSession } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import { issueLoginToken, readLoginToken } from '../src/console/cookies.ts'
-import { testEnv } from './helpers.ts'
+import { onTodaysTables, testEnv } from './helpers.ts'
 import { openKithSession, sessionFrom, SIGN_IN_TABLES } from '../src/console/session.ts'
 import { InvalidSetting, putSetting } from '../src/console/settings.ts'
 import { SETTING_KEYS } from '../src/db/settings.ts'
@@ -26,7 +26,7 @@ const convert = () =>
   env.DB.batch(
     queries('0057_')
       .filter(query => !DROPPED.test(query))
-      .map(query => env.DB.prepare(query))
+      .map(query => env.DB.prepare(onTodaysTables(query)))
   )
 
 const EMAIL = '0b6c8f0e-6f1e-4c39-9d0a-5a4f1c2b3d4e'
@@ -71,14 +71,14 @@ describe('the conversion', () => {
     // As the schema was before it: the release before's triggers.
     const triggers = queries('0054_').filter(query => query.includes('CREATE TRIGGER'))
     expect(triggers).toHaveLength(2)
-    for (const trigger of triggers) await env.DB.prepare(trigger).run()
+    for (const trigger of triggers) await env.DB.prepare(onTodaysTables(trigger)).run()
     await env.DB.batch([
       env.DB.prepare(
         `INSERT INTO sign_in_accounts (account_id, name, discord_id, created_at, updated_at)
          VALUES (?1, 'Bea', NULL, 1, 1), (?2, 'Ada', ?3, 1, 1)`
       ).bind(EMAIL, BORN, ADA),
       env.DB.prepare(
-        `INSERT INTO users (discord_id, discord_user_id, feed_token)
+        `INSERT INTO users (person_id, discord_user_id, feed_token)
          VALUES (?1, ?1, 'feed-ada'), (?2, ?2, 'feed-cy'), (?3, NULL, 'feed-bea')`
       ).bind(ADA, CY, BEA),
       env.DB.prepare('INSERT INTO person_ids (old_id, user_id) VALUES (?, ?)').bind(MERGED, ADA),
@@ -139,7 +139,7 @@ describe('the conversion', () => {
 
   it('gives everybody their sign-in account’s id, or a new one, and keeps their Discord', async () => {
     const people = await all(
-      'SELECT discord_id AS id, discord_user_id AS discord, feed_token AS feed FROM users'
+      'SELECT person_id AS id, discord_user_id AS discord, feed_token AS feed FROM users'
     )
     const byDiscord = new Map(people.map(row => [row.discord, row]))
     expect(people).toHaveLength(5)
