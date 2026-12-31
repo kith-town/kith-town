@@ -1,5 +1,9 @@
 # create-kithtown
 
+## 9.0.0
+
+No changes in this release.
+
 ## 8.2.0
 
 ### Minor Changes
