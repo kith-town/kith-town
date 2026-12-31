@@ -28,7 +28,7 @@ function site({ max = 10 }: { max?: number } = {}) {
       KITH_CAMPAIGNS_SQL,
       `create table campaigns (id text primary key, address text unique, name text, gm text, gone integer default 0);
        create table seats (id text, account_id text, primary key (id, account_id));
-       create table channels (channel_id text primary key, id text, kith integer);`
+       create table channels (channel_id text, id text, kith integer, primary key (channel_id, id));`
     ]
   })
   seedAccounts(
@@ -38,6 +38,8 @@ function site({ max = 10 }: { max?: number } = {}) {
   )
   const kith = fakeKith({ gm: GM, players: [PLAYER] })
   const did: string[] = []
+  /** Channels the site's bot can't see just now. */
+  const away = new Set<string>()
   const kept: CampaignToKeep[] = []
   const own: CampaignSite = {
     sql,
@@ -117,12 +119,13 @@ function site({ max = 10 }: { max?: number } = {}) {
     letGo: async id => void did.push(`let go ${id}`),
     characters: async () => [{ accountId: 'player', name: 'Ash', sheetUrl: null }],
     channels: {
-      async holder(channelId) {
-        const row = await sql.first<{ id: string }>(
-          'select id from channels where channel_id = ?',
-          channelId
+      async has(id, channelId) {
+        const row = await sql.first(
+          'select 1 as yes from channels where channel_id = ? and id = ?',
+          channelId,
+          id
         )
-        return row?.id ?? null
+        return row !== null
       },
       async ofKith(id) {
         const row = await sql.first<{ channel_id: string }>(
@@ -132,6 +135,7 @@ function site({ max = 10 }: { max?: number } = {}) {
         return row?.channel_id ?? null
       },
       async bind(id, { channelId }) {
+        if (away.has(channelId)) return false
         await sql.run('insert into channels values (?, ?, 1)', channelId, id)
         return true
       },
@@ -146,7 +150,17 @@ function site({ max = 10 }: { max?: number } = {}) {
       await sql.run('insert into seats values (?, ?)', `row-${address}`, one)
     return `row-${address}`
   }
-  return { sql, own, campaigns, kith, did, kept, add, calls: campaigns.calls(KITH, 'account/') }
+  return {
+    sql,
+    own,
+    campaigns,
+    kith,
+    did,
+    kept,
+    away,
+    add,
+    calls: campaigns.calls(KITH, 'account/')
+  }
 }
 
 const person = (discordId: string, name = 'Kith name'): CampaignPerson => ({
@@ -276,27 +290,37 @@ describe('a copy', () => {
 })
 
 describe('Kith’s channel', () => {
-  it('stays with the first of two campaigns, and goes to the other once free', async () => {
-    const { calls, add, sql, own } = site()
+  it('is shared by two campaigns, and let go of by one alone', async () => {
+    const { calls, add, sql } = site()
     await add('g1')
     await add('g2')
-    const held = () => sql.all('select channel_id, id from channels')
+    const held = () => sql.all('select channel_id, id from channels order by id')
     await calls.campaign(copyOf({ channel: CHANNEL }))
     const second = { campaignId: 'c2', siteCampaignId: 'g2', link: 'l2', invite: 'code2' }
     await calls.campaign(copyOf({ ...second, channel: CHANNEL }))
-    expect(await held()).toEqual([{ channel_id: 'ch1', id: 'row-g1' }])
+    expect(await held()).toEqual([
+      { channel_id: 'ch1', id: 'row-g1' },
+      { channel_id: 'ch1', id: 'row-g2' }
+    ])
     await calls.campaign(copyOf({ number: 11, channel: null }))
-    expect(await held()).toEqual([])
-    // Not tried again within the hour.
-    await calls.campaign(copyOf({ ...second, number: 11, channel: CHANNEL }))
-    expect(await held()).toEqual([])
-    await sql.run('update kith_campaigns set channel_tried_at = 0')
-    await kithCampaigns(own).settle('row-g2')
     expect(await held()).toEqual([{ channel_id: 'ch1', id: 'row-g2' }])
   })
 
+  it('that can’t be bound is tried again after an hour', async () => {
+    const { calls, add, sql, own, away } = site()
+    await add('g1')
+    away.add('ch1')
+    await calls.campaign(copyOf({ channel: CHANNEL }))
+    away.clear()
+    await calls.campaign(copyOf({ number: 11, channel: CHANNEL }))
+    expect(await sql.all('select * from channels')).toEqual([])
+    await sql.run('update kith_campaigns set channel_tried_at = 0')
+    await kithCampaigns(own).settle('row-g1')
+    expect(await sql.all('select id from channels')).toEqual([{ id: 'row-g1' }])
+  })
+
   it('is let go as Kith’s changes, so two campaigns may swap theirs', async () => {
-    const { calls, add, sql, own } = site()
+    const { calls, add, sql } = site()
     await add('g1')
     await add('g2')
     const second = { campaignId: 'c2', siteCampaignId: 'g2', link: 'l2', invite: 'code2' }
@@ -305,36 +329,25 @@ describe('Kith’s channel', () => {
     await calls.campaign(copyOf({ ...second, channel: other }))
     await calls.campaign(copyOf({ number: 11, channel: other }))
     await calls.campaign(copyOf({ ...second, number: 11, channel: CHANNEL }))
-    await sql.run('update kith_campaigns set channel_tried_at = 0')
-    await kithCampaigns(own).settle('row-g1')
     expect(await sql.all('select channel_id, id from channels order by channel_id')).toEqual([
       { channel_id: 'ch1', id: 'row-g2' },
       { channel_id: 'ch2', id: 'row-g1' }
     ])
   })
 
-  it('comes back to a campaign that lost it while hidden', async () => {
-    const { calls, add, sql, own } = site()
+  it('stays a hidden campaign’s while another has it too', async () => {
+    const { calls, add, sql } = site()
     await add('g1')
     await add('g2')
     await calls.campaign(copyOf({ channel: CHANNEL }))
     await calls.campaign(copyOf({ number: 11, channel: CHANNEL, shown: false }))
-    // The site lets a hidden campaign's channel be taken.
-    await sql.run('delete from channels')
-    await calls.campaign(
-      copyOf({
-        campaignId: 'c2',
-        siteCampaignId: 'g2',
-        link: 'l2',
-        invite: 'code2',
-        channel: CHANNEL
-      })
-    )
-    expect(await sql.all('select id from channels')).toEqual([{ id: 'row-g2' }])
-    await sql.run('delete from channels')
+    const second = { campaignId: 'c2', siteCampaignId: 'g2', link: 'l2', invite: 'code2' }
+    await calls.campaign(copyOf({ ...second, channel: CHANNEL }))
     await calls.campaign(copyOf({ number: 12, channel: CHANNEL }))
-    await kithCampaigns(own).settle('row-g1')
-    expect(await sql.all('select id from channels')).toEqual([{ id: 'row-g1' }])
+    expect(await sql.all('select id from channels order by id')).toEqual([
+      { id: 'row-g1' },
+      { id: 'row-g2' }
+    ])
   })
 
   it('stays unbound once let go here, until Kith’s changes', async () => {

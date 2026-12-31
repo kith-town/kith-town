@@ -73,9 +73,10 @@ export interface PostAlertRequest {
   readonly message: string
 }
 
-/** The events' channel and their lines, oldest first. */
+/** The events' channel and their lines, oldest first, and the game's name, where its channel has more than one. */
 export interface PostEventsRequest {
   readonly channelId: string
+  readonly game?: string
   readonly lines: readonly string[]
 }
 
@@ -348,8 +349,9 @@ export function createRelay(options: RelayOptions): (request: Request) => Promis
     const { channelId } = fields
     if (!isChannelId(channelId)) return refused('That channel cannot be posted to.', 400)
 
+    const game = typeof fields.game === 'string' && fields.game.trim() ? fields.game : undefined
+
     if (pathname === RELAY_POST_STOP_PATH && design.stop) {
-      const game = typeof fields.game === 'string' && fields.game.trim() ? fields.game : undefined
       return relayAnswer(
         await post(channelId, design.stop(game ? { channelId, game } : { channelId }))
       )
@@ -364,7 +366,12 @@ export function createRelay(options: RelayOptions): (request: Request) => Promis
       const lines =
         Array.isArray(raw) && raw.every(line => typeof line === 'string') ? eventLines(raw) : []
       if (lines.length === 0) return refused('Those events cannot be posted.', 400)
-      return relayAnswer(await post(channelId, design.events({ channelId, lines })))
+      return relayAnswer(
+        await post(
+          channelId,
+          design.events(game ? { channelId, game, lines } : { channelId, lines })
+        )
+      )
     }
     return Response.json({ error: 'not found' }, { status: 404 })
   }

@@ -65,7 +65,7 @@ campaign can have. A site that exists already adds:
 - **Handing one over** (`handOver`): its GM picks one of its players, and plays in it from then on.
 - **An account that is deleted** (`giveUp`): each campaign it runs goes to the first player who can
   take it.
-- **A Discord channel** (`CampaignSite.channels`) is one campaign's: the first to have it keeps it,
-  and another Kith gives it to goes without until it is free.
-- **A Discord role** is one campaign's too. Kith refuses one another campaign has; two campaigns may
-  share a server.
+- **A Discord channel** (`CampaignSite.channels`) may be shared by campaigns, so a site keeps it by
+  channel and campaign. In a shared one, a bot's posts name their campaign (`game` in
+  `kithtown/bot/relay`), and a command is for the campaign the person is in, or asks which.
+- **A Discord role** is one campaign's. Kith refuses one another campaign has.

@@ -47,7 +47,7 @@ function fakeDiscord(status = 200, code?: number): { sent: Sent[]; fetch: typeof
 const design: RelayDesign = {
   stop: ({ game }) => ({ content: `STOP ${game ?? 'table'}` }),
   alert: ({ message }) => ({ content: `ALERT ${message}` }),
-  events: ({ lines }) => ({ content: lines.join('\n') })
+  events: ({ game, lines }) => ({ content: [...(game ? [game] : []), ...lines].join('\n') })
 }
 
 function call(path: string, body: unknown, method = 'POST'): Request {
@@ -240,6 +240,9 @@ describe('relayClient', () => {
     })
     expect(await client.alert({ channelId: CHANNEL, message: 'hi' })).toMatchObject({ ok: true })
     expect(await client.events({ channelId: CHANNEL, lines: ['x'] })).toMatchObject({ ok: true })
+    // Named where its channel has more than one campaign.
+    await client.events({ channelId: CHANNEL, game: 'Gx', lines: ['x'] })
+    expect(discord.sent.at(-1)?.body).toMatchObject({ content: 'Gx\nx' })
     const refused = await client.alert({ channelId: CHANNEL, message: '' })
     expect(refused).toEqual({ ok: false, status: null, message: 'That alert cannot be posted.' })
   })
