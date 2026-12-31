@@ -32,8 +32,8 @@ ship without asking (Jrvs, 22 Dec 2026).
 5. **Look at staging:** `bun scripts/look.ts <site> staging /a/changed/page/ …` opens the site's
    usual pages and the ones the waiting merges changed, signed out, at desktop and phone width. It
    says which are broken and saves a picture of each: read the changed ones. It runs in a cloud
-   thread. A change only a signed-in person sees is looked at in Chrome on Jrvs's Mac, never the
-   Linux browser; if that isn't connected, say which change nobody looked at and go on.
+   thread. A change only a signed-in person sees is looked at in Chrome on Jrvs's Linux
+   computer, never the Mac's; if that isn't connected, say which change nobody looked at and go on.
    Google sign-in doesn't work on staging, which has no credentials for it.
 6. **Ship, one site at a time, Kith.town first**, then the game sites, which depend on it:
    `scripts/release.sh ship kith <sha>`, then `duality`, then `su`, each with the commit staging
