@@ -1,5 +1,15 @@
 # kithtown
 
+## 9.0.0
+
+### Major Changes
+
+- [#609](https://github.com/kith-town/kith-town/pull/609) [`0e2a149`](https://github.com/kith-town/kith-town/commit/0e2a149e1f6b0778e90afce73741858adca17f6d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Campaigns may share a Discord channel. `kithCampaigns` binds the one Kith.town gives a campaign whether or not another has it, and a site keeps its channels by channel and campaign. `kithtown/bot/relay` takes a `game` with `events`, as it does with `stop`, to name the campaign in a shared channel.
+  
+  | Gone | Instead |
+  | --- | --- |
+  | `SiteChannels.holder(channelId)` | `has(id, channelId)`: whether that campaign has it already |
+
 ## 8.2.0
 
 ### Minor Changes
