@@ -168,7 +168,7 @@ test('signed out, asking to join leads to a form that says what it is for', asyn
   await expect(form.getByText('5 more to go')).toBeVisible()
   // Theirs already: the other half of the same page.
   await form.getByRole('link', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL(/\/sign-in\/?\?to=%2Fgames%2Flantern-road%2Fparty%3Fsignup%3Din/)
+  await expect(page).toHaveURL(/\/sign-in\/?\?to=%2Fcampaigns%2Flantern-road%2Fparty%3Fsignup%3Din/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Join ${name}`)
 })
 
