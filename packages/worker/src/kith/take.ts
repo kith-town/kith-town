@@ -48,6 +48,8 @@ async function campaignOf(site: CampaignSite, copy: CampaignCopy): Promise<strin
     return null
   }
   const row = await rowOf(sql, id)
+  // Linked to it since the first read: Kith sends a new link's copy as it answers the site's ask.
+  if (row?.kith_campaign_id === copy.campaignId) return id
   if (row !== null && (row.kith_campaign_id ?? row.taken_off) !== null) return null
   if (row?.let_go === copy.link) return null
   return now.gm !== null && gms.includes(now.gm) ? id : null
