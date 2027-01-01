@@ -104,8 +104,8 @@ export function LeaveKith({
         onStCancel={() => setAsking(null)}
       >
         <p>
-          Everything Kith.town holds about you is erased. This can’t be undone. Your {siteNames()}{' '}
-          accounts are not deleted,{' '}
+          Everything Kith.town holds about you is erased. This can’t be undone. Campaigns with
+          nobody else in them end or are removed. Your {siteNames()} accounts are not deleted,{' '}
           {discord
             ? 'but only the Discord you sign in with now opens them afterwards.'
             : 'but you won’t be able to sign in to them again.'}

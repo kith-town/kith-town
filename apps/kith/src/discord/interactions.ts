@@ -906,7 +906,7 @@ async function handlePrivacy(
           '**Delete your Kith.town account permanently?**',
           '',
           'That erases everything Kith.town holds about you: your account, your attendance history and your calendar feed token,',
-          'so your feed stops working right away. This can’t be undone. It doesn’t remove you',
+          'so your feed stops working right away. Campaigns with nobody else in them end or are removed. This can’t be undone. It doesn’t remove you',
           `from the server, or delete your ${siteNames('disjunction')} account.`,
           `\nWhat that covers: <${ctx.origin}/privacy>`
         ].join('\n'),

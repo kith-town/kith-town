@@ -51,6 +51,8 @@ import { STOP_RESUMED_JOB, sayResumed } from '../hub/stop-now.ts'
 import { REST_NOTICE_JOB, postRestNotice } from '../campaigns/rest-notice.ts'
 import { settlePlace } from '../campaigns/place.ts'
 import { PLACE_JOB } from './place.ts'
+import { NOBODY_LEFT_JOB, nobodyLeft } from '../campaigns/nobody-left.ts'
+import { CUTS_JOB, bakeMissingCuts } from '../cms/media-cuts.ts'
 import { LET_GO_JOB, letGoAgain } from '../sites/gone.ts'
 import { KEEP_JOB, keepForGood } from '../sites/characters.ts'
 import { SURVEY_DM_JOB, dmSurvey } from '../surveys/index.ts'
@@ -63,10 +65,15 @@ import {
 } from '../logs/recap.ts'
 
 const BATCH = 25
-/** The jobs that ask the game sites, each with a payload it reads itself. */
-const ASKS_SITES = new Map([[PLACE_JOB, settlePlace]])
+/** The jobs that ask the game sites or work on files, each with a payload it reads itself. */
+const SLOW = new Map<
+  string,
+  (env: Env, payload: Record<string, unknown>, tries: number) => Promise<void>
+>([[PLACE_JOB, settlePlace]])
   .set(LET_GO_JOB, letGoAgain)
   .set(KEEP_JOB, keepForGood)
+  .set(NOBODY_LEFT_JOB, nobodyLeft)
+  .set(CUTS_JOB, bakeMissingCuts)
 
 /**
  * Runs every minute. Claims due jobs with a lease so a slow run and the next
@@ -95,16 +102,16 @@ export async function drainJobs(env: Env): Promise<number> {
       await held.stopped(error)
     }
   }
-  // Those that ask a game site, which may be slow, beside the rest.
-  const asking = Promise.all(due.filter(job => ASKS_SITES.has(job.kind)).map(drainOne))
-  for (const job of due.filter(one => !ASKS_SITES.has(one.kind))) await drainOne(job)
+  // Those that may be slow, beside the rest.
+  const asking = Promise.all(due.filter(job => SLOW.has(job.kind)).map(drainOne))
+  for (const job of due.filter(one => !SLOW.has(one.kind))) await drainOne(job)
   await asking
   return ran
 }
 
 async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<void> {
-  const asks = ASKS_SITES.get(job.kind)
-  if (asks) return asks(env, job.payload as Record<string, unknown>)
+  const asks = SLOW.get(job.kind)
+  if (asks) return asks(env, job.payload as Record<string, unknown>, job.attempts)
   const retried = job.attempts > 0
   // Its handler says which fields it needs, and refuses a job without them.
   const given = job.payload as never

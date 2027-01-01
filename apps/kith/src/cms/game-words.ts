@@ -3,6 +3,7 @@ import { circleOf } from '../circles/index.ts'
 import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
+import { GAME_SITES, SITE_IDS } from '../game-sites.ts'
 import type { PersonId } from '../people.ts'
 import { MEDIA_KEY } from './media.ts'
 
@@ -35,6 +36,18 @@ const KEY = {
   soundUrl: 'sound'
 } as const satisfies Record<keyof GameWords, string>
 const FIELDS = Object.keys(KEY) as (keyof GameWords)[]
+
+/**
+ * Whether anybody wrote words for a campaign (`?1`), as SQL. A game site's own game as its system
+ * is no one's writing: Kith names it as it links them (`src/sites/linking.ts`).
+ */
+export const SAID_SOMETHING = `EXISTS (SELECT 1 FROM words w, json_each(w.data) said
+  WHERE w.collection = 'games' AND w.slug = ?1
+    AND said.key IN (${Object.values(KEY)
+      .map(key => `'${key}'`)
+      .join(', ')})
+    AND coalesce(trim(said.value), '') != ''
+    AND NOT (said.key = 'system' AND said.value IN (${SITE_IDS.map(site => `'${GAME_SITES[site].game}'`).join(', ')})))`
 
 export class InvalidWords extends Error {
   constructor(message: string) {

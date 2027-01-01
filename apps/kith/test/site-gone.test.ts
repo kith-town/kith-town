@@ -37,6 +37,7 @@ const state = (id = 'mine') =>
 beforeEach(async () => {
   for (const table of [
     'site_gone',
+    'words',
     'site_links',
     'jobs',
     'audit_log',
@@ -152,6 +153,23 @@ describe('a campaign deleted on its game site', () => {
     expect((await env.DB.prepare('SELECT id FROM jobs').all()).results).toEqual([
       { id: 'campaign.place:another' }
     ])
+  })
+
+  it.each([
+    [{ system: 'Salvage Union', tagline: null, hero: null }, 'removed'],
+    [{ title: 'Mine', category: 'campaign', system: 'Daggerheart' }, 'removed'],
+    [{ system: 'Our own hack' }, 'asked'],
+    [{ system: 'Salvage Union', pitch: 'Fog.' }, 'asked'],
+    [{ system: 'Salvage Union', hero: '/media/a.png' }, 'asked']
+  ])('whose page says %j is %s', async (data, outcome) => {
+    await env.DB.prepare(
+      "INSERT INTO words (collection, slug, circle_id, data) VALUES ('games', 'mine', 'kith', ?)"
+    )
+      .bind(JSON.stringify(data))
+      .run()
+    expect(await gone()).toBe(outcome)
+    const left = await env.DB.prepare('SELECT count(*) AS n FROM words').first('n')
+    expect(left).toBe(outcome === 'removed' ? 0 : 1)
   })
 
   it('asks when something was written for it here', async () => {
