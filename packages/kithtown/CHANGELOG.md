@@ -1,5 +1,13 @@
 # kithtown
 
+## 10.2.0
+
+### Minor Changes
+
+- [#623](https://github.com/kith-town/kith-town/pull/623) [`2b44f14`](https://github.com/kith-town/kith-town/commit/2b44f147cd0eaa096915902f9f55680588fabfb8) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithtown/saving` covers a site that saves over its own socket: `createQueue` can set a declined edit aside while later ones carry on (`declined`, `aside`), keep questions beside the waiting edits (`asksAside`) and merge games that name things by their place (`align`). `entityLog`, `takenBack` and `madeAgain` are a change log, its undo, and an edit made again on a newer copy.
+
+- [#624](https://github.com/kith-town/kith-town/pull/624) [`3eab9d7`](https://github.com/kith-town/kith-town/commit/3eab9d70e548cfc74fa78312e2c507de44c22eaf) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithtown/saving`: `createQueue` takes `together`, for an edit whose values belong together, as a payment and what it paid for: where one of them was changed elsewhere, all of it is set aside. An edit made on a copy without the one that waits no longer folds into it, which lost what the first had put in the same list.
+
 ## 10.1.0
 
 ### Minor Changes
