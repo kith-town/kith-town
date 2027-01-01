@@ -9,6 +9,18 @@ bun create kithtown moves.town --rules-repo moves-rules
 bun create kithtown moves.town --kith
 ```
 
+## Frozen at 10.3.0
+
+Since January 2027 this starter stands still while the kit moves on. It still writes a working site, on `kithtown` 10.3.0. Bring that site up to the current kit with [the kit's changelog](https://github.com/kith-town/kith-town/blob/main/packages/kithtown/CHANGELOG.md), one major version at a time.
+
+To thaw it for a real third game, in one pull request:
+
+1. In `.changeset/config.json`, take it out of `ignore` and put `["kithtown", "create-kithtown"]` back in `fixed`. The next release gives it the kit's version.
+2. Put `--filter create-kithtown` back in the root `test` and `typecheck` scripts, and take its folder out of `biome.json`'s exclusions.
+3. Put a `starter` gate back in `gates.config.ts`, running `bun scripts/starter.ts`, and fix the template until it passes.
+
+## What it writes
+
 It writes a Bun workspace on `kithtown`, pinned to the same version as this package, laid out as Duality.town and SalvageUnion.io are:
 
 - `apps/web`, an Astro site and its Cloudflare Worker, with Discord sign-in, accounts in D1 and the first migration;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
- * The `starter` gate: new sites, as `bun create kithtown` writes them, pass their own gates on this
- * kit. Packs `kithtown` and `create-kithtown`, makes a site with `--kith` and one without from the
+ * New sites, as `bun create kithtown` writes them, pass their own gates on this kit. Not a gate
+ * while the starter is frozen (packages/create-kithtown/README.md). Packs `kithtown` and `create-kithtown`, makes a site with `--kith` and one without from the
  * packed starter, installs each over the packed kit, runs `bun run check` in it, then builds its
  * staging.
  *

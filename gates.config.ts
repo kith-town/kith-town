@@ -71,11 +71,12 @@ const CHECKS: readonly CheckSpec[] = [
     profiles: FULL
   },
   {
-    id: 'starter',
-    guards: 'a new site, as bun create kithtown writes it, installs and passes its own gates',
-    fix: 'bun scripts/starter.ts --keep <dir> leaves the sites there to look at; fix the template',
-    cmd: ['bun', 'scripts/starter.ts'],
-    profiles: FULL
+    id: 'changesets',
+    guards:
+      'at most one breaking kithtown version a calendar month, and no release of the frozen starter',
+    fix: 'change the changeset as scripts/changesets.ts says',
+    cmd: ['bun', 'scripts/changesets.ts'],
+    profiles: ALL
   },
   {
     id: 'kith',

@@ -21,7 +21,7 @@ The Kith Framework holds code only: never game text, art or rules. Each site bri
 
 ## Packages
 
-npm has two packages, on one version: `kithtown` and `create-kithtown`. The other folders in `packages/` are the parts `kithtown` is built from, each a subpath of it.
+npm has two packages: `kithtown`, with at most one breaking version a month, and `create-kithtown`, frozen at 10.3.0. The other folders in `packages/` are the parts `kithtown` is built from, each a subpath of it.
 
 | Package | What it is |
 | --- | --- |
