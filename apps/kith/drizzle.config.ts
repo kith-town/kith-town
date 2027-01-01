@@ -8,6 +8,7 @@ export default {
     './src/db/line-table.ts',
     './src/db/conduct-tables.ts',
     './src/db/availability-table.ts',
+    './src/db/block-table.ts',
     './src/db/news-table.ts',
     './src/db/wiki-tables.ts'
   ],

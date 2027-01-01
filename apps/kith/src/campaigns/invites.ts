@@ -1,7 +1,8 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { signedUpTo } from './claims.ts'
+import { keptApart } from '../hub/kept-apart.ts'
+import { isOnRoster, signedUpTo } from './claims.ts'
 import { campaignZone } from './clock.ts'
 import { nextEvening } from './recurrence.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
@@ -119,7 +120,7 @@ export type InviteTarget =
   | { ok: false; why: Refusal }
 
 /** Why an invite seats nobody: see `INVITE_REFUSALS`. */
-export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed'
+export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'blocked' | 'closed'
 
 /** The table a code seats people at, as its page shows it before anybody joins. */
 export async function inviteTarget(env: Env, code: string): Promise<InviteTarget> {
@@ -303,6 +304,36 @@ export async function joinAsPlayer(
 /** Asked again before a retry: why the way in no longer opens, if it doesn't. */
 type StillOpen = () => Promise<Refusal | undefined>
 
+/**
+ * Why a block keeps somebody out of a campaign they have no place in (`src/hub/blocks.ts`):
+ * `blocked`, theirs to undo, or `closed`, which says nothing of whose it is.
+ */
+export async function shutByBlock(
+  env: Env,
+  campaignId: string,
+  userId: PersonId
+): Promise<'blocked' | 'closed' | undefined> {
+  const whose = (await keptApart(env, userId)).get(campaignId)
+  if (!whose) return undefined
+  const [claim, seated] = await Promise.all([
+    db(env)
+      .select({ state: schema.signups.state })
+      .from(schema.signups)
+      .where(
+        and(
+          eq(schema.signups.targetType, 'campaign_forming'),
+          eq(schema.signups.targetId, campaignId),
+          eq(schema.signups.userId, userId),
+          inArray(schema.signups.state, ['in', 'waitlisted'])
+        )
+      )
+      .get(),
+    isOnRoster(env, campaignId, userId)
+  ])
+  if (claim || seated) return undefined
+  return whose === 'mine' ? 'blocked' : 'closed'
+}
+
 /** `joinAsPlayer`, leaving an ask of theirs to whoever is answering it. */
 export async function takeSeat(
   env: Env,
@@ -334,6 +365,8 @@ export async function takeSeat(
     !(from && last.via === from)
   )
     return { ok: false, why: 'removed' }
+  const shut = await shutByBlock(env, campaignId, userId)
+  if (shut) return { ok: false, why: shut }
   const running = target.state !== 'FORMING'
   if (running && (await full(env, campaignId))) return { ok: false, why: 'full' }
 
@@ -466,5 +499,7 @@ export const INVITE_REFUSALS = {
   revoked: 'That invite link was replaced. Ask the GM for the new one.',
   ended: 'That campaign has ended, so it isn’t taking players.',
   full: 'That campaign is full. Ask the GM whether a seat opens up.',
+  blocked: 'You blocked this campaign’s GM. To join, unblock them on your Account first.',
+  closed: 'You can’t join this campaign.',
   removed: 'You were taken off that campaign. Ask the GM if you’d like back on.'
 } as const

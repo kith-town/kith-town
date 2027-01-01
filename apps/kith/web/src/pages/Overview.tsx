@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useCampaignPlan, type AgendaRow as Row, type CampaignHome } from '../api.ts'
 import { meets, untilBack, useCampaign } from '../campaign.ts'
 import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
+import { BlockOrReport } from '../components/BlockOrReport.tsx'
 import { CampaignConduct } from '../components/CampaignConduct.tsx'
 import { HearHow } from '../components/HearHow.tsx'
 import { GameMarks } from '../components/GameMarks.tsx'
@@ -126,6 +127,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
       {/* On the Safety tab, for the people in it. */}
       {inIt ? null : <CampaignConduct slug={id} />}
       {inIt ? about : null}
+      {runs ? null : <BlockOrReport home={home} />}
     </>
   )
 }

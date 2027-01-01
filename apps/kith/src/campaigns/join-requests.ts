@@ -237,6 +237,8 @@ export async function mayAnswer(
 const NO_WAY_IN: Partial<Record<keyof typeof INVITE_REFUSALS, string>> = {
   full: 'That campaign is full. Raise its number of seats on Settings, or take somebody off, and let them in then.',
   ended: 'That campaign has ended.',
+  blocked: 'They can’t join this campaign.',
+  closed: 'They can’t join this campaign.',
   removed: 'They were taken off that campaign. Add them back on its Party tab.'
 }
 

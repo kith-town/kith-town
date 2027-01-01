@@ -27,6 +27,7 @@ import { useInTurn } from '../in-turn.ts'
 import { useListPlace } from '../said.ts'
 import { useNarrow } from '../narrow.ts'
 import { Face } from './Face.tsx'
+import { BlockPerson } from './BlockPerson.tsx'
 import { AddMember, InvitePanel, refusesLink } from './RosterInvite.tsx'
 import { Asking, SignUps } from './SignUps.tsx'
 import { useServerParts } from '../places.ts'
@@ -113,6 +114,7 @@ export function RosterEdit({ id }: { id: string }) {
   const navigate = useNavigate()
   const [asked, setAsked] = useState<Asked | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
+  const [blocking, setBlocking] = useState<RosterMember | null>(null)
   const saved = members.data?.members ?? []
   const seated = membersAfter(saved, waiting)
   const signups = signupsAfter(members.data?.signups ?? [], waiting)
@@ -215,6 +217,7 @@ export function RosterEdit({ id }: { id: string }) {
                   }
                   makeGhost={() => makeGhost(m)}
                   ask={what => setAsked({ who: m, what })}
+                  {...(m.person.id === myId ? {} : { block: () => setBlocking(m) })}
                 />
               ))}
             </ul>
@@ -270,6 +273,11 @@ export function RosterEdit({ id }: { id: string }) {
       {settled && ghosts.length ? (
         <Ghosts ghosts={ghosts} list={unseated.list} bringBack={bringBack} />
       ) : null}
+      <BlockPerson
+        person={blocking?.person ?? null}
+        onClose={() => setBlocking(null)}
+        onDone={words => setSaid({ where: 'party', words })}
+      />
       <Confirm
         open={asked !== null}
         {...question(asked)}
@@ -315,7 +323,8 @@ function Row({
   busy,
   saveCharacter,
   makeGhost,
-  ask
+  ask,
+  block
 }: {
   member: RosterMember
   /** How often they came, once anything was played with them in it. */
@@ -324,6 +333,8 @@ function Row({
   saveCharacter: (name: string | null, done: () => void) => void
   makeGhost: () => void
   ask: (what: Asked['what']) => void
+  /** Left out on your own row. */
+  block?: () => void
 }) {
   const { person, characterName, characterSite, characterAway, role } = member
   // One from a game site is changed there.
@@ -434,6 +445,11 @@ function Row({
             <button type="button" data-danger="" onClick={() => ask('out')}>
               Take out of the campaign
             </button>
+            {block ? (
+              <button type="button" data-danger="" onClick={block}>
+                Block
+              </button>
+            ) : null}
           </Menu>
         </div>
       )}

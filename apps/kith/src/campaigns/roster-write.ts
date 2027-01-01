@@ -4,6 +4,8 @@ import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { type Db, db, schema } from '../db/index.ts'
 import { ensureUser } from '../db/users.ts'
+import { hasBlocked } from '../hub/kept-apart.ts'
+import { shutByBlock } from './invites.ts'
 import { isWithoutPlace } from './claims.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob } from '../jobs/place.ts'
@@ -118,6 +120,13 @@ export async function putMember(
       )
     )
     .get()
+
+  if (!before && (await shutByBlock(env, campaignId, input.userId)))
+    throw new InvalidCampaign(
+      (await hasBlocked(env, actor, input.userId))
+        ? 'You blocked them. Unblock them on your Account first.'
+        : 'They can’t be added to this campaign.'
+    )
 
   // A GM runs the table, so a GM is never a ghost: the can't-make-it call and
   // the recap go to them. Make them a player first.

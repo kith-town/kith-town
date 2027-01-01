@@ -19,6 +19,7 @@ import { Confirm } from '@kithtown/ui/react/confirm'
 import { SignIns } from '../components/SignIns.tsx'
 import { LeaveKith } from '../components/LeaveKith.tsx'
 import { WhenYouCanPlay } from '../components/WhenYouCanPlay.tsx'
+import { PeopleYouBlocked } from '../components/PeopleYouBlocked.tsx'
 import { YourConduct } from '../components/YourConduct.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { browserZone, zoneName } from '../zone.ts'
@@ -76,6 +77,8 @@ export function Account() {
 
             <YourConduct />
 
+            <PeopleYouBlocked />
+
             <Feeds />
 
             <SiteAccounts />
@@ -114,6 +117,7 @@ const PARTS = [
   ['can-play', 'When you can play'],
   ['hear', 'How you hear about sessions'],
   ['conduct', 'Your code of conduct'],
+  ['blocked', 'People you blocked'],
   ['feeds', 'Calendar feeds'],
   ['site-accounts', 'Your game site accounts'],
   ['data', 'Your data'],

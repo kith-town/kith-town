@@ -9,6 +9,7 @@ import { useInTurn } from '../in-turn.ts'
 import { useAccepting, type RosterAsk, type RosterSignup } from '../roster.ts'
 import { useListPlace } from '../said.ts'
 import { Face } from './Face.tsx'
+import { BlockPerson } from './BlockPerson.tsx'
 import { DeclineAsk } from './DeclineAsk.tsx'
 import { Character } from './Character.tsx'
 import { Failed } from './Notice.tsx'
@@ -63,6 +64,7 @@ export function Asking({
   // One just answered goes at once, and is back if Kith.town won't have it.
   const asks = all.filter(ask => !answering.some(one => one.askId === ask.id))
   const [declining, setDeclining] = useState<RosterAsk | null>(null)
+  const [blocking, setBlocking] = useState<RosterAsk | null>(null)
   const [said, setSaid] = useState('')
   const { list, going } = useListPlace<HTMLUListElement>(asks.length)
   const send = (ask: RosterAsk, how: 'let-in' | 'decline') => {
@@ -103,6 +105,13 @@ export function Asking({
                   >
                     Not this time
                   </Button>
+                  <Button
+                    variant="quiet"
+                    label={`Block ${ask.person.name}`}
+                    onClick={() => setBlocking(ask)}
+                  >
+                    Block
+                  </Button>
                 </span>
               </li>
             ))}
@@ -128,6 +137,11 @@ export function Asking({
         onDecline={() => {
           if (declining) send(declining, 'decline')
         }}
+      />
+      <BlockPerson
+        person={blocking?.person ?? null}
+        onClose={() => setBlocking(null)}
+        onDone={setSaid}
       />
     </section>
   )

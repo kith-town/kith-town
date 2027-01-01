@@ -46,6 +46,7 @@ import { rosterRoutes } from './roster-routes.ts'
 import { inviteRoutes } from './invite-routes.ts'
 import { leaveRoutes } from './leave-routes.ts'
 import { surveyRoutes } from './survey-routes.ts'
+import { blockRoutes } from './block-routes.ts'
 import { conductRoutes } from './conduct-routes.ts'
 import { lineRoutes } from './line-routes.ts'
 import { wikiRoutes } from './wiki-routes.ts'
@@ -446,6 +447,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   surveyTemplateRoutes(v1)
   lineRoutes(v1)
   wikiRoutes(v1)
+  blockRoutes(v1)
   conductRoutes(v1)
   dmRoutes(v1)
   availabilityRoutes(v1)
