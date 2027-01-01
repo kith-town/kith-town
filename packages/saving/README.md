@@ -8,7 +8,7 @@ Where two devices changed the same value, each to something else, the player is 
 
 | Import | What it has |
 | --- | --- |
-| `kithtown/saving` | The rules, with no browser or database: `createApplyOp`, `applyBatch`, `foldOps`, `diffBodies`, `merge3`, `mergeText` |
+| `kithtown/saving` | The rules, with no browser or database: `createApplyOp`, `applyBatch`, `foldOps`, `diffBodies`, `merge3`, `mergeText`; `entityLog` and `takenBack` for a change log and its undo |
 | `kithtown/saving/browser` | `createSavedList`, a list kept in localStorage and the account; `createQueue`, the waiting edits alone, for a site with a link of its own |
 | `kithtown/saving/d1` | `handleSavedList`, the list's routes; `SAVED_OPS_SQL` and `savedListSql` for the site's migration |
 
@@ -56,5 +56,16 @@ export const saved = createSavedList<Character>({
 - `kept` goes to the kit's `signOutHere`.
 - Every other writer of the table (a Discord bot, a rename) gives the row a later `updated_at` and writes only over the one it read. That number is the copy's version, and a page is always told it as the body's `updatedAt`.
 - `saved_ops` holds what each edit changed and what was there before, up to about a million characters for each item, oldest dropped first. List it with the account's other tables for export and deletion.
+
+## A site with a link of its own
+
+A site that saves over a socket gives `createQueue` its own `store` (where the waiting edits are kept) and `send`, and the queue does the rest: folding, merging, sending again.
+
+- `send` answers `declined` for an edit that can never go in, whatever is added to it. That edit alone is set aside with why, and the ones after it carry on. `queue.aside()` lists those, and `madeAgain` is what one of them would change on the copy as it is now.
+- `asksAside` keeps each question in the same place, as the player's value in an edit set aside. Their next edit of that value answers it.
+- `align` is for a game that names things by their place: with two lasers, the second is `laser#2` until the first comes off. It gives the three copies names that stay put, for the merge and for the questions' paths, and the way back.
+- `renamed` says when an edit goes on under another id, for a page that knows its edits by id.
+
+On the server, `applyBatch` takes a group of edits whole or not at all, and `entityLog` turns the stored ones into rows, one for each field. `takenBack` is a change undone on the copy as it is now: what was changed since stays.
 
 MIT. Part of [the Kith Framework](https://dev.kith.town).
