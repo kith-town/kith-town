@@ -1,6 +1,6 @@
 # create-kithtown
 
-## 10.0.0
+## 10.1.0
 
 No changes in this release.
 

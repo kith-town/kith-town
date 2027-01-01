@@ -1,5 +1,11 @@
 # kithtown
 
+## 10.1.0
+
+### Minor Changes
+
+- [#621](https://github.com/kith-town/kith-town/pull/621) [`a6100a1`](https://github.com/kith-town/kith-town/commit/a6100a1066016f7dac1f59f9998385f0704ff75d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `askWhichToKeep()` (`kithtown/ui/save-ask`) asks the player which value to keep when two devices changed one, for every list saved with `kithtown/saving/browser`. A saved list now also takes up what an older version of a site's page saved without hearing back, or changed on top of a waiting edit, and reads nothing again once the player has signed out.
+
 ## 10.0.0
 
 ### Major Changes
