@@ -1,13 +1,13 @@
 import type { ApplyOp, Op, OpInput, Unit } from './op'
 
 /** What a batch needs of the place the rows are kept. Every call is made inside one transaction. */
-export interface BatchStore<Row> {
+export interface BatchStore<Row, Kind extends string = string, Why extends string = string> {
   /** The op already stored under an id, whichever unit it is of. */
   readonly op: (id: string) => Pick<Op, 'id' | 'unitId' | 'seq'> | null
   /** The row as `applyOp` reads it. */
-  readonly unitOf: (row: Row) => Unit
+  readonly unitOf: (row: Row) => Unit<Kind>
   /** Stores an applied op and the body it leaves, together. */
-  readonly put: (row: Row, unit: Unit, op: Op) => void
+  readonly put: (row: Row, unit: Unit<Kind>, op: Op<Why>) => void
   /** Runs `work` all or none: a throw inside it leaves nothing written. */
   readonly transaction: <T>(work: () => T) => T
 }
@@ -41,12 +41,12 @@ export class OpOfAnother extends Error {}
  * between two units is one batch of both. An op already applied is passed over. `writable` answers
  * the row an op is for, and throws the site's own refusal where the author may not write it.
  */
-export function applyBatch<Row>(
-  store: BatchStore<Row>,
-  applyOp: ApplyOp,
+export function applyBatch<Row, Kind extends string = string, Why extends string = string>(
+  store: BatchStore<Row, Kind, Why>,
+  applyOp: ApplyOp<Kind>,
   author: string,
-  ops: readonly OpInput[],
-  writable: (op: OpInput) => Row
+  ops: readonly OpInput<Why>[],
+  writable: (op: OpInput<Why>) => Row
 ): BatchResult {
   try {
     return store.transaction(() => {

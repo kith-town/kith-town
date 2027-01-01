@@ -38,7 +38,7 @@ const isFields = (x: unknown): x is Fields =>
 const isTagged = (x: unknown) => isFields(x) && 'kind' in x && !('id' in x)
 
 /** What names an entry in its list: an item carried has only its name. */
-function keyOf(e: unknown): string | null {
+export function keyOf(e: unknown): string | null {
   if (!isFields(e)) return null
   const key = e.id ?? e.key ?? e.slug ?? ('qty' in e ? e.name : undefined)
   return typeof key === 'string' ? key : null
