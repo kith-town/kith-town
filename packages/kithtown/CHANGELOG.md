@@ -1,5 +1,11 @@
 # kithtown
 
+## 10.3.0
+
+### Minor Changes
+
+- [#628](https://github.com/kith-town/kith-town/pull/628) [`5081a96`](https://github.com/kith-town/kith-town/commit/5081a96a4c7b0544c2ecb7a732593b3afba0c9f0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithtown/saving` lets a campaign's GM edit a player's sheet directly. `handleGmEdit` (`/d1`) saves each edit to the player's account, marked `GM_EDIT` with the GM as its author, and keeps what the player hides out of it. `createGmCopy` (`/browser`) holds the sheet on the GM's page, and `readGmEdits` reads a sheet's GM edits for its player.
+
 ## 10.2.1
 
 ### Patch Changes
