@@ -1,7 +1,7 @@
 import { kithChannel } from '../src/managed'
 import { kithCampaignUrl } from '../src/managed'
 import { describe, expect, test } from 'bun:test'
-import { kithCampaignId, kithClient, managedTable, readManagedTable } from '../src/index'
+import { kithClient, managedTable, readManagedTable } from '../src/index'
 
 const entry = {
   sessionId: 's1',
@@ -54,36 +54,6 @@ function kith(answers: Record<string, [number, unknown]>) {
     }
   })
 }
-
-describe('kithCampaignId', () => {
-  test("reads a table's kith.town address, with or without a page after it", () => {
-    expect(kithCampaignId('https://kith.town/table/campaign/c1')).toBe('c1')
-    expect(kithCampaignId(' https://kith.town/table/campaign/c1/lore ')).toBe('c1')
-    expect(kithCampaignId('c1')).toBe('c1')
-    expect(kithCampaignId('https://kith.town/campaigns/c1')).toBe('c1')
-    expect(kithCampaignId('https://kith.town/campaigns/c1/settings#game-site')).toBe('c1')
-    expect(kithCampaignId('https://kith.town/games/c1')).toBe('c1')
-    expect(kithCampaignId('https://kith.town/games/c1/settings#game-site')).toBe('c1')
-    expect(kithCampaignId('https://kith.town/tables/c1/roster')).toBe('c1')
-    expect(kithCampaignId('kith.town/table/campaign/c1')).toBe('c1')
-    expect(kithCampaignId('https://www.kith.town/table/campaign/c1')).toBe('c1')
-  })
-
-  test('refuses another site, another kind of page, and nonsense', () => {
-    expect(kithCampaignId('https://kith.example/table/campaign/c1')).toBeUndefined()
-    expect(kithCampaignId('https://kith.town/games')).toBeUndefined()
-    expect(kithCampaignId('https://kith.town/surveys/c1')).toBeUndefined()
-    expect(kithCampaignId('https://kith.town/table/campaign/a%2Fb')).toBeUndefined()
-    expect(kithCampaignId('two words')).toBeUndefined()
-    expect(kithCampaignId('https://kith.town/tables/%E0')).toBeUndefined()
-    expect(kithCampaignId('ftp://kith.town/table/campaign/c1')).toBeUndefined()
-    expect(kithCampaignId('https://kith.town:8443/table/campaign/c1')).toBeUndefined()
-  })
-
-  test('round-trips its own address', () => {
-    expect(kithCampaignId(kithCampaignUrl('c1'))).toBe('c1')
-  })
-})
 
 describe('kithChannel', () => {
   test('reads a Discord channel link, and nothing else', () => {
@@ -220,7 +190,7 @@ describe('managedTable', () => {
     expect(table?.runs).toBe(true)
     // Where a GM schedules, and a link of theirs still pastes back.
     expect(table?.url).toBe('https://kith.town/campaigns/c1')
-    expect(kithCampaignId(table?.url ?? '')).toBe('c1')
+    expect(table?.url).toBe(kithCampaignUrl('c1'))
   })
 
   test("is null when Kith has no such table, so the site's game plays on", async () => {

@@ -71,6 +71,13 @@ const CHECKS: readonly CheckSpec[] = [
     profiles: FULL
   },
   {
+    id: 'starter',
+    guards: 'a new site, as bun create kithtown writes it, installs and passes its own gates',
+    fix: 'bun scripts/starter.ts --keep <dir> leaves the sites there to look at; fix the template',
+    cmd: ['bun', 'scripts/starter.ts'],
+    profiles: FULL
+  },
+  {
     id: 'kith',
     guards: 'Kith (apps/kith): typecheck, API contract and tests, on the built kit',
     fix: 'fix what bun run kith:check prints',

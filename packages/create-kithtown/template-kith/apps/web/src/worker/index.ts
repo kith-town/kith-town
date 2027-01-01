@@ -6,16 +6,7 @@
  */
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import { handle } from '@astrojs/cloudflare/handler'
-import type { CampaignCopy, CopyAnswer, SiteLinkAnswer, SiteLinkAsk } from 'kithtown/client'
-import {
-  type CharactersInput,
-  fromKith,
-  type KithPersonInput,
-  type KithSite as KithSiteContract,
-  type KithSiteProps,
-  type SiteAccount,
-  type StoppedAnswer
-} from 'kithtown/kith/worker'
+import { type KithSiteProps, kithEntrypoint } from 'kithtown/kith/worker'
 import { ERROR_REPORT_PATH, handleErrorReport } from 'kithtown/worker/errors'
 import type { SiteEnv } from './auth'
 import { ACCOUNT_PAGE, kithOf } from './kith'
@@ -24,34 +15,13 @@ import { ACCOUNT_PAGE, kithOf } from './kith'
  * Kith.town's calls to the site, over a service binding only a Worker on this Cloudflare account
  * can make. The kit answers them, once the binding says it is Kith.town's.
  */
-export class KithSite extends WorkerEntrypoint<SiteEnv, KithSiteProps> implements KithSiteContract {
-  /** Whether somebody has an account here. */
-  account(input: KithPersonInput): Promise<SiteAccount> {
-    return this.#calls().account(input)
-  }
-  /** A linked campaign as it is on Kith.town now, whole. */
-  campaign(copy: CampaignCopy): Promise<CopyAnswer> {
-    return this.#calls().campaign(copy)
-  }
-  /** Link a campaign here to Kith.town's, or make one, and say what is here. */
-  link(ask: SiteLinkAsk): Promise<SiteLinkAnswer> {
-    return this.#calls().link(ask)
-  }
-  /** Who plays which character on a linked campaign now. */
-  characters(input: CharactersInput): ReturnType<KithSiteContract['characters']> {
-    return this.#calls().characters(input)
-  }
-  /** The stop sign went up or came down. A site where people play live shows it (`hearKithStop`). */
-  async stopped(): Promise<StoppedAnswer> {
-    fromKith(this.ctx.props)
-    return { ok: true, lifted: [] }
-  }
-
-  /** Private (`#`), so it is never offered as a call. */
-  #calls() {
-    return kithOf(this.env).calls(this.ctx.props, ACCOUNT_PAGE)
-  }
-}
+export class KithSite extends kithEntrypoint(
+  WorkerEntrypoint<SiteEnv, KithSiteProps>,
+  (env: SiteEnv, ctx) => ({
+    campaigns: kithOf(env, work => ctx.waitUntil(work)),
+    accountPage: ACCOUNT_PAGE
+  })
+) {}
 
 export default {
   fetch(request: Request, env: SiteEnv, ctx: ExecutionContext): Promise<Response> {

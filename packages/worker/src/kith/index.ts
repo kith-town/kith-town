@@ -13,8 +13,8 @@
  *
  * Unbound, away or refusing, Kith shows nothing and the site's campaigns play on.
  */
+export type { CampaignStop } from './campaign-stop'
 export type {
-  CampaignStop,
   KithCampaigns,
   KithSideOf,
   ToStart,

@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# smoke-production: does the live site actually answer?
+#
+#   bash tools/smoke-production.sh [--settle <seconds>]
+#
+# Each production deploy runs it (tools/workers-builds.ts), and .github/workflows/smoke.yml on a
+# schedule: a DNS record, a Redirect Rule, a secret or the database can break between deploys with
+# nothing in the repo changing. It only reads, and needs no credentials. Exits 1 if any check
+# fails, after running all of them; with --settle, a round that fails is run again until the time
+# is up, as a new version takes a moment to reach every location. SITE points it elsewhere, for a
+# try against `bun run preview`.
+set -euo pipefail
+
+SITE="${SITE:-https://{{domain}}}"
+# The bot's workers.dev address (`https://{{worker}}-discord-bot.<account>.workers.dev`), once its
+# Discord application is set up. Empty, it is not asked.
+BOT="${BOT:-}"
+
+settle=0
+if [ "${1:-}" = "--settle" ]; then settle="${2:?--settle takes seconds}"; fi
+
+# check <url> <status> <label> [text] [cookie]: a GET's status, following no redirect, and a fixed
+# string its body must hold.
+check() {
+  local url="$1" want="$2" label="$3" text="${4:-}" cookie="${5:-}"
+  local body got
+  body=$(mktemp)
+  # On a transport failure curl still writes `000` through -w, so it is taken as it is.
+  got=$(curl -sS -o "$body" -w '%{http_code}' --max-time 20 -H "cookie: $cookie" "$url") || true
+  got=${got:-000}
+  if [ "$got" != "$want" ]; then
+    echo "  FAIL $label: wanted $want, got $got" >&2
+    fail=1
+  elif [ -n "$text" ] && ! grep -qF -- "$text" "$body"; then
+    echo "  FAIL $label: the answer does not say '$text'" >&2
+    fail=1
+  else
+    echo "  ok   $label ($got)"
+  fi
+  rm -f "$body"
+}
+
+round() {
+  fail=0
+  # A page from each top section, as built.
+  check "$SITE/" 200 "home" "<h1"
+  check "$SITE/rules/" 200 "Reference" "<h1"
+  check "$SITE/build/" 200 "Builder" "<h1"
+  check "$SITE/campaigns/" 200 "Campaigns" "<h1"
+  check "$SITE/nope-does-not-exist/" 404 "a missing page" "<h1"
+
+  # The Worker and its database: a session nobody has is looked up, and signed out is an answer
+  # (401). With the database down or a table missing, this is a 500.
+  check "$SITE/auth/session/" 401 "the database answers" "" "{{worker}}_session=smoke"
+{{#kith}}
+  check "$SITE/api/campaigns/join/smoke-no-such-invite/" 404 "campaigns answer" "errorMessage"
+{{/kith}}
+
+  # `www` leads here by a Redirect Rule, which is only in the dashboard.
+  if [ "$SITE" = "https://{{domain}}" ]; then
+    local www
+    www=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "https://www.{{domain}}/") || true
+    if [[ "$www" == "301 $SITE/"* ]]; then
+      echo "  ok   www redirect"
+    else
+      echo "  FAIL www redirect: wanted 301 $SITE/, got ${www:-nothing}" >&2
+      fail=1
+    fi
+  fi
+
+  if [ -n "$BOT" ]; then check "$BOT/health" 200 "Discord bot"; fi
+}
+
+round
+while [ "$fail" -ne 0 ] && [ "$SECONDS" -lt "$settle" ]; do
+  echo "Again in 5 seconds"
+  sleep 5
+  round
+done
+exit "$fail"

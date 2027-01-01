@@ -1,6 +1,6 @@
 // What Kith tells a site of a campaign it is linked to, checked as the site reads it (see ./index.ts).
 
-/** Kith's campaign ids (`@kithtown/client`'s `kithCampaignId`). */
+/** Kith's campaign ids, as it writes them in an address. */
 export const KITH_CAMPAIGN_ID: RegExp = /^[A-Za-z0-9_-]{1,64}$/
 
 /** The campaign whose characters Kith asks for, as Kith and as the site know it, for `KithSite.characters`. */

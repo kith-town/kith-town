@@ -1,7 +1,8 @@
 /**
- * {{name}} on Workers Static Assets: one Worker for the whole site. Every page is
- * pre-rendered, so the script (src/worker/index.ts) runs only for what no file
- * answers. The Astro build reads this and writes what `cf deploy --prebuilt` ships.
+ * {{name}} on Workers Static Assets: one Worker for the whole site, `{{worker}}` ({{domain}}) and,
+ * with `--mode staging`, `{{worker}}-staging` (staging.{{domain}}). Every page is pre-rendered, so the
+ * script (src/worker/index.ts) runs only for what no file answers. The Astro build reads this and
+ * writes what `cf deploy --prebuilt` ships.
  */
 {{#kith}}
 import { bindings, type ConfigContext, defineConfig, triggers } from 'cf/config'
@@ -9,23 +10,89 @@ import { bindings, type ConfigContext, defineConfig, triggers } from 'cf/config'
 {{#noKith}}
 import { bindings, type ConfigContext, defineConfig } from 'cf/config'
 {{/noKith}}
-import { DATABASE } from './database.ts'
+import { DATABASES } from './database.ts'
 
-/** The modes: a deploy's `production`, and `development` for this computer (`astro dev`). */
-const MODES: readonly (string | undefined)[] = ['production', 'development', undefined]
+/** What differs between the Workers; the rest is one shape, so a new binding reaches them all. */
+interface Target {
+  readonly name: string
+  readonly workersDev: boolean
+  readonly domains: string[]
+  readonly database: { readonly name: string; readonly id: string }
+  /** Any number no other Worker on the account uses. */
+  readonly rateLimit: string
+{{#kith}}
+  /** Kith.town's Worker. Without one, the site's campaigns are its own. */
+  readonly kith?: string
+{{/kith}}
+  /** Secrets read from apps/web/.dev.vars. A deployed Worker's are set by hand, never here. */
+  readonly localSecrets?: readonly string[]
+}
+
+const PRODUCTION: Target = {
+  name: '{{worker}}',
+  workersDev: true,
+  // `www` is attached so a Redirect Rule can 301 it to the apex.
+  domains: ['{{domain}}', 'www.{{domain}}'],
+  database: DATABASES.production,
+{{#kith}}
+  rateLimit: '{{rateLimitId}}',
+  kith: 'kith'
+{{/kith}}
+{{#noKith}}
+  rateLimit: '{{rateLimitId}}'
+{{/noKith}}
+}
+
+// Where every green main lands first: storage of its own, never a live one.
+const STAGING: Target = {
+  name: '{{worker}}-staging',
+  workersDev: false,
+  domains: ['staging.{{domain}}'],
+  database: DATABASES.staging,
+{{#kith}}
+  rateLimit: '{{stagingRateLimitId}}',
+  kith: 'kith-staging'
+{{/kith}}
+{{#noKith}}
+  rateLimit: '{{stagingRateLimitId}}'
+{{/noKith}}
+}
+
+// This computer (`astro dev`).
+const LOCAL: Target = {
+  name: PRODUCTION.name,
+  workersDev: PRODUCTION.workersDev,
+  domains: PRODUCTION.domains,
+  database: PRODUCTION.database,
+  rateLimit: PRODUCTION.rateLimit,
+  localSecrets: ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET']
+}
+
+/** What a mode builds. A mistyped one throws: falling through would ship it to production. */
+function targetOf(mode: string | undefined): Target {
+  switch (mode) {
+    case 'staging':
+      return STAGING
+    case 'development':
+      return LOCAL
+    case 'production':
+    case undefined:
+      return PRODUCTION
+    default:
+      throw new Error(`cloudflare.config.ts: '${mode}' is no mode of ours (production, staging)`)
+  }
+}
 
 export default defineConfig(({ mode }: ConfigContext) => {
-  // A mistyped one throws: falling through would build it for production.
-  if (!MODES.includes(mode)) throw new Error(`cloudflare.config.ts: '${mode}' is no mode of ours`)
+  const target = targetOf(mode)
   return {
     worker: {
-      name: '{{worker}}',
+      name: target.name,
       entrypoint: 'src/worker/index.ts',
       compatibilityDate: '2026-07-13',
       compatibilityFlags: ['nodejs_compat'],
-      workersDev: true,
-      // `www` is attached so a Redirect Rule can 301 it to the apex.
-      domains: ['{{domain}}', 'www.{{domain}}'],
+      workersDev: target.workersDev,
+      domains: target.domains,
       // A miss runs the Worker, which answers the 404 page.
       assets: { notFoundHandling: 'none' },
       // Logs, traces, and Issues, the error tracker. The `workers` gate
@@ -40,33 +107,30 @@ export default defineConfig(({ mode }: ConfigContext) => {
         ASSETS: bindings.assets(),
         // Accounts and sessions, and whatever the site saves next. Its tables are
         // migrations/*.sql, applied by the deploy before the Worker ships.
-        SHARED: bindings.d1(DATABASE),
-        // At most 30 browser error reports a minute per address. `namespace` is any
-        // number no other Worker on the account uses.
+        SHARED: bindings.d1(target.database),
+        // At most 30 browser error reports a minute per address.
         ERROR_REPORT_LIMIT: bindings.rateLimit({
-          namespace: '{{rateLimitId}}',
+          namespace: target.rateLimit,
           simple: { limit: 30, period: 60 }
         }),
 {{#kith}}
-        // Kith.town's gateway, where campaigns are kept; it knows this site by `site`. A local
-        // build has none, and its campaigns are its own.
-        ...(mode === 'development'
+        // Kith.town's gateway, where campaigns are kept; it knows this site by `site`. Staging's is
+        // staging's.
+        ...(target.kith === undefined
           ? {}
           : {
               KITH: bindings.worker({
-                worker: 'kith',
+                worker: target.kith,
                 exportName: 'KithGateway',
                 props: { site: '{{worker}}' }
               })
             }),
 {{/kith}}
         // Secrets, both optional: the Discord application's OAuth client. Without them
-        // /auth/sign-in/ answers 503. The live Worker's are set by hand and a deploy keeps
-        // them; here they are read from apps/web/.dev.vars, and only for `development`,
-        // because a deploy stops at a declared secret the Worker lacks.
-        ...(mode === 'development'
-          ? { DISCORD_CLIENT_ID: bindings.secret(), DISCORD_CLIENT_SECRET: bindings.secret() }
-          : {})
+        // /auth/sign-in/ answers 503. Each deployed Worker's are set by hand and a deploy keeps
+        // them; they are declared for this computer alone, because a deploy stops at a declared
+        // secret the Worker lacks.
+        ...Object.fromEntries((target.localSecrets ?? []).map(name => [name, bindings.secret()]))
       }
     }
   }

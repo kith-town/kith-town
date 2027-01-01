@@ -165,6 +165,8 @@ describe('scaffold', () => {
     expect(pkg.workspaces.catalog['kithtown']).toBe(VERSION)
     const config = read(join('apps', 'web', 'cloudflare.config.ts'))
     expect(config).toContain("name: 'moves-town'")
+    expect(config).toContain("name: 'moves-town-staging'")
+    expect(config).toContain("domains: ['staging.moves.town']")
     expect(config).toContain("domains: ['moves.town', 'www.moves.town']")
     expect(read(join('packages', 'reference', 'lib', 'game.ts'))).toContain("'https://moves.town'")
   })
@@ -239,6 +241,18 @@ describe('scaffold', () => {
     expect(deploy).toContain('bun tools/workers-builds.ts deploy-bot')
     expect(deploy).toContain('MOVES_TOWN_DISCORD_CLIENT_ID')
     expect(deploy).toContain('${{ vars.OP_ENVIRONMENT_ID }}')
+    // Staging from a green main, production by hand, one commit to both Workers.
+    expect(deploy).toContain('staging-environment: "moves-town-staging"')
+    expect(deploy).toContain('staging-environment: "moves-town-discord-bot-staging"')
+    expect(deploy).toContain('workflow_dispatch:')
+    expect(deploy).toContain('production-sha: ${{ needs.site.outputs.sha }}')
+    // What watches it between deploys.
+    for (const shared of ['nightly', 'notify-red'])
+      expect(read(join('.github', 'workflows', `${shared}.yml`))).toContain(
+        `uses: alxjrvs/ci/.github/workflows/${shared}.yml@v1`
+      )
+    expect(read(join('.github', 'workflows', 'smoke.yml'))).toContain('tools/smoke-production.sh')
+    expect(read(join('tools', 'smoke-production.sh'))).toContain('SITE:-https://moves.town}')
     const dependabot = read(join('.github', 'dependabot.yml'))
     expect(dependabot).toContain('dependency-name: "kithtown"')
     // With no cooldown of its own, Dependabot holds every release back 3 days.
@@ -253,10 +267,13 @@ describe('scaffold', () => {
     )
     expect(read('gates.config.ts')).toContain("workers: ['apps/discord-bot', 'apps/web']")
     const deploy = read(join('tools', 'workers-builds.ts'))
+    const config = read(join('apps', 'web', 'cloudflare.config.ts'))
     expect(deploy).toContain('deployPreset(')
     // The database the deploy migrates is the one the site binds.
-    expect(deploy).toContain('production: DATABASE.id')
-    expect(read(join('apps', 'web', 'cloudflare.config.ts'))).toContain('bindings.d1(DATABASE)')
+    for (const target of ['production', 'staging']) {
+      expect(deploy).toContain(`${target}: DATABASES.${target}.id`)
+      expect(config).toContain(`database: DATABASES.${target}`)
+    }
     expect(read(join('apps', 'web', 'database.ts'))).toContain("name: 'moves-town-shared'")
     expect(files).toContain(join('apps', 'web', 'migrations', '0001_sign_in.sql'))
   })
@@ -285,11 +302,17 @@ describe('scaffold', () => {
     // The kit's tables, whole.
     const worker = (...path: string[]): string =>
       readFileSync(join(import.meta.dir, '..', '..', 'worker', 'src', ...path), 'utf8')
-    const [, sql = '?'] =
-      worker('kith', 'tables.ts').match(/KITH_CAMPAIGNS_SQL = `([\s\S]*?)`\n/) ?? []
-    const kit = sql.replaceAll('\\`', '`').trim()
+    const sqlIn = (file: string, name: string): string => {
+      const [, sql = '?'] =
+        worker('kith', file).match(new RegExp(`${name} = \`([\\s\\S]*?)\`\\n`)) ?? []
+      return sql.replaceAll('\\`', '`').trim()
+    }
+    const kit = sqlIn('tables.ts', 'KITH_CAMPAIGNS_SQL')
     expect(kit.length).toBeGreaterThan(1000)
     expect(read(web('migrations', '0002_campaigns.sql'))).toContain(kit)
+    expect(read(web('migrations', '0002_campaigns.sql'))).toContain(
+      sqlIn('stop-store.ts', 'KITH_STOPS_SQL')
+    )
   })
 
   test('without --kith, nothing in the site reaches Kith.town', () => {

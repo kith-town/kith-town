@@ -3,22 +3,30 @@
  * The kit does the rest, the same on every game site (`kithCampaigns` of `kithtown/kith/worker`):
  * starting one, linking it, taking Kith.town's copies, changing it, hiding it, letting it go.
  */
-import { GAME } from 'game-reference/game'
-import { type CampaignSite, type KithCampaigns, kithCampaigns } from 'kithtown/kith/worker'
+import {
+  type CampaignSite,
+  type KithCampaigns,
+  kithCampaigns,
+  stopsInD1,
+  type WaitUntil
+} from 'kithtown/kith/worker'
 import { d1Sql, type Sql } from 'kithtown/worker/d1'
 import { HAND_OFF } from '../lib/kith'
+import { SITE_ORIGIN } from '../lib/site'
 import type { SiteEnv } from './auth'
 
 /** Where a player downloads or deletes their account here (`src/pages/account.astro`). */
-export const ACCOUNT_PAGE: string = `${GAME.site}/account/`
+export const ACCOUNT_PAGE: string = `${SITE_ORIGIN}/account/`
 
 /** The most campaigns one account runs. */
 const MAX_CAMPAIGNS = 50
-export const MAX_NAME = 80
+const MAX_NAME = 80
 
-/** The campaigns here, as Kith.town keeps them. */
-export const kithOf = (env: Pick<SiteEnv, 'SHARED' | 'KITH'>): KithCampaigns =>
-  kithCampaigns(siteOf(env))
+type Env = Pick<SiteEnv, 'SHARED' | 'KITH'>
+
+/** The campaigns here, as Kith.town keeps them. `waitUntil`: a request's, for what outlives its page. */
+export const kithOf = (env: Env, waitUntil?: WaitUntil): KithCampaigns =>
+  kithCampaigns({ ...siteOf(env), ...(waitUntil ? { waitUntil } : {}) })
 
 /** Its players, the longest there first. */
 export const playersOf = (sql: Sql, id: string): Promise<{ accountId: string; name: string }[]> =>
@@ -29,7 +37,7 @@ export const playersOf = (sql: Sql, id: string): Promise<{ accountId: string; na
     id
   )
 
-export function siteOf(env: Pick<SiteEnv, 'SHARED' | 'KITH'>): CampaignSite {
+export function siteOf(env: Env): CampaignSite {
   const sql = d1Sql(env.SHARED)
   const unseat = (id: string, accountId: string) =>
     sql.run('delete from seats where campaign_id = ? and account_id = ?', id, accountId)
@@ -39,7 +47,7 @@ export function siteOf(env: Pick<SiteEnv, 'SHARED' | 'KITH'>): CampaignSite {
     kith: env.KITH,
     takes: null,
     nameMax: MAX_NAME,
-    url: id => `${GAME.site}/campaigns/${id}/`,
+    url: id => `${SITE_ORIGIN}/campaigns/${id}/`,
 
     async read(id) {
       const row = await sql.first<{ name: string; gm: string | null }>(
@@ -116,6 +124,24 @@ export function siteOf(env: Pick<SiteEnv, 'SHARED' | 'KITH'>): CampaignSite {
           Date.now()
         )
     },
+    async rename(id, name) {
+      await sql.run('update campaigns set name = ? where id = ?', name, id)
+    },
+    async unseat(id, accountId) {
+      await unseat(id, accountId)
+    },
+    async end(id) {
+      await sql.run('delete from seats where campaign_id = ?', id)
+      await sql.run(
+        `update campaigns set name = '', gm = null, deleted_at = ? where id = ?`,
+        Date.now(),
+        id
+      )
+    },
+
+    // The campaign's page asks for it (src/pages/campaigns/campaign.astro). A site with live rooms
+    // keeps it in them, and shows it on every open screen: `{ hear }`.
+    stops: stopsInD1(sql),
 
     // The site has no invites of its own, and its pages leave out a hidden campaign (`notAwaySql`).
     // One with a live room closes it in `hide`, and opens it again in `shown`.

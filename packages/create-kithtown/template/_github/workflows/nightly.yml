@@ -1,0 +1,24 @@
+# Every gate once a day on main, so a change outside the repo (a dependency, the platform) shows up
+# even on a quiet week. While it fails, one `nightly-failure` issue stays open. The shared Nightly
+# from https://github.com/alxjrvs/ci.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "0 7 * * *" # 07:00 UTC daily
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    permissions:
+      contents: read
+      issues: write
+    uses: alxjrvs/ci/.github/workflows/nightly.yml@v1
+    with:
+      run: bun run check

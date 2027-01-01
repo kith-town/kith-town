@@ -1,7 +1,8 @@
 ---
 /**
  * One campaign, at `/campaigns/<id>/` (`./[id].ts`): who is in it, its Kith.town side
- * (`<st-kith-tab>`), and for its GM the invite and handing it to another GM (`<st-hand-over>`).
+ * (`<st-kith-tab>`), its stop sign (`<st-stop-sign>`), and for its GM the invite and handing it to
+ * another GM (`<st-hand-over>`).
  */
 import Base from '../../layouts/Base.astro'
 import { SIGN_IN_PAGES } from '../../lib/kith'
@@ -11,6 +12,7 @@ import { SIGN_IN_PAGES } from '../../lib/kith'
     <p><a href="/campaigns/">Campaigns</a></p>
     <p data-error role="alert" hidden></p>
     <p data-signed-out hidden><a data-sign-in href={SIGN_IN_PAGES.signIn}>Sign in</a> to see this campaign.</p>
+    <st-stop-notice data-stop-notice hidden><p data-stop-said hidden></p></st-stop-notice>
     <div data-campaign hidden>
       <h1 data-name></h1>
       <h2>Players</h2>
@@ -28,6 +30,7 @@ import { SIGN_IN_PAGES } from '../../lib/kith'
       data-dialog
       goes="The campaign, its players and its invite."
     ></st-hand-over>
+    <st-stop-sign data-stop-sign hidden></st-stop-sign>
   </div>
 </Base>
 
@@ -35,10 +38,15 @@ import { SIGN_IN_PAGES } from '../../lib/kith'
   import 'kithtown/ui/button'
   import 'kithtown/kith/ui/hand-over'
   import 'kithtown/kith/ui/tab'
+  import 'kithtown/ui/stop-notice'
+  import 'kithtown/ui/stop-sign'
   import type { HandOverPlayer, StHandOver } from 'kithtown/kith/ui/hand-over'
   import { type KithSide, KithSideReader } from 'kithtown/kith/ui/side'
   import type { StKithTab } from 'kithtown/kith/ui/tab'
+  import type { StopAlert, StopSeen } from 'kithtown/kith/worker'
   import { confirmDialog } from 'kithtown/ui/confirm'
+  import type { StStopNotice } from 'kithtown/ui/stop-notice'
+  import type { StStopSign } from 'kithtown/ui/stop-sign'
   import { call, part, signedIn, wordsOf } from '../../lib/api'
 
   type Campaign = {
@@ -86,10 +94,81 @@ import { SIGN_IN_PAGES } from '../../lib/kith'
     tab.runs = runs
     tab.reader ??= new KithSideReader({
       read: () => call<KithSide>(`${API}kith/`),
-      answer: (sessionId, intent) => call<KithSide>(`${API}kith/`, 'PUT', { sessionId, intent })
+      answer: (sessionId, intent) => call<KithSide>(`${API}kith/answer/`, 'PUT', { sessionId, intent })
     })
+    sign.game = name
+    sign.runs = runs
+    notice.game = name
     part('campaign').hidden = false
+    sign.hidden = false
   }
+
+  const sign = part<StStopSign>('stop-sign')
+  const notice = part<StStopNotice>('stop-notice')
+  let stop: StopSeen | null = null
+  /** Counts presses and lifts, so an answer that set out before one is let go. */
+  let turn = 0
+
+  function drawStop(seen: StopSeen | null) {
+    if (seen?.at !== stop?.at) {
+      part('stop-said').hidden = true
+      notice.error = undefined
+    }
+    stop = seen
+    notice.hidden = seen === null
+    notice.by = seen?.by
+    notice.mayLift = seen?.mayLift === true
+  }
+  /** What the press came to, for whoever pressed it: only what is known to have happened. */
+  const saidOf = ({ posted, unconfirmed, trying }: StopAlert): string =>
+    posted
+      ? 'Sent. This campaign’s page and its Discord show the pause, without your name.'
+      : unconfirmed
+        ? 'Sent. This campaign’s page shows the pause, without your name. Discord hasn’t confirmed its alert, so tell anyone who may have missed it.'
+        : trying
+          ? 'Sent. This campaign’s page shows the pause, without your name. It hasn’t reached Discord yet: Kith.town keeps trying, so tell everyone yourself too.'
+          : 'Sent. This campaign’s page shows the pause, without your name. Anyone who doesn’t have it open won’t see it, so tell them yourself.'
+
+  /** Asked every ten seconds while the page is looked at: one that is missed is asked for again. */
+  async function lookForStop() {
+    if (document.visibilityState !== 'visible') return
+    const asked = turn
+    const answer = await call<{ stop: StopSeen | null }>(`${API}stop/`).catch(() => null)
+    if (answer !== null && asked === turn) drawStop(answer.stop)
+  }
+  sign.addEventListener('st-stop', async () => {
+    sign.busy = true
+    part('error').hidden = true
+    turn += 1
+    try {
+      const { stop, told } = await call<{ stop: StopSeen | null; told: StopAlert }>(
+        `${API}stop/`,
+        'POST'
+      )
+      drawStop(stop)
+      const said = part('stop-said')
+      said.textContent = saidOf(told)
+      said.hidden = stop === null
+    } catch (error) {
+      say(new Error(`The Stop Sign wasn’t sent: tell everyone yourself. ${wordsOf(error)}`))
+    } finally {
+      turn += 1
+      sign.busy = false
+    }
+  })
+  notice.addEventListener('st-resume', async () => {
+    if (stop === null) return
+    notice.busy = true
+    turn += 1
+    try {
+      drawStop((await call<{ stop: StopSeen | null }>(`${API}stop/?at=${stop.at}`, 'DELETE')).stop)
+    } catch (error) {
+      notice.error = wordsOf(error)
+    } finally {
+      turn += 1
+      notice.busy = false
+    }
+  })
 
   part('hand-over').addEventListener('click', () => {
     dialog.error = undefined
@@ -124,7 +203,13 @@ import { SIGN_IN_PAGES } from '../../lib/kith'
   })
 
   signedIn()
-    .then(is => (is ? draw() : undefined))
+    .then(async is => {
+      if (!is) return
+      await draw()
+      await lookForStop()
+      setInterval(lookForStop, 10_000)
+      document.addEventListener('visibilitychange', lookForStop)
+    })
     .catch(say)
 </script>
 
@@ -133,5 +218,12 @@ import { SIGN_IN_PAGES } from '../../lib/kith'
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
+  }
+</style>
+
+<style is:global>
+  /* The stop sign floats at the foot of the window: the page ends with room for it. */
+  body:has(st-stop-sign:not([hidden])) .site-footer {
+    padding-block-end: 5rem;
   }
 </style>

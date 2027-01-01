@@ -94,6 +94,7 @@ export function placeholders(options: SiteOptions): Readonly<Record<string, stri
     kithtownVersion: options.kithtownVersion,
     rulesRepo: options.rulesRepo ?? '',
     rateLimitId: rateLimitId(options.domain),
+    stagingRateLimitId: rateLimitId(`staging.${options.domain}`),
     keyPrefix: keyPrefix(options.domain),
     year: String(new Date().getUTCFullYear())
   }

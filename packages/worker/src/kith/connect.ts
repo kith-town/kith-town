@@ -5,6 +5,7 @@
 // `CampaignRefusal`.
 import type { CampaignChange, CampaignCopy, ManagedTable } from '@kithtown/client'
 import type { CampaignSafety } from '@kithtown/core/kith'
+import { type CampaignStop, campaignStop } from './campaign-stop'
 import { type CampaignParts, campaignParts } from './campaigns'
 import type { KithSite, KithSiteProps } from './entrypoint'
 import { siteGateway } from './gateway'
@@ -18,28 +19,12 @@ import {
   ProvisionRefusal
 } from './refusal'
 import { kithSafety, safetyChangeOf } from './safety'
-import {
-  answerKithSession,
-  forgetKithCharacters,
-  KITH_INTENTS,
-  type KithIntent,
-  pressKithStop,
-  resumeKithStop
-} from './session'
-import type { CampaignSite, HeldCopy, KithCaller, SiteCampaign, StopStore } from './site'
+import { answerKithSession, forgetKithCharacters, KITH_INTENTS, type KithIntent } from './session'
+import type { CampaignSite, HeldCopy, KithCaller, SiteCampaign } from './site'
 import { cutName, namedAccount, rowOf, SOMEONE } from './site'
 import { KithStartRefusal, type KithStartRefusalCode } from './start'
 import type { KithStart } from './starting'
-import {
-  forgetStopPresser,
-  liftStop,
-  pressStop,
-  type StopAlert,
-  type StopSeen,
-  stopSeen,
-  stopTaken,
-  tellStop
-} from './stop'
+import { forgetStopPresser } from './stop'
 import { answerKithWiki } from './wiki'
 
 /** A request's `waitUntil`: work that outlives its answer. */
@@ -164,16 +149,6 @@ export interface KithCampaigns {
   calls(props: KithSiteProps | undefined, accountPage: string): KithSite
   /** Once a night: every copy against Kith's own. How many differed. Never throws. */
   check(): Promise<number>
-}
-
-/** A campaign's stop sign, where no live room keeps it. */
-export interface CampaignStop {
-  /** As they see it now, or null while it is down. */
-  seen(me: KithCaller, id: string): Promise<StopSeen | null>
-  /** Anybody in it presses it: up here, told on Kith, and what came of the alert. */
-  press(me: KithCaller, id: string): Promise<StopAlert & { readonly at: number }>
-  /** Take down the one that went up at `at`. */
-  lift(me: KithCaller, id: string, at: number): Promise<void>
 }
 
 const START: Record<KithStartRefusalCode, CampaignRefusalCode> = {
@@ -529,7 +504,10 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
       const campaignId = await parts.linkOf(id)
       return answerKithWiki(request, { kith, viewer: me.discordId, campaignId, runner })
     },
-    stop: 'hear' in site.stops ? undefined : stopIn(site.stops),
+    stop:
+      'hear' in site.stops
+        ? undefined
+        : campaignStop({ stops: site.stops, kith, linkOf: parts.linkOf, inIt, no, finished }),
 
     comeIn: parts.comeIn,
     giveUp,
@@ -571,53 +549,5 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     const [own, theirs] = await Promise.all([site.invites?.of(code), parts.ofInvite(code)])
     const id = own ?? theirs
     return id === null || (await parts.isAway(id)) ? null : id
-  }
-
-  function stopIn(stops: StopStore): CampaignStop {
-    return {
-      async seen(me, id) {
-        const { gm } = await inIt(me, id)
-        return stopSeen(await stops.read(id), {
-          account: me.accountId,
-          runs: gm === me.accountId
-        })
-      },
-      async press(me, id) {
-        const { gm } = await inIt(me, id)
-        const { accountId: account } = me
-        const press = { id: crypto.randomUUID(), account, name: me.name?.trim() || SOMEONE, gm }
-        const work = async () => {
-          // Here first: it needs neither Kith nor Discord.
-          const up = await stops.change(id, state => pressStop(state, press, Date.now()))
-          const link = await parts.linkOf(id)
-          const { kithId, ...told } = await tellStop({
-            press: link === null ? null : () => pressKithStop(kith, me.discordId, link, up.id),
-            post: async () => 'no'
-          })
-          if (kithId !== null)
-            await stops.change(id, state => ({ state: stopTaken(state, up.id, kithId) }))
-          return { at: up.state.at ?? Date.now(), ...told }
-        }
-        return finished(work())
-      },
-      async lift(me, id, at) {
-        const { gm } = await inIt(me, id)
-        const viewer = { account: me.accountId, runs: gm === me.accountId }
-        const work = async () => {
-          const { ids } = await stops.change(id, state => {
-            const lifted = liftStop(state, viewer, at)
-            if (lifted === null) throw no('notYourStop')
-            return lifted
-          })
-          const link = await parts.linkOf(id)
-          if (ids.length === 0 || link === null) return
-          // Not taken there now, Kith finds it out as it next tells this site.
-          await resumeKithStop(kith, me.discordId, link, ids).catch(error =>
-            console.warn('[stop sign] Kith.town did not take it down', error)
-          )
-        }
-        return finished(work())
-      }
-    }
   }
 }

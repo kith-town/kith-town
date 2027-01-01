@@ -1,19 +1,22 @@
-# Publishes {{name}} and its Discord bot once CI is green on main. What each step
-# does is tools/workers-builds.ts (the kit's deployPreset).
+# Deploys {{name}} and its Discord bot to staging (https://staging.{{domain}}) once CI is green on
+# main. Production ships by hand: Run workflow, on main, sends the commit staging runs to
+# https://{{domain}} and its bot, then tags it as a release. What each step does is
+# tools/workers-builds.ts (the kit's deployPreset).
 #
 # It runs the shared Deploy from alxjrvs/ci: only main's green head ships,
 # one deploy at a time, and the Cloudflare credentials come from the
 # 1Password Environment kith-town-ci (kith-town org secret OP_SERVICE_ACCOUNT_TOKEN,
-# org variable OP_ENVIRONMENT_ID). There is no manual trigger: to redeploy, re-run
-# the last green Deploy run. Like every workflow_run trigger, this file is read
-# from main.
+# org variable OP_ENVIRONMENT_ID). To redeploy, re-run the last green Deploy run.
+# Like every workflow_run trigger, this file is read from main.
 name: Deploy
+run-name: Deploy to ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] the shared Deploy acts only on main's green CI
     workflows: [CI]
     types: [completed]
     branches: [main]
+  workflow_dispatch: # Run workflow: ships what staging runs to {{domain}}
 
 permissions:
   contents: read
@@ -28,12 +31,17 @@ jobs:
       deployments: read
     with:
       name: "{{worker}}"
+      staging-environment: "{{worker}}-staging"
       # The D1 migrations, then `cf deploy` from apps/web.
       build: WORKERS_CI_BRANCH="$BRANCH" WORKERS_CI_COMMIT_SHA="$SHA" bun tools/workers-builds.ts build
       run: WORKERS_CI_BRANCH="$BRANCH" bun tools/workers-builds.ts deploy
       op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}
       url: https://{{domain}}
       health-url: https://{{domain}}/
+      staging-url: https://staging.{{domain}}
+      staging-health-url: https://staging.{{domain}}/
+      # A release is what went live: v<date> on the commit, with its pull requests.
+      release: v
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
 
@@ -48,12 +56,16 @@ jobs:
     with:
       name: "{{worker}}-discord-bot"
       environment: "{{worker}}-discord-bot"
+      staging-environment: "{{worker}}-discord-bot-staging"
+      # One manual run ships one commit to both.
+      production-sha: ${{ needs.site.outputs.sha }}
       paths: '^(apps/discord-bot/|packages/|tools/|bun\.lock$|bunfig\.toml$|package\.json$|tsconfig\.json$|\.bun-version$|\.github/workflows/deploy\.yml$)'
       # `cf deploy` from apps/discord-bot. To register the slash commands too, put the
       # Discord application's client in the 1Password Environment as {{keyPrefix}}_DISCORD_CLIENT_ID
-      # and {{keyPrefix}}_DISCORD_CLIENT_SECRET, then use these two lines instead of `run`:
+      # and {{keyPrefix}}_DISCORD_CLIENT_SECRET, then use these lines instead of `run`:
       #   run: DISCORD_CLIENT_ID="${{keyPrefix}}_DISCORD_CLIENT_ID" DISCORD_CLIENT_SECRET="${{keyPrefix}}_DISCORD_CLIENT_SECRET" WORKERS_CI_BRANCH="$BRANCH" bun tools/workers-builds.ts deploy-bot
       #   keys: CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID {{keyPrefix}}_DISCORD_CLIENT_ID {{keyPrefix}}_DISCORD_CLIENT_SECRET
+      #   staging-keys: CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
       run: WORKERS_CI_BRANCH="$BRANCH" bun tools/workers-builds.ts deploy-bot
       op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}
     secrets:

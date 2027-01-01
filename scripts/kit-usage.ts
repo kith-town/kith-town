@@ -317,9 +317,11 @@ function main(): void {
     const exported = kitExports(join(ROOT, 'packages'))
     const exports = unusedExports(exported, [
       ...sources,
-      ...['apps/site', 'packages/create-kithtown/template'].flatMap(dir =>
-        readSources(join(ROOT, dir))
-      ),
+      ...[
+        'apps/site',
+        'packages/create-kithtown/template',
+        'packages/create-kithtown/template-kith'
+      ].flatMap(dir => readSources(join(ROOT, dir))),
       ...readKitSources(join(ROOT, 'packages'))
     ])
     if (asJson) {
