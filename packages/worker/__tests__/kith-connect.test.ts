@@ -9,7 +9,7 @@ import {
   kithCampaigns,
   kithEntrypoint
 } from '../src/kith/index'
-import { GM, OTHER, PLAYER, site } from './kith-site'
+import { copyOf, GM, OTHER, PLAYER, person, site } from './kith-site'
 
 const ORIGIN = 'https://site.example'
 const gia: KithCaller = { accountId: 'gm', discordId: GM, name: 'Gia' }
@@ -187,6 +187,26 @@ describe('a site’s campaigns over HTTP', () => {
     })
   })
 
+  test('who pressed the stop sign is unsaid once they leave on Kith', async () => {
+    const { ask, campaigns, started, kith } = await pages()
+    await ask(pat, 'POST join/', { invite: await started() })
+    await ask(pat, 'POST row-g1/stop/')
+    expect((await ask(gia, 'GET row-g1/stop/'))?.said).toMatchObject({ stop: { by: 'Pat' } })
+    const { copy } = kith.state
+    if (copy === null) throw new Error('not linked')
+    const gone = copyOf({ ...copy, number: copy.number + 1, players: [] })
+    await campaigns.calls({ caller: 'kith' }, 'account/').campaign(gone)
+    const seen = (await ask(gia, 'GET row-g1/stop/'))?.said
+    expect(seen).toMatchObject({ stop: { mine: false, mayLift: true } })
+    expect(seen).not.toHaveProperty('stop.by')
+  })
+
+  test('a campaign never takes an id that is an address of its own', async () => {
+    const { ask } = await pages()
+    for (const id of ['start', 'join'])
+      expect(await ask(gia, 'POST start/', { id, name: 'X' })).toMatchObject({ status: 400 })
+  })
+
   test('the stop sign is up for everybody, and comes down for whoever pressed it or the GM', async () => {
     const { ask, started, kith, campaigns } = await pages()
     const invite = await started()
@@ -324,5 +344,15 @@ describe('the class Kith calls', () => {
     const somebody = { discordId: GM } as never
     expect(await as({ caller: 'kith' }).account(somebody)).toMatchObject({ held: true })
     await expect((async () => as({}).account(somebody))()).rejects.toThrow('not_kith')
+  })
+
+  test('says a site’s own refusal to Kith’s GM', async () => {
+    const make = async () => {
+      throw new CampaignRefusal('full', 'You have 50 campaigns')
+    }
+    const { own } = await pages({ make })
+    const entry = new KithSite({ props: { caller: 'kith' }, waitUntil() {} }, { site: own })
+    const ask = { kithCampaignId: 'c9', name: 'Theirs', gm: person(GM) }
+    expect(await entry.link(ask)).toEqual({ ok: false, refusal: 'You have 50 campaigns' })
   })
 })

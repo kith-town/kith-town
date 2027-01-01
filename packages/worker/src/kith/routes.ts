@@ -118,6 +118,7 @@ async function answered(
   if (ask === 'POST start ') {
     const { link, id, name, kithCampaignId: picked } = await sent(request)
     if (link === true) return json(await campaigns.look(me, { link: true }))
+    if (id === 'start' || id === 'join') return errorJson(400, 'Not a campaign')
     for (const one of [id, picked])
       if (one !== undefined && (typeof one !== 'string' || !CODE.test(one)))
         return errorJson(400, 'Not a campaign')

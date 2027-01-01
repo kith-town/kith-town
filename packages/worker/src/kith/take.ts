@@ -26,6 +26,7 @@ import {
   SOMEONE
 } from './site'
 import { beingMade } from './starting'
+import { unpressedIn } from './stop-store'
 
 /** How many newer copies may land while one is settled before Kith is left to send again. */
 const MAX_ROUNDS = 5
@@ -173,6 +174,11 @@ async function write(
   const { campaign, back, ...written } = await asCopied(site, id, before, held, accounts, now)
   const [moved] = await Promise.all([
     site.keep(id, campaign),
+    unpressedIn(
+      site.stops,
+      id,
+      campaign.goes.map(({ accountId }) => accountId)
+    ),
     // Back on Kith's word: a leaving or removal here no longer holds.
     back.length > 0 &&
       site.sql.run(

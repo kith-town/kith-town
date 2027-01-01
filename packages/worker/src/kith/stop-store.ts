@@ -1,8 +1,8 @@
 // The stop sign on a site without live rooms: kept in its database, pressed and taken down from a
 // campaign's page, which asks for it while it is looked at (see ./index.ts). The rules are ./stop's.
 import type { Sql } from '../d1/sql'
-import type { StopHeard, StopStore } from './site'
-import { hearKithStop, NO_STOP, type StopState } from './stop'
+import type { StopHeard, StopRooms, StopStore } from './site'
+import { forgetStopPresser, hearKithStop, NO_STOP, type StopState } from './stop'
 
 /** {@link stopsInD1}'s table, as SQL a site copies into its own migrations. */
 export const KITH_STOPS_SQL = `-- Each campaign's stop sign (kithtown/kith/worker): \`state\` is JSON, and \`version\` counts its changes.
@@ -70,4 +70,19 @@ export async function hearInStore(
     hearKithStop(state, { rev, up: presses }, Date.now())
   )
   return lifted
+}
+
+/** Once they are off campaign `id`, nobody is told whose press of its stop sign was theirs. */
+export async function unpressedIn(
+  stops: StopRooms | StopStore,
+  id: string,
+  accounts: readonly string[]
+): Promise<void> {
+  // A room forgets its own as they leave it.
+  if ('hear' in stops || accounts.length === 0) return
+  await stops.change(id, state => ({
+    state: state.presses.some(({ account }) => account !== null && accounts.includes(account))
+      ? accounts.reduce(forgetStopPresser, state)
+      : state
+  }))
 }

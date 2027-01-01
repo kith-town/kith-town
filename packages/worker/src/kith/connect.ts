@@ -24,7 +24,7 @@ import type { CampaignSite, HeldCopy, KithCaller, SiteCampaign } from './site'
 import { cutName, namedAccount, rowOf, SOMEONE } from './site'
 import { KithStartRefusal, type KithStartRefusalCode } from './start'
 import type { KithStart } from './starting'
-import { forgetStopPresser } from './stop'
+import { unpressedIn } from './stop-store'
 import { answerKithWiki } from './wiki'
 
 /** A request's `waitUntil`: work that outlives its answer. */
@@ -235,15 +235,8 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
         console.warn(`[kith] a player off ${id} was not ${back ? 'cleared' : 'noted'}`, error)
       )
 
-  /** Once they are off it, nobody is told whose press of its stop sign was theirs. */
-  const unpressed = async (id: string, accountId: string): Promise<void> => {
-    if ('hear' in site.stops) return
-    await site.stops.change(id, state => ({
-      state: state.presses.some(press => press.account === accountId)
-        ? forgetStopPresser(state, accountId)
-        : state
-    }))
-  }
+  const unpressed = (id: string, accountId: string): Promise<void> =>
+    unpressedIn(site.stops, id, [accountId])
 
   async function ended(me: KithCaller, id: string): Promise<void> {
     await parts.forget(id, me.discordId, () => site.end(id, me))

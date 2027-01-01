@@ -2,7 +2,7 @@
 import type { CampaignCopy, CopyAnswer, SiteLinkAnswer, SiteLinkAsk } from '@kithtown/client'
 import type { KithCampaigns } from './connect'
 import type { KithPersonInput } from './names'
-import { ProvisionRefusal } from './refusal'
+import { CampaignRefusal, ProvisionRefusal } from './refusal'
 import type { StoppedAnswer, StoppedInput } from './stop'
 import type { CharactersInput } from './told'
 
@@ -90,7 +90,8 @@ export function fromKith(props: KithSiteProps | undefined): void {
 
 /**
  * One of Kith's calls to a site's `KithSite`, answered: only to Kith ({@link fromKith}). A
- * {@link ProvisionRefusal} answers `{ ok: false, refusal }`; anything else is
+ * {@link ProvisionRefusal}, or a {@link CampaignRefusal} from the site's own steps, answers
+ * `{ ok: false, refusal }`; anything else is
  * logged here and reaches Kith as a bare `<call>_failed`, its text kept back.
  */
 export async function kithSiteAnswer<T extends object>(
@@ -102,7 +103,8 @@ export async function kithSiteAnswer<T extends object>(
   try {
     return { ok: true, ...(await work()) }
   } catch (error) {
-    if (error instanceof ProvisionRefusal) return { ok: false, refusal: error.message }
+    if (error instanceof ProvisionRefusal || error instanceof CampaignRefusal)
+      return { ok: false, refusal: error.message }
     console.error(`Kith.town’s ${call} failed`, error)
     throw new Error(`${call}_failed`)
   }
