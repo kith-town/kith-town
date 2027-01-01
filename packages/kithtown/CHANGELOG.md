@@ -1,5 +1,11 @@
 # kithtown
 
+## 10.2.1
+
+### Patch Changes
+
+- [#626](https://github.com/kith-town/kith-town/pull/626) [`ee82d4f`](https://github.com/kith-town/kith-town/commit/ee82d4f85a24d389e5d5b5ecf3d4fbceb98f7ebf) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new campaign links on its first try when Kith.town's own send of it lands first, and is never taken for one that is gone. `ABANDONED_VIEW_TRANSITIONS` also drops Chrome's "Skipped ViewTransition due to document being hidden".
+
 ## 10.2.0
 
 ### Minor Changes
