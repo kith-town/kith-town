@@ -435,3 +435,49 @@ it('keeps another device’s edit when a delete is undone after a refresh', asyn
   await phone.send()
   expect(account.item()).toMatchObject({ hp: 4, notes: 'laptop' })
 })
+
+it('asks once of a value changed again while the first change was on its way', async () => {
+  phone = device(account, { asks: () => true })
+  await phone.open()
+  laptop.use()
+  laptop.edit({ hp: 6 })
+  await laptop.send()
+  phone.slow = 20
+  phone.use()
+  phone.edit({ hp: 4 })
+  phone.saved().refresh()
+  const sending = phone.send()
+  await Bun.sleep(30)
+  phone.edit({ hp: 3 })
+  await sending
+  await phone.send()
+  expect(phone.saved().asks()).toHaveLength(1)
+  expect(phone.saved().asks()[0]).toMatchObject({ mine: 3, theirs: 6 })
+})
+
+it('keeps an edit to a new item whose first save lands after an older list answers', async () => {
+  // The device's clock is behind, so only the queue knows that its second edit is the later one.
+  account.ahead = Date.now() + 1_000_000
+  account.beforePost = () => Bun.sleep(60)
+  phone.edit({ notes: 'new' }, 'item-b')
+  await Bun.sleep(820)
+  phone.saved().refresh()
+  await Bun.sleep(10)
+  phone.edit({ hp: 7 }, 'item-b')
+  await Bun.sleep(80)
+  account.beforePost = undefined
+  await phone.send()
+  expect(account.item('item-b')).toMatchObject({ notes: 'new', hp: 7 })
+})
+
+it('sends what a delete stopped, once the delete is undone', async () => {
+  const was = { ...(phone.at() as Item), hp: 2 }
+  phone.edit({ hp: 2 })
+  const { updatedAt } = phone.at() as Item
+  phone.remove('item-a', true)
+  expect(phone.saved().takeBack('item-a')).toBe(true)
+  phone.set([{ ...was, updatedAt }])
+  await Bun.sleep(900)
+  expect(account.item()?.hp).toBe(2)
+  expect(phone.saved().status()).toBe('saved')
+})

@@ -49,6 +49,10 @@ export interface Account {
   item(id?: string): Item | null
   ops(): Record<string, string>[]
   seed(item: Item): void
+  /** A slow line: what a save waits for before the database sees it. */
+  beforePost?: (() => Promise<unknown>) | undefined
+  /** How far its clock is past its usual start. */
+  ahead?: number
 }
 
 /** The account's side: what each browser's `fetch` reaches. */
@@ -56,17 +60,19 @@ export function server(extra: Partial<D1List<Me>> = {}): Account {
   const db = database()
   const list: D1List<Me> = { table: 'items', one: 'item', maxBytes: 2_000, most: 5, ...extra }
   let clock = 1_000_000
-  const call = async (url: string, init: RequestInit | undefined, who: string | null) =>
-    who === null
+  const call = async (url: string, init: RequestInit | undefined, who: string | null) => {
+    if (init?.method === 'POST') await self.beforePost?.()
+    return who === null
       ? new Response('{}', { status: 401 })
       : ((await handleSavedList(
           new Request(`https://x.test${url}`, init),
           db,
           { accountId: who },
           list,
-          ++clock
+          ++clock + (self.ahead ?? 0)
         )) ?? new Response('{}', { status: 404 }))
-  return {
+  }
+  const self: Account = {
     db,
     call,
     item: (id = 'item-a'): Item | null => {
@@ -83,6 +89,7 @@ export function server(extra: Partial<D1List<Me>> = {}): Account {
         ['ana', item.id, JSON.stringify(item), item.updatedAt]
       )
   }
+  return self
 }
 
 export interface Device {

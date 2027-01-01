@@ -145,7 +145,9 @@ export function createQueue(options: QueueOptions): Queue {
         const now = valueAt(both, clash.path)
         if (!sameValue(now, clash.mine) && !sameValue(now, clash.theirs)) continue
         both = withValueAt(both, clash.path, clash.theirs)
-        asks.push(ask)
+        // Two edits of one value behind each other: the player's last is the one to offer.
+        const same = asks.findIndex(each => sameValue(each.path, ask.path))
+        asks.splice(same < 0 ? asks.length : same, 1, ask)
       }
     const { patch, unset } = diffBodies(theirs, both)
     const { unset: _, ...op } = w.op

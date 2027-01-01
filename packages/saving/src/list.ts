@@ -23,8 +23,8 @@ const RETRY_MS = 5_000
 const MAX_RETRY_MS = 120_000
 /** A window that comes into focus reads the account again at most this often. */
 const FOCUS_MS = 10_000
-/** Answers that say nothing of the item: a session that lapsed, a slow line, too many at once. */
-const TRY_AGAIN = new Set<number>([401, 408, 425, 429, SAVED.another, SAVED.notYet])
+/** Answers that say nothing of the item: a lapsed session, a copy the account lost, a slow line. */
+const TRY_AGAIN = new Set<number>([401, 404, 408, 425, 429, SAVED.another, SAVED.notYet])
 /** Why an edit waits that only a shorter one gets past. */
 const TOO_LARGE = 'tooLarge'
 
@@ -395,8 +395,9 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
         if (known.has(mine.id)) continue
         list.push(mine)
         held[mine.id] = landed(mine.id) ? (now[mine.id] ?? 0) : 0
-        // The account does not have it: it goes up whole.
-        if (!landed(mine.id)) queue.forget(mine.id)
+        // Not in the account: it goes up whole, unless that is what waits, and may be landing now.
+        const first = queue.waiting(mine.id)[0]
+        if (!landed(mine.id) && first && first.op.baseSeq !== null) queue.forget(mine.id)
       }
       replace(list)
       holding.set({ account, at: held })
@@ -457,6 +458,10 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
     }
     // The account's from now, sent or not: a lapse before it is sent must not pass it on.
     if (at(id) === undefined) note(id, 0)
+    sendSoon(id)
+  }
+
+  function sendSoon(id: string) {
     if (!signedIn()) return
     clearTimeout(timers.get(id))
     setStatus('syncing')
@@ -545,6 +550,7 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
     takeBack: id => {
       if (!deletes.takeBack(id)) return false
       deletedMeanwhile.delete(id)
+      if (queue.waiting(id).length > 0) sendSoon(id)
       return true
     },
     gaveAway: id => {
