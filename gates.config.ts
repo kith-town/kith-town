@@ -90,7 +90,7 @@ const CHECKS: readonly CheckSpec[] = [
     overBudget: {
       'apps/kith/src/db/schema.ts': 927,
       'apps/kith/src/discord/interactions.ts': 936,
-      'apps/kith/src/http/app.ts': 704,
+      'apps/kith/src/http/app.ts': 700,
       'packages/astro/src/index.ts': 729,
       'packages/astro/src/sw.ts': 711,
       'packages/core/src/search.ts': 1101,

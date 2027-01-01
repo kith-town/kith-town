@@ -1,6 +1,6 @@
 # The stop sign and the suggestion box
 
-A campaign's safety tools are on its Safety tab (`/games/<slug>/safety`,
+A campaign's safety tools are on its Safety tab (`/campaigns/<slug>/safety`,
 `web/src/pages/SafetyTab.tsx`), for the people in it: lines and veils, what the stop
 sign does, its codes of conduct and the suggestion box. Its game site has the same tab
 over the same list (`<st-safety>`), so a change on either shows on the other within a

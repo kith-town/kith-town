@@ -1,4 +1,4 @@
-/** What a campaign's Settings keep behind links of their own, by address: `/games/<slug>/settings/<part>`. */
+/** What a campaign's Settings keep behind links of their own, by address: `/campaigns/<slug>/settings/<part>`. */
 export const PARTS = {
   page: 'Public page',
   conduct: 'Code of conduct',

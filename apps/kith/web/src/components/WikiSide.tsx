@@ -12,7 +12,7 @@ export function WikiSide({ slug }: { slug: string }) {
   const on = page ? open?.kind : hidden ? 'hidden' : (kind ?? 'all')
   const secret = wiki.pages.filter(one => one.hidden).length
   const to = (which: string, search: { kind?: string; hidden?: true }) => ({
-    to: '/games/$slug/wiki' as const,
+    to: '/campaigns/$slug/wiki' as const,
     params: { slug },
     search,
     resetScroll: false,

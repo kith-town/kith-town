@@ -130,6 +130,9 @@ export default defineConfig((ctx: ConfigContext) => {
           '/__errors',
           '/media/*',
           // Each game's pages arrive with its own app manifest linked (src/http/game-apps.ts).
+          '/campaigns/*',
+          // Where campaigns were: sent on (src/http/moved.ts).
+          '/games',
           '/games/*',
           '/privacy',
           // A campaign card for other sites to embed (src/http/embed.ts).

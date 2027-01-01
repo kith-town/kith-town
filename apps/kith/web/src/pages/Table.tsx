@@ -21,8 +21,8 @@ export const VIS_LABEL: Record<Visibility, string> = {
  */
 export function Table() {
   const { kind, id } = useParams({ from: '/shell/table/$kind/$id' })
-  if (kind === 'campaign') return <Navigate to="/games/$slug" params={{ slug: id }} replace />
-  return <Navigate to="/games" replace />
+  if (kind === 'campaign') return <Navigate to="/campaigns/$slug" params={{ slug: id }} replace />
+  return <Navigate to="/campaigns" replace />
 }
 
 /** What a link can be, in words. */

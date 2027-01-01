@@ -18,7 +18,7 @@ export function NoDateYet({ item, shell, onDone }: EntryProps<'find-date'>) {
       <Button
         slot="actions"
         variant="primary"
-        href={`/games/${encodeURIComponent(id)}#find-a-date`}
+        href={`/campaigns/${encodeURIComponent(id)}#find-a-date`}
       >
         Find a date
       </Button>

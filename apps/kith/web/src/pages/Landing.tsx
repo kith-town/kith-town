@@ -282,7 +282,7 @@ function Slide({
 
 function GameLink({ game, children }: { game: GameSummary; children: ReactNode }) {
   return (
-    <Link to="/games/$slug" params={{ slug: game.slug }}>
+    <Link to="/campaigns/$slug" params={{ slug: game.slug }}>
       {children}
     </Link>
   )

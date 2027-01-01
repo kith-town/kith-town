@@ -140,11 +140,11 @@ describe('the callback', () => {
   it('sends somebody who cancelled on Discord back to their page, to try another way', async () => {
     const response = await get(
       '/console/callback?error=access_denied&state=s1',
-      `${STATE_COOKIE}=s1; kith_next=${encodeURIComponent('/games/colossus?signup=in&for=campaign:colossus')}`
+      `${STATE_COOKIE}=s1; kith_next=${encodeURIComponent('/campaigns/colossus?signup=in&for=campaign:colossus')}`
     )
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe(
-      '/games/colossus?signup=in&for=campaign%3Acolossus&signin=cancelled'
+      '/campaigns/colossus?signup=in&for=campaign%3Acolossus&signin=cancelled'
     )
     expect(response.headers.get('set-cookie') ?? '').not.toMatch(
       new RegExp(`${SESSION_COOKIE}=[^;]`)
@@ -265,13 +265,13 @@ describe('signing in from Discord', () => {
     ).run()
     const token = await issueLoginToken(e, '1001', new Date())
 
-    const page = await get(`/console/login/discord?t=${encodeURIComponent(token)}&next=/games`)
+    const page = await get(`/console/login/discord?t=${encodeURIComponent(token)}&next=/campaigns`)
     expect(page.status).toBe(200)
     expect(page.headers.get('set-cookie')).toBeNull()
     const html = await page.text()
     expect(html).toContain('Ada &#60;L&#62;')
     expect(html).toContain('method="post"')
-    expect(html).toContain('name="next" value="/games"')
+    expect(html).toContain('name="next" value="/campaigns"')
     expect(html).not.toContain('no-referrer')
 
     const response = await postLink(token)

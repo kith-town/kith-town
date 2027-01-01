@@ -210,7 +210,7 @@ function PersonRow({
           {seats.map((table, at) => (
             <Fragment key={table.id}>
               {at === 0 ? '' : at === seats.length - 1 ? ' and ' : ', '}
-              <Link to="/games/$slug" params={{ slug: table.id }}>
+              <Link to="/campaigns/$slug" params={{ slug: table.id }}>
                 {table.name}
               </Link>
               {as(table)}

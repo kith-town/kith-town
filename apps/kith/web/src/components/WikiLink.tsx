@@ -47,14 +47,14 @@ export function WikiLink({ text }: { text: string }) {
   const page = wiki.find(title)
   if (page)
     return (
-      <Link to="/games/$slug/wiki/$page" params={{ slug: wiki.slug, page: page.slug }}>
+      <Link to="/campaigns/$slug/wiki/$page" params={{ slug: wiki.slug, page: page.slug }}>
         {words}
       </Link>
     )
   if (!wiki.mayRun) return words
   return (
     <Link
-      to="/games/$slug/wiki"
+      to="/campaigns/$slug/wiki"
       params={{ slug: wiki.slug }}
       search={{ new: title }}
       className="wiki-unwritten"

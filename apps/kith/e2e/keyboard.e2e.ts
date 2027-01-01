@@ -136,7 +136,7 @@ test('a Stop Sign that is up is an alert, and the keyboard is back on the sign',
       return route.fulfill({ json: { id: 'press-01', channel: true, posted: true } })
     }
   })
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   await page.getByRole('button', { name: 'Stop Sign' }).press('Enter')
   await page.getByRole('button', { name: 'Yes, stop the game' }).press('Enter')
   await expect(page.getByRole('alert', { name: 'Stop Sign' })).toContainText('is paused')
@@ -149,7 +149,7 @@ test('each panel of a campaign is a heading, without what is said beside it', as
     'GET /me/tables': tables,
     'GET /campaigns/lantern/plan': { ...plan([]), nextStates: ['HIATUS'] }
   })
-  await page.goto('/games/lantern/sessions')
+  await page.goto('/campaigns/lantern/sessions')
   await page.getByRole('button', { name: 'Add a session' }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'Add a session' })).toBeVisible()
   await page.getByRole('link', { name: 'Settings' }).click()

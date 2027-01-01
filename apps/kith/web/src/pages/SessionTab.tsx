@@ -71,7 +71,7 @@ function Standing({ plan }: { plan: SessionPlan }) {
  */
 export function SessionTab() {
   const { sessionId } = useParams({
-    from: '/shell/games/$slug/sessions/$sessionId'
+    from: '/shell/campaigns/$slug/sessions/$sessionId'
   })
   const plan = useSessionPlan(sessionId)
   const [last, setSaid] = useState<Said | null>(null)

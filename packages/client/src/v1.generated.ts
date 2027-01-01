@@ -229,7 +229,7 @@ export type paths = {
                     };
                     content: {
                         "application/json": {
-                            /** @description Its address: /games/{id}. */
+                            /** @description Its address: /campaigns/{id}. */
                             id: string;
                             /** @description Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way). */
                             also?: {
@@ -6308,7 +6308,7 @@ export type paths = {
                     };
                     content: {
                         "application/json": {
-                            /** @description Its address: /games/{id}. */
+                            /** @description Its address: /campaigns/{id}. */
                             id: string;
                             /** @description Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way). */
                             also?: {

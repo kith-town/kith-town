@@ -169,7 +169,7 @@ export function RosterEdit({ id }: { id: string }) {
     change(who.person, { remove: true }, () => `${name} is out of the campaign.`, {
       where: place >= 0 ? 'party' : 'sign-ups',
       done: () => {
-        if (userId === myId) void navigate({ to: '/games' })
+        if (userId === myId) void navigate({ to: '/campaigns' })
       }
     })
   }

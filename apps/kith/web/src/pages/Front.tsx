@@ -96,7 +96,7 @@ function Wall({ campaigns }: { campaigns: CampaignCardData[] }) {
 function FrontCard({ campaign }: { campaign: CampaignCardData }) {
   return (
     <CampaignCard
-      campaign={{ ...campaign, url: `/games/${encodeURIComponent(campaign.slug)}` }}
+      campaign={{ ...campaign, url: `/campaigns/${encodeURIComponent(campaign.slug)}` }}
       byLabel=""
       nextLabel="Next"
       timeZone={shownZone()}

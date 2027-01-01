@@ -18,8 +18,8 @@ type Answer = Survey['answers'][number]
  * what each player said under it, or one player's answers from first to last.
  */
 export function SurveyResults() {
-  const { slug, surveyId } = useParams({ from: '/shell/games/$slug/surveys/$surveyId' })
-  const { player } = useSearch({ from: '/shell/games/$slug/surveys/$surveyId' })
+  const { slug, surveyId } = useParams({ from: '/shell/campaigns/$slug/surveys/$surveyId' })
+  const { player } = useSearch({ from: '/shell/campaigns/$slug/surveys/$surveyId' })
   const surveys = useTableSurveys(slug)
   const together = useTogether(surveyId)
   const survey = surveys.data?.surveys.find(one => one.id === surveyId)
@@ -60,7 +60,7 @@ export function SurveyResults() {
 }
 
 const Back = ({ slug, campaign }: { slug: string; campaign: string | undefined }) => (
-  <Link to="/games/$slug/surveys" params={{ slug }} className="halves-back">
+  <Link to="/campaigns/$slug/surveys" params={{ slug }} className="halves-back">
     {campaign ? `${campaign} surveys` : 'Surveys'}
   </Link>
 )
@@ -84,7 +84,7 @@ function Side({
   one: Answer | undefined
 }) {
   const to = {
-    to: '/games/$slug/surveys/$surveyId',
+    to: '/campaigns/$slug/surveys/$surveyId',
     params: { slug, surveyId: survey.id }
   } as const
   return (

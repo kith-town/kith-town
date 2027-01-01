@@ -29,7 +29,7 @@ export function StartCircle() {
       { name: name.trim(), timezone: browserZone() },
       {
         onSuccess: circle =>
-          void navigate({ to: '/games', search: { show: 'run', circle: circle.id } })
+          void navigate({ to: '/campaigns', search: { show: 'run', circle: circle.id } })
       }
     )
   }
@@ -91,7 +91,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           ) : (
             <p className="muted">
               If there is a circle here, only whoever started it can change it. Yours are under{' '}
-              <Link to="/games" search={{ show: 'run' }}>
+              <Link to="/campaigns" search={{ show: 'run' }}>
                 Campaigns you run
               </Link>
               .
@@ -103,7 +103,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
   return (
     <SplitPage
       over={
-        <Link to="/games" search={{ show: 'run' }} className="halves-back">
+        <Link to="/campaigns" search={{ show: 'run' }} className="halves-back">
           Campaigns
         </Link>
       }
@@ -132,8 +132,8 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
             </label>
           ) : null}
           <div className="row">
-            {/* One circle per Discord server (MAX_OWNED_CIRCLES each): /games?show=run&new is where another one starts. */}
-            <Button href="/games?show=run&new">Create a circle</Button>
+            {/* One circle per Discord server (MAX_OWNED_CIRCLES each): /campaigns?show=run&new is where another one starts. */}
+            <Button href="/campaigns?show=run&new">Create a circle</Button>
           </div>
         </>
       }

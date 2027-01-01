@@ -66,7 +66,7 @@ export function Embed({ id }: { id: string }) {
         ) : card.isPending && card.errorUpdateCount === 0 ? null : none ? (
           <p className="muted">
             Only a public campaign that’s running or signing up gets a card. Choose “Anyone” under{' '}
-            <Link to="/games/$slug/settings" params={{ slug: id }} hash="campaign">
+            <Link to="/campaigns/$slug/settings" params={{ slug: id }} hash="campaign">
               Who can see it
             </Link>{' '}
             and it shows up here.

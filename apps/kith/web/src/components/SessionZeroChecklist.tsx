@@ -152,7 +152,7 @@ function Players({ plan }: { plan: CampaignPlan }) {
       {on && listing ? (
         <p className="muted">
           {SEEN_BY[listing.visibility as keyof typeof SEEN_BY] ?? SEEN_BY.members}{' '}
-          <Link to="/games/$slug/settings" params={{ slug: id }} hash="campaign">
+          <Link to="/campaigns/$slug/settings" params={{ slug: id }} hash="campaign">
             Change who can see it
           </Link>
         </p>
@@ -181,7 +181,7 @@ function SessionZeros({ plan, home }: { plan: CampaignPlan; home: CampaignHome }
       action={
         <div className="row gap-8">
           {poll ? (
-            <Link to="/games/$slug/sessions" params={{ slug }} hash="polls" className="btn">
+            <Link to="/campaigns/$slug/sessions" params={{ slug }} hash="polls" className="btn">
               See the answers
             </Link>
           ) : record.data && !asking ? (
@@ -189,7 +189,7 @@ function SessionZeros({ plan, home }: { plan: CampaignPlan; home: CampaignHome }
               Find a date
             </Button>
           ) : null}
-          <Link to="/games/$slug/sessions" params={{ slug }} hash="add-session" className="btn">
+          <Link to="/campaigns/$slug/sessions" params={{ slug }} hash="add-session" className="btn">
             Add a date
           </Link>
         </div>
@@ -200,7 +200,7 @@ function SessionZeros({ plan, home }: { plan: CampaignPlan; home: CampaignHome }
           {zeros.map(one => (
             <li key={one.sessionId}>
               <Link
-                to="/games/$slug/sessions/$sessionId"
+                to="/campaigns/$slug/sessions/$sessionId"
                 params={{ slug, sessionId: one.sessionId }}
               >
                 {one.name}
@@ -256,14 +256,14 @@ function Survey({ id }: { id: string }) {
       action={
         last ? (
           <Link
-            to="/games/$slug/surveys/$surveyId"
+            to="/campaigns/$slug/surveys/$surveyId"
             params={{ slug: id, surveyId: last.id }}
             className="btn"
           >
             Read the answers
           </Link>
         ) : (
-          <Link to="/games/$slug/surveys" params={{ slug: id }} className="btn">
+          <Link to="/campaigns/$slug/surveys" params={{ slug: id }} className="btn">
             Send a survey
           </Link>
         )
@@ -285,7 +285,7 @@ function RegularTime({ plan }: { plan: CampaignPlan }) {
       name="Regular time"
       done={stated}
       action={
-        <Link to="/games/$slug/settings" params={{ slug: plan.id }} hash="when" className="btn">
+        <Link to="/campaigns/$slug/settings" params={{ slug: plan.id }} hash="when" className="btn">
           Set a time
         </Link>
       }

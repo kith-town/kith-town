@@ -56,7 +56,7 @@ so one opens for anybody who has its address.
 ## Editing
 
 A table's page (its tagline, the game it plays, its pitch, image, crest and
-sound) is edited in its Settings, `/games/<id>/settings`, by whoever
+sound) is edited in its Settings, `/campaigns/<id>/settings`, by whoever
 may act on the campaign (`canAct`: its GMs and whoever runs its circle). It writes the entry above.
 Uploads go to the `MEDIA` bucket under a fresh key, through `POST /api/v1/campaigns/<id>/media`. Every
 save is in the audit log as `campaign.words`, every upload as `campaign.media`. A save sets only the

@@ -47,7 +47,7 @@ export function CampaignsSide({ current }: { current: Show | 'people' | undefine
         {(Object.keys(VIEWS) as Show[]).map(show => (
           <Link
             key={show}
-            to="/games"
+            to="/campaigns"
             search={{ show }}
             resetScroll={false}
             activeOptions={{ exact: true }}

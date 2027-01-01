@@ -28,7 +28,7 @@ export function SettingsTab() {
   if (moved)
     return (
       <Navigate
-        to="/games/$slug/settings/$part"
+        to="/campaigns/$slug/settings/$part"
         params={{ slug, part: moved.part }}
         hash={moved.hash}
         replace
@@ -51,9 +51,9 @@ export function SettingsTab() {
 /** One of the parts of Settings with an address of its own. */
 export function SettingsPart() {
   const { slug } = useCampaign()
-  const { part } = useParams({ from: '/shell/games/$slug/settings/$part' })
+  const { part } = useParams({ from: '/shell/campaigns/$slug/settings/$part' })
   const plan = useCampaignPlan(slug)
-  if (!isPart(part)) return <Navigate to="/games/$slug/settings" params={{ slug }} replace />
+  if (!isPart(part)) return <Navigate to="/campaigns/$slug/settings" params={{ slug }} replace />
   if (part === 'page') return <PageWords id={slug} />
   if (part === 'conduct') return <CampaignConductForm key={slug} id={slug} />
   return (

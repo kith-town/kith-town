@@ -37,8 +37,8 @@ describe('legacyRedirect', () => {
   })
 
   it('moves page loads on kith.alxjrvs.com too, the hostname before kith.town', () => {
-    expect(legacyRedirect('GET', new URL('https://kith.alxjrvs.com/games/arcs?x=1'))).toBe(
-      'https://kith.town/games/arcs?x=1'
+    expect(legacyRedirect('GET', new URL('https://kith.alxjrvs.com/campaigns/arcs?x=1'))).toBe(
+      'https://kith.town/campaigns/arcs?x=1'
     )
     expect(legacyRedirect('POST', new URL('https://kith.alxjrvs.com/interactions'))).toBeNull()
   })

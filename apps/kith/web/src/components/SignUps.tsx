@@ -197,7 +197,7 @@ export function SignUps({
             <>
               {link ? 'Only people with your invite link can join. ' : ''}To let anyone ask, change
               who can see it in{' '}
-              <Link to="/games/$slug/settings" params={{ slug: id }}>
+              <Link to="/campaigns/$slug/settings" params={{ slug: id }}>
                 Settings
               </Link>
               .

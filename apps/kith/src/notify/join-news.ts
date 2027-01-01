@@ -26,7 +26,7 @@ import { emailClaimed, SITE } from './email-reminders.ts'
  * What is said about somebody asking to join a campaign: to whoever answers it, and
  * to them once it is answered. Beside the Inbox, which says both without either.
  */
-const pageOf = (campaignId: string) => `${SITE}/games/${encodeURIComponent(campaignId)}`
+const pageOf = (campaignId: string) => `${SITE}/campaigns/${encodeURIComponent(campaignId)}`
 
 const plain = (content: string, components: Record<string, unknown>[] = []): MessagePayload => ({
   content,

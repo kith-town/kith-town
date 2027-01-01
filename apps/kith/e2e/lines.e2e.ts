@@ -3,7 +3,7 @@ import { CAMPAIGN_HOME } from './campaign-home'
 import { SIGNED_IN, standIn } from './stand-in'
 
 /** A campaign's Safety tab: the kit's `<st-safety>` over Kith.town's own list. */
-const SAFETY = '/games/lantern-road/safety'
+const SAFETY = '/campaigns/lantern-road/safety'
 
 test('a player adds a line and a veil, and opens the tab from an old link', async ({ page }) => {
   const lines = [{ id: 'a', kind: 'line', body: 'Spiders' }]
@@ -18,8 +18,8 @@ test('a player adds a line and a veil, and opens the tab from an old link', asyn
     }
   })
   // The GM's notes have this address.
-  await page.goto('/games/lantern-road#lines')
-  await expect(page).toHaveURL(/\/games\/lantern-road\/safety#lines$/)
+  await page.goto('/campaigns/lantern-road#lines')
+  await expect(page).toHaveURL(/\/campaigns\/lantern-road\/safety#lines$/)
   const panel = page.getByRole('region', { name: 'Lines and veils' })
   await expect(panel.getByRole('listitem')).toHaveText(['Spiders'])
   await expect(panel).toBeInViewport()
@@ -72,7 +72,7 @@ test('somebody not in the campaign has no Safety tab', async ({ page }) => {
     'GET /homes/lantern-road/conduct': { campaign: 'No spoilers.', gms: [] }
   })
   await page.goto(SAFETY)
-  await expect(page).toHaveURL(/\/games\/lantern-road$/)
+  await expect(page).toHaveURL(/\/campaigns\/lantern-road$/)
   await expect(page.locator('#conduct')).toBeVisible()
   await expect(
     page.getByRole('navigation', { name: 'Campaign', exact: true }).getByText('Safety')

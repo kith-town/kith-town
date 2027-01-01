@@ -11,7 +11,7 @@ test('a campaign’s page has its own code of conduct, and its GM’s', async ({
     'GET /homes/lantern-road': { asOf: 0, home: CAMPAIGN_HOME },
     'GET /homes/lantern-road/conduct': { campaign: 'No spoilers.', gms: [ROWAN] }
   })
-  await page.goto('/games/lantern-road/safety')
+  await page.goto('/campaigns/lantern-road/safety')
   const boxes = page.locator('#conduct')
   await expect(boxes.getByRole('heading', { level: 2 })).toHaveText([
     'GM general code of conduct',
@@ -29,7 +29,7 @@ test('a code of conduct nobody has written has no box', async ({ page }) => {
     'GET /homes/lantern-road': { asOf: 0, home: CAMPAIGN_HOME },
     'GET /homes/lantern-road/conduct': { campaign: null, gms: [ROWAN] }
   })
-  await page.goto('/games/lantern-road/safety')
+  await page.goto('/campaigns/lantern-road/safety')
   await expect(page.getByRole('heading', { name: /code of conduct/ })).toHaveText([
     'GM general code of conduct'
   ])

@@ -321,7 +321,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<Delivery> {
         : gaveUpPost
           ? 'Kith.town couldn’t post the alert in the game’s Discord channel.'
           : 'Kith.town couldn’t post the alert in the game’s Discord channel yet. It will keep trying for half an hour.'
-  const link = `${SITE}/games/${encodeURIComponent(row.gameId)}`
+  const link = `${SITE}/campaigns/${encodeURIComponent(row.gameId)}`
 
   let dmed = false
   if (gm && age <= EMAIL_WITHIN_SECONDS) {

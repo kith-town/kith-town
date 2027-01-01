@@ -489,7 +489,7 @@ export function remindDm(
       // No post to answer on: a campaign needs no Discord channel, and its page takes the answer.
       where ??
         (campaign
-          ? `Answer on Kith.town: ${ORIGIN}/games/${encodeURIComponent(campaign.id)}`
+          ? `Answer on Kith.town: ${ORIGIN}/campaigns/${encodeURIComponent(campaign.id)}`
           : 'Answer on the attendance post.')
     ].join('\n'),
     components: [],

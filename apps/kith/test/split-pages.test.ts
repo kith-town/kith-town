@@ -19,7 +19,7 @@ const OWN_MAIN: Record<string, string> = {
   'pages/Landing.tsx': 'the slideshow',
   'pages/Poster.tsx': 'a campaign’s own page signed out, dark over its art',
   'pages/SignedIn.tsx': 'the way back from signing in',
-  'router.tsx': 'a wait on the way to the sign-in page'
+  'components/Shell.tsx': 'a wait on the way to the sign-in page'
 }
 
 /** Routed pages with no `SplitPage`, and why. The pages under those of `FRAMES` are in theirs. */

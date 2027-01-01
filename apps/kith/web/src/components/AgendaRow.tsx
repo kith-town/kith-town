@@ -249,7 +249,7 @@ export function AgendaRow({
   const toSession = (words: string, className = '') => (
     <Link
       className={className}
-      to="/games/$slug/sessions/$sessionId"
+      to="/campaigns/$slug/sessions/$sessionId"
       params={{ slug: row.campaignId ?? '', sessionId: row.sessionId }}
     >
       {words}

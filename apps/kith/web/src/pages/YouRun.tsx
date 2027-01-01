@@ -15,7 +15,7 @@ import { bySoonest, type OwnGame, OwnRows } from '../components/GameGrid.tsx'
 const unlisted = (table: TableToRun): OwnGame => ({
   unlisted: true,
   ...{ slug: table.id, name: table.name, state: table.state, runs: table.runs },
-  ...{ kind: 'campaign', url: `/games/${encodeURIComponent(table.id)}`, label: null },
+  ...{ kind: 'campaign', url: `/campaigns/${encodeURIComponent(table.id)}`, label: null },
   ...{
     open: false,
     mine: false,
@@ -34,7 +34,7 @@ export function YouRun() {
   const tables = useMyTables()
   const { run: rows = [], everRan } = useCampaignLists()
   const { circles, loaded, error, query } = useCirclesIRun()
-  const search = useSearch({ from: '/shell/games' })
+  const search = useSearch({ from: '/shell/campaigns' })
   const starting = search.new === true
   const making = loaded && !error && !starting
   const listed = useHomes()
@@ -60,7 +60,7 @@ export function YouRun() {
           {plays ? (
             <>
               The ones you play in are under{' '}
-              <Link to="/games" search={{ show: 'yours' }}>
+              <Link to="/campaigns" search={{ show: 'yours' }}>
                 Yours
               </Link>
               .
@@ -68,7 +68,7 @@ export function YouRun() {
           ) : everRan ? null : (
             <>
               Or{' '}
-              <Link to="/games" search={{ show: 'others' }}>
+              <Link to="/campaigns" search={{ show: 'others' }}>
                 find one to play in
               </Link>
               .
@@ -122,7 +122,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
             setName('')
             setTyped(null)
             setAlsoOn('')
-          } else void navigate({ to: '/games/$slug', params: { slug: id } })
+          } else void navigate({ to: '/campaigns/$slug', params: { slug: id } })
         }
       }
     )
@@ -137,7 +137,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
         {notThere ? (
           <p className="notice" role="status">
             {notThere.refusal}{' '}
-            <Link to="/games/$slug" params={{ slug: notThere.id }}>
+            <Link to="/campaigns/$slug" params={{ slug: notThere.id }}>
               Open the campaign
             </Link>
           </p>

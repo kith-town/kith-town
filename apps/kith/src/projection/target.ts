@@ -130,7 +130,7 @@ export function discordProjectedContent(target: ProjectionTarget) {
  * the place things are decided.
  */
 export function sessionLink({ campaign }: ProjectionTarget): string | null {
-  return campaign ? `${SITE}/games/${encodeURIComponent(campaign.id)}` : null
+  return campaign ? `${SITE}/campaigns/${encodeURIComponent(campaign.id)}` : null
 }
 
 /** The site people use. */

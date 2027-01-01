@@ -91,7 +91,7 @@ const OnSessions = ({ id }: { id: string | null }) =>
   id === null ? (
     'on Sessions'
   ) : (
-    <Link to="/games/$slug/sessions" params={{ slug: id }}>
+    <Link to="/campaigns/$slug/sessions" params={{ slug: id }}>
       on Sessions
     </Link>
   )

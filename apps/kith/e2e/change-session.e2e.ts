@@ -24,7 +24,7 @@ test('a session moves to another day, and says what becomes of who was out', asy
       return route.fulfill({ json: { outcome: 'changed' } })
     }
   })
-  await page.goto('/games/lantern/sessions/s4')
+  await page.goto('/campaigns/lantern/sessions/s4')
   await page.getByRole('button', { name: 'Change time or place' }).click()
   const form = page.getByRole('form', { name: 'Change time or place' })
   const send = form.getByRole('button', { name: 'Change session and tell the party' })
@@ -53,7 +53,7 @@ test('locked in, only its closing time and place change', async ({ page }) => {
     'GET /campaigns/lantern/plan': plan([upcoming(4, WEEK)]),
     'GET /sessions/s4/plan': session(4, WEEK, { state: 'LOCKED' })
   })
-  await page.goto('/games/lantern/sessions/s4')
+  await page.goto('/campaigns/lantern/sessions/s4')
   await page.getByRole('button', { name: 'Change time or place' }).click()
   const form = page.getByRole('form', { name: 'Change time or place' })
   await expect(form.getByLabel('Day', { exact: true })).toBeDisabled()
@@ -79,7 +79,7 @@ test('one with a place of its own can go back to its campaign’s channel', asyn
       return route.fulfill({ json: { outcome: 'changed' } })
     }
   })
-  await page.goto('/games/lantern/sessions/s4')
+  await page.goto('/campaigns/lantern/sessions/s4')
   await page.getByRole('button', { name: 'Change time or place' }).click()
   const form = page.getByRole('form', { name: 'Change time or place' })
   await expect(form.getByLabel('Place', { exact: true })).toHaveValue('Cleo’s house')
@@ -107,7 +107,7 @@ test('one at the same time as another asks first, moved or added', async ({ page
       return route.fulfill({ status: 201, json: { id: 's6' } })
     }
   })
-  await page.goto('/games/lantern/sessions')
+  await page.goto('/campaigns/lantern/sessions')
   // The list says when each one is.
   await expect(page.locator('.session-row').filter({ hasText: 'Session 5' })).toContainText(
     /\d:\d\d (AM|PM)/
@@ -152,7 +152,7 @@ test('a campaign says where it usually meets', async ({ page }) => {
       return route.fulfill({ json: { ...plan([]), usualPlace: 'The Attic' } })
     }
   })
-  await page.goto('/games/lantern/settings')
+  await page.goto('/campaigns/lantern/settings')
   await page.getByLabel('Usual place').fill('The Attic')
   await page.locator('.settings-form').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Saved.')).toBeVisible()

@@ -24,7 +24,7 @@ test('adding a session with nothing filled in marks each field, and the first on
       return route.fulfill({ json: { id: 's9' } })
     }
   })
-  await page.goto('/games/lantern/sessions')
+  await page.goto('/campaigns/lantern/sessions')
   await page.getByRole('button', { name: 'Add a session' }).click()
   const form = page.locator('#add-session')
   const name = form.getByLabel('Name', { exact: true })
@@ -64,7 +64,7 @@ test('a survey with no title or question says so, and sends nothing', async ({ p
       return route.fulfill({ json: {} })
     }
   })
-  await page.goto('/games/lantern/surveys')
+  await page.goto('/campaigns/lantern/surveys')
   await page.getByRole('button', { name: 'Send to 2 players' }).click()
   await expect(page.locator('.missing')).toHaveText(['Give it a title.', 'Write the question.'])
   await expect(page.getByLabel('Title')).toBeFocused()
@@ -73,7 +73,7 @@ test('a survey with no title or question says so, and sends nothing', async ({ p
 
 test('a session’s emptied day is asked for, not taken as nothing to save', async ({ page }) => {
   await standIn(page, { ...asGm, 'GET /sessions/s4/plan': session(4, WEEK) })
-  await page.goto('/games/lantern/sessions/s4')
+  await page.goto('/campaigns/lantern/sessions/s4')
   await page.getByRole('button', { name: 'Change time or place' }).click()
   const form = page.getByRole('form', { name: 'Change time or place' })
   const change = form.getByRole('button', { name: /^Change session/ })

@@ -65,18 +65,18 @@ describe('safeNext', () => {
 
 describe('sign in from the site', () => {
   it('remembers where to come back to', async () => {
-    const response = await get('/console/login?next=%2Fgames')
+    const response = await get('/console/login?next=%2Fcampaigns')
     const cookies = response.headers.getSetCookie()
-    expect(cookies.some(c => c.startsWith(`${NEXT_COOKIE}=%2Fgames`))).toBe(true)
+    expect(cookies.some(c => c.startsWith(`${NEXT_COOKIE}=%2Fcampaigns`))).toBe(true)
   })
 
   it('lands on that page after the callback', async () => {
     const response = await get(
       '/console/callback?code=c1&state=s1',
-      `${STATE_COOKIE}=s1; ${NEXT_COOKIE}=%2Fgames`
+      `${STATE_COOKIE}=s1; ${NEXT_COOKIE}=%2Fcampaigns`
     )
     expect(response.status).toBe(302)
-    expect(response.headers.get('location')).toBe('/games')
+    expect(response.headers.get('location')).toBe('/campaigns')
   })
 
   it("falls back to the inbox for the slash command's link, or a hostile next", async () => {

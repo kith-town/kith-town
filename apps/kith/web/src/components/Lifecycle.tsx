@@ -177,7 +177,7 @@ export function OnABreak({ plan }: { plan: CampaignPlan }) {
       <div className="panel-body stack gap-12">
         <p className="muted">
           No sessions show until {plan.backOn ? plainDay(plan.backOn) : 'you bring it back'}.{' '}
-          <Link to="/games/$slug/settings" params={{ slug: plan.id }} hash="conclude">
+          <Link to="/campaigns/$slug/settings" params={{ slug: plan.id }} hash="conclude">
             {plan.backOn ? 'Change the day' : 'Set the day it’s back'}
           </Link>
         </p>

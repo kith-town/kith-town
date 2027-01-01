@@ -131,7 +131,7 @@ test('one circle’s settings are a link beside Campaigns, once it has a server'
   page
 }) => {
   await run(page, [ATTIC], [ROAD, TIDE], [ADA])
-  await page.goto('/games?show=run')
+  await page.goto('/campaigns?show=run')
   await side(page).getByRole('link', { name: 'Circle', exact: true }).click()
   await expect(page).toHaveURL(/\/circles\/attic\/settings$/)
   // Its own tabs are over it, and its head has the way back.
@@ -144,7 +144,7 @@ test('the one circle somebody has is never named on Campaigns, and leads to a se
   page
 }) => {
   await run(page, [{ ...ATTIC, connected: false }], [ROAD], [ADA])
-  await page.goto('/games?show=run')
+  await page.goto('/campaigns?show=run')
   await expect(page.getByRole('button', { name: 'Create campaign' })).toBeVisible()
   await expect(page.getByLabel('Circle', { exact: true })).toHaveCount(0)
   await expect(page.locator('main')).not.toContainText('The Attic')
@@ -156,7 +156,7 @@ test('the one circle somebody has is never named on Campaigns, and leads to a se
 
 test('several circles are picked from by name', async ({ page }) => {
   await run(page, [ATTIC, CELLAR], [ROAD, MARSH], [ADA])
-  await page.goto('/games?show=run')
+  await page.goto('/campaigns?show=run')
   await side(page).getByRole('link', { name: 'The Cellar' }).click()
   await expect(page).toHaveURL(/\/circles\/cellar\/settings$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Cellar settings')
@@ -213,8 +213,8 @@ test('a circle’s admin says when it isn’t set, and its hour is a list of tim
 })
 
 for (const [from, to] of [
-  ['/circles', /\/games\?show=run$/],
-  ['/circles?new', /\/games\?show=run&new=true$/],
+  ['/circles', /\/campaigns\?show=run$/],
+  ['/circles?new', /\/campaigns\?show=run&new=true$/],
   ['/circles/attic', /\/circles\/attic\/settings$/],
   // Until a campaign named its own game, a circle kept a list of them.
   ['/circles/attic/games', /\/circles\/attic\/settings$/]
@@ -243,10 +243,10 @@ test('starting a circle leads straight to its first campaign', async ({ page }) 
   await page.route('**/api/v1/session', route =>
     route.fulfill({ json: { ...SIGNED_IN, runsTable: false, circlesRun: 0 } })
   )
-  await page.goto('/games?show=run&new')
+  await page.goto('/campaigns?show=run&new')
   await page.getByLabel('Circle name').fill('The Cellar')
   await page.getByRole('button', { name: 'Create circle' }).click()
-  await expect(page).toHaveURL(/\/games\?show=run&circle=cellar$/)
+  await expect(page).toHaveURL(/\/campaigns\?show=run&circle=cellar$/)
   await expect(page.getByText('Create a campaign').first()).toBeVisible()
   await expect(page.getByLabel('Circle', { exact: true })).toHaveValue('cellar')
   await expect(page.getByLabel('Circle name')).toHaveCount(0)
@@ -257,7 +257,7 @@ test('somebody who runs nothing yet is offered a campaign to run', async ({ page
   await page.route('**/api/v1/session', route =>
     route.fulfill({ json: { ...SIGNED_IN, runsTable: false, circlesRun: 0 } })
   )
-  await page.goto('/games')
+  await page.goto('/campaigns')
   // Only somebody who runs one has people in it.
   await expect(side(page).getByRole('link', { name: 'People' })).toHaveCount(0)
   await page.locator('main').getByRole('link', { name: 'Run a campaign' }).click()
@@ -278,6 +278,6 @@ test('somebody who runs nothing yet is offered a campaign to run', async ({ page
   await page.getByLabel('Also create on').selectOption('')
   await expect(page.getByLabel('Game system')).toHaveValue('Lanternfall')
   await page.getByRole('button', { name: 'Create campaign' }).click()
-  await expect(page).toHaveURL(/\/games\/road$/)
+  await expect(page).toHaveURL(/\/campaigns\/road$/)
   expect(made).toEqual({ name: 'The Lantern Road', system: 'Lanternfall' })
 })

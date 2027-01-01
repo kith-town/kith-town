@@ -1,6 +1,6 @@
 /**
  * One game's service worker. The same script is registered once per game, each
- * time scoped to that game's path (`/games/<slug>`, web/src/pwa.ts), so every
+ * time scoped to that game's path (`/campaigns/<slug>`, web/src/pwa.ts), so every
  * game installs as its own app with its own cache, and none sees another's.
  *
  * What it does, and no more:
@@ -14,14 +14,20 @@
  *   by its own "as of". Nothing else of `/v1` (your inbox, `/me`) is kept, and
  *   every kept answer is forgotten when whoever is signed in changes.
  *
+ * Campaigns were at `/games/<slug>` before. A browser keeps the worker it registered there, and
+ * fetches this script for it: that one hands over what it kept, and sends each page load to the
+ * campaign's address now, where the other answers, offline too.
+ *
  * Only GETs on this origin are touched. Nothing is ever written offline.
  */
 const VERSION = 3
 const SCOPE = new URL(self.registration.scope).pathname.replace(/\/$/, '')
 const CACHE = `kith-game:${SCOPE}:v${VERSION}`
 
-/** Exactly this game: the scope is a string prefix, so `/games/root` would also match `/games/root-two`. */
+/** Exactly this game: the scope is a string prefix, so `/campaigns/root` would also match `/campaigns/root-two`. */
 const inGame = path => path === SCOPE || path.startsWith(`${SCOPE}/`)
+/** The campaign's address now, where this worker is one left at its old address. */
+const MOVED = SCOPE.startsWith('/games/') ? SCOPE.replace('/games/', '/campaigns/') : null
 /** The site's views (src/api/v1/site.ts): the only API answers kept for offline. */
 const SITE_VIEWS = [
   '/api/v1/session',
@@ -41,6 +47,7 @@ const immutable = path => path.startsWith('/assets/') || path.startsWith('/media
 
 self.addEventListener('install', event => {
   self.skipWaiting()
+  if (MOVED) return
   event.waitUntil(
     caches
       .open(CACHE)
@@ -53,8 +60,9 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     (async () => {
       const mine = `kith-game:${SCOPE}:`
+      if (MOVED) await handOver()
       for (const name of await caches.keys()) {
-        if (name.startsWith(mine) && name !== CACHE) await caches.delete(name)
+        if (name.startsWith(mine) && (MOVED || name !== CACHE)) await caches.delete(name)
       }
       await self.clients.claim()
     })()
@@ -67,6 +75,16 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
 
+  if (MOVED) {
+    if (request.mode === 'navigate' && inGame(url.pathname))
+      event.respondWith(
+        Response.redirect(
+          `${url.origin}${MOVED}${url.pathname.slice(SCOPE.length)}${url.search}`,
+          302
+        )
+      )
+    return
+  }
   if (request.mode === 'navigate') {
     if (inGame(url.pathname)) event.respondWith(page(request))
     return
@@ -74,6 +92,25 @@ self.addEventListener('fetch', event => {
   if (immutable(url.pathname)) return event.respondWith(cacheFirst(request))
   if (siteView(url.pathname)) return event.respondWith(networkFirst(request, url))
 })
+
+/**
+ * What was kept at the old address, for the worker at the new one: only what it has none of yet,
+ * and no page, since the site as it was then doesn't know the new address.
+ */
+async function handOver() {
+  const from = await caches.open(CACHE)
+  const to = await caches.open(`kith-game:${MOVED}:v${VERSION}`)
+  const session = '/api/v1/session'
+  const now = await to.match(session)
+  // Somebody else has signed in since: nothing the last one saw goes along.
+  const same = !now || (await whoIs(now)) === (await whoIs(await from.match(session)))
+  for (const key of await from.keys()) {
+    const { pathname } = new URL(key.url)
+    if (inGame(pathname) || (!same && !immutable(pathname))) continue
+    const kept = await from.match(key)
+    if (kept && !(await to.match(key))) await to.put(key, kept)
+  }
+}
 
 async function page(request) {
   const cache = await caches.open(CACHE)
