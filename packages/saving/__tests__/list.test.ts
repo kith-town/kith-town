@@ -1,13 +1,15 @@
-import { afterAll, beforeEach, expect, it } from 'bun:test'
-import { type Device, device, type Item, server } from './devices'
+import { afterAll, afterEach, beforeEach, expect, it } from 'bun:test'
+import { closePages, type Device, device, type Item, server, until } from './devices'
 
-const names = ['window', 'localStorage', 'document', 'fetch'] as const
+const names = ['window', 'localStorage', 'document', 'fetch', 'setTimeout'] as const
 const real = names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const)
 afterAll(() => {
   for (const [name, descriptor] of real)
     if (descriptor) Object.defineProperty(globalThis, name, descriptor)
     else Reflect.deleteProperty(globalThis, name)
 })
+
+afterEach(closePages)
 
 const first: Item = { id: 'item-a', updatedAt: 10, notes: 'one', hp: 0 }
 let account: ReturnType<typeof server>
@@ -118,7 +120,7 @@ it('sends an item made here whole, once, and one made signed out at the sign-in'
   expect(phone.saved().goesFromAccount('item-a')).toBe(true)
   expect(phone.saved().goesFromAccount('item-c')).toBe(false)
   phone.signIn('ana')
-  await Bun.sleep(10)
+  await phone.idle()
   expect(account.item('item-c')?.notes).toBe('nobody’s')
 })
 
@@ -129,12 +131,12 @@ it('keeps an edit a lapsed session left for the same account, and drops it for a
   laptop.edit({ notes: 'laptop' })
   await laptop.send()
   phone.signIn('ana')
-  await Bun.sleep(10)
+  await phone.idle()
   expect(account.item()).toMatchObject({ hp: 4, notes: 'laptop' })
   phone.signIn(null)
   phone.edit({ hp: 5 })
   phone.signIn('bo')
-  await Bun.sleep(10)
+  await phone.idle()
   expect(phone.list()).toEqual([])
   expect(account.item()?.hp).toBe(4)
 })
@@ -165,7 +167,7 @@ it('deletes everywhere, and does not bring one back that went while the list was
   phone.saved().refresh()
   await Bun.sleep(5)
   phone.remove()
-  await Bun.sleep(60)
+  await phone.idle()
   expect(phone.list()).toEqual([])
   expect(account.item()).toBeNull()
   laptop.use()
@@ -354,7 +356,7 @@ it('forgets what is kept beside an item deleted elsewhere', async () => {
   await phone.open()
   laptop.use()
   laptop.remove()
-  await Bun.sleep(5)
+  await laptop.idle()
   await phone.send()
   expect(phone.list()).toEqual([])
   expect(forgotten).toEqual(['item-a'])
@@ -370,7 +372,7 @@ it('says why the site will not take one, and sends it once there is room', async
   expect(phone.saved().status()).toBe('refused')
   expect(phone.saved().why()).toBe('An account holds 1 items at most')
   phone.remove()
-  await Bun.sleep(5)
+  await phone.idle()
   await phone.send()
   expect(account.item('item-b')?.notes).toBe('more')
   expect(phone.saved().why()).toBeNull()
@@ -384,7 +386,7 @@ it('puts back an item the site will not delete, and says why', async () => {
   phone = device(account)
   await phone.open()
   phone.remove()
-  await Bun.sleep(10)
+  await phone.idle()
   expect(phone.at()?.notes).toBe('one')
   expect(phone.saved().status()).toBe('refused')
   expect(phone.saved().why()).toBe('Still in play')
@@ -402,7 +404,7 @@ it('does not put a deleted item back from a list read before the delete landed',
   await Bun.sleep(5)
   // The list was read by now, and the delete answers first.
   phone.slow = 0
-  await Bun.sleep(60)
+  await phone.idle()
   expect(phone.list()).toEqual([])
 })
 
@@ -423,8 +425,8 @@ it('weighs each value by when it was changed, not by the last edit beside it', a
 it('keeps another device’s edit when a delete is undone after a refresh', async () => {
   const was = phone.at() as Item
   phone.remove('item-a', true)
-  await phone.saved().refresh()
-  await Bun.sleep(5)
+  phone.saved().refresh()
+  await phone.idle()
   laptop.use()
   laptop.edit({ notes: 'laptop' })
   await laptop.send()
@@ -442,13 +444,14 @@ it('asks once of a value changed again while the first change was on its way', a
   laptop.use()
   laptop.edit({ hp: 6 })
   await laptop.send()
-  phone.slow = 20
+  const answer = Promise.withResolvers<void>()
+  phone.holdSaves = answer.promise
   phone.use()
   phone.edit({ hp: 4 })
-  phone.saved().refresh()
   const sending = phone.send()
-  await Bun.sleep(30)
+  await until(() => phone.posting > 0)
   phone.edit({ hp: 3 })
+  answer.resolve()
   await sending
   await phone.send()
   expect(phone.saved().asks()).toHaveLength(1)
@@ -458,15 +461,17 @@ it('asks once of a value changed again while the first change was on its way', a
 it('keeps an edit to a new item whose first save lands after an older list answers', async () => {
   // The device's clock is behind, so only the queue knows that its second edit is the later one.
   account.ahead = Date.now() + 1_000_000
-  account.beforePost = () => Bun.sleep(60)
+  const line = Promise.withResolvers<void>()
+  account.beforePost = () => line.promise
   phone.edit({ notes: 'new' }, 'item-b')
-  await Bun.sleep(820)
+  await until(() => phone.posting > 0)
+  const { requests } = phone
   phone.saved().refresh()
+  await until(() => phone.requests > requests)
   await Bun.sleep(10)
   phone.edit({ hp: 7 }, 'item-b')
-  await Bun.sleep(80)
-  account.beforePost = undefined
-  await phone.send()
+  line.resolve()
+  await phone.idle()
   expect(account.item('item-b')).toMatchObject({ notes: 'new', hp: 7 })
 })
 
@@ -477,7 +482,7 @@ it('sends what a delete stopped, once the delete is undone', async () => {
   phone.remove('item-a', true)
   expect(phone.saved().takeBack('item-a')).toBe(true)
   phone.set([{ ...was, updatedAt }])
-  await Bun.sleep(900)
+  await phone.idle()
   expect(account.item()?.hp).toBe(2)
   expect(phone.saved().status()).toBe('saved')
 })

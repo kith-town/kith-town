@@ -96,6 +96,10 @@ export interface Device {
   way: Way
   slow: number
   requests: number
+  /** Saves on their way. */
+  posting: number
+  /** What the answer to a save waits for. */
+  holdSaves?: Promise<void> | undefined
   storage: Map<string, string>
   use(): void
   /** Opens the page, or opens it again: the list and storage stay, memory goes. */
@@ -107,7 +111,27 @@ export interface Device {
   remove(id?: string, hold?: boolean): void
   saved(): SavedList
   send(): Promise<void>
+  /** Waits until nothing is on its way, or about to be. */
+  idle(): Promise<void>
   signIn(next: string | null): void
+}
+
+/** Timers the pages set, which would outlive their test and reach the next one's account. */
+const timers = new Set<ReturnType<typeof setTimeout>>()
+const wait = globalThis.setTimeout
+const pageTimeout = (run: () => void, ms?: number): ReturnType<typeof setTimeout> => {
+  const timer = wait(run, ms)
+  timers.add(timer)
+  return timer
+}
+/** Every page is closed: nothing it meant to do later happens. */
+export function closePages(): void {
+  for (const timer of timers) clearTimeout(timer)
+  timers.clear()
+}
+
+export async function until(is: () => boolean): Promise<void> {
+  while (!is()) await Bun.sleep(1)
 }
 
 /** One browser. Only one runs at a time as far as globals go: `use` puts its own in place. */
@@ -121,16 +145,28 @@ export function device(account: Account, options: Partial<SavedListOptions<Item>
     way: 'ok' as Way,
     slow: 0,
     requests: 0,
+    posting: 0,
+    holdSaves: undefined as Promise<void> | undefined,
     storage
   }
+  let saved: SavedList
+  let under = 0
   const fetch = async (url: string, init?: RequestInit) => {
     self.requests++
     if (self.way === 'down') throw new TypeError('offline')
     const lost = self.way === 'lost' && init?.method === 'POST'
-    const answer = await account.call(url, init, who)
-    await Bun.sleep(self.slow)
-    if (lost) throw new TypeError('no answer')
-    return answer
+    under++
+    if (init?.method === 'POST') self.posting++
+    try {
+      const answer = await account.call(url, init, who)
+      await Bun.sleep(self.slow)
+      if (init?.method === 'POST') await self.holdSaves
+      if (lost) throw new TypeError('no answer')
+      return answer
+    } finally {
+      under--
+      if (init?.method === 'POST') self.posting--
+    }
   }
   const at = (id = 'item-a') => list.find(item => item.id === id)
   const edit = (change: Partial<Item>, id = 'item-a', source?: string) => {
@@ -140,11 +176,19 @@ export function device(account: Account, options: Partial<SavedListOptions<Item>
     list = [item, ...list.filter(each => each.id !== id)]
     tell({ kind: 'save', item, ...(was ? { was } : {}), source })
   }
+  /** Nothing is on its way, or about to be. */
+  const idle = async () => {
+    for (let still = 0; still < 4; still++) {
+      if (under > 0 || saved.status() === 'syncing') still = 0
+      await Bun.sleep(1)
+    }
+  }
   const use = () => {
     const stubs = {
       window: new EventTarget(),
       document: new EventTarget(),
       fetch,
+      setTimeout: pageTimeout,
       localStorage: {
         getItem: (k: string) => storage.get(k) ?? null,
         setItem: (k: string, v: string) => void storage.set(k, v),
@@ -182,14 +226,14 @@ export function device(account: Account, options: Partial<SavedListOptions<Item>
       },
       ...options
     })
-  let saved: SavedList
   return Object.assign(self, {
     use,
+    idle,
     async open() {
       use()
       saved = make()
       saved.subscribe(() => {})
-      await Bun.sleep(5)
+      await idle()
     },
     list: () => list,
     set: (next: Item[]) => {
