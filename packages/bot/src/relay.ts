@@ -21,7 +21,7 @@ const RELAY_TIMEOUT_MS = 10_000
 /** The stop sign: the bot's fixed words, so nothing a player typed reaches Discord this way. */
 export const RELAY_POST_STOP_PATH = '/relay/post-stop'
 /** The GM's alert to the table: their words, under the bot's heading. */
-export const RELAY_POST_ALERT_PATH = '/relay/post-alert'
+const RELAY_POST_ALERT_PATH = '/relay/post-alert'
 /** What players did at the table, one line each, a burst as one message. */
 export const RELAY_POST_EVENTS_PATH = '/relay/post-events'
 

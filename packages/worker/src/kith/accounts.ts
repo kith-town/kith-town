@@ -71,7 +71,7 @@ interface Found {
 /**
  * {@link accountsOfKith} for several people, in the order given and in one read however many they
  * are: a database far from its Worker answers each read only after the trip there and back.
- * It picks as `accountIdOfPerson` does (`kithtown/worker/auth`).
+ * It picks as `accountIdOfPerson` does (../auth/store.ts).
  */
 export async function accountsOfEach(
   sql: Sql,

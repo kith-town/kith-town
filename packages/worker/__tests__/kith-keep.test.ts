@@ -1,21 +1,18 @@
 import { describe, expect, it, spyOn } from 'bun:test'
 import type { CampaignCopy, CampaignPerson } from '@kithtown/client'
 import { fakeKith } from '@kithtown/client/testing'
-import {
-  accountForKith,
-  accountsOfKith,
-  changeOnKith,
-  checkKithCopies,
-  fromKith,
-  type KeptCampaigns,
-  kithKnows,
-  linkOnKith,
-  personOnCopy
-} from '@kithtown/worker/kith'
-import { accountIdOfPerson } from '../src/auth'
+import { accountIdOfPerson } from '../src/auth/store'
 import { HAND_OFF_TIE_SQL, linkedDiscordSql, SIGN_IN_SQL } from '../src/d1'
 import { testDatabase } from '../src/d1/testing'
-import { accountsOfEach } from '../src/kith/accounts'
+import {
+  accountForKith,
+  accountsOfEach,
+  accountsOfKith,
+  kithKnows,
+  personOnCopy
+} from '../src/kith/accounts'
+import { fromKith } from '../src/kith/entrypoint'
+import { changeOnKith, checkKithCopies, type KeptCampaigns, linkOnKith } from '../src/kith/keep'
 import { kithNames, kithNamesHere } from '../src/kith/names'
 
 const HAND_OFF = { trusts: 'kith', centralNames: true }

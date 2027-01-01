@@ -44,9 +44,9 @@ export interface RulesRepo {
 }
 
 /**
- * An SRD published as open web pages rather than private PDFs (`@kithtown/rules/web` imports
- * it). Its book's `pages` counts its web pages, and a `Source.page` is one of them, counted from
- * 1 in the SRD's own order.
+ * An SRD published as open web pages rather than private PDFs. Its book's
+ * `pages` counts its web pages, and a `Source.page` is one of them, counted from 1 in the SRD's own
+ * order.
  */
 export interface WebRules {
   /** The SRD's home page: "https://srd.example". */

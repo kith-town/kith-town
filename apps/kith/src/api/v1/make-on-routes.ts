@@ -4,11 +4,20 @@ import { Id, body, json, refusal, refuse, waitUntilOf, writeGuard, type V1Env } 
 import { makeOnToo } from '../../sites/making.ts'
 import { SITE_IDS } from '../../sites/index.ts'
 
+/**
+ * A game site, by Kith's name for it. Any other is refused, but the published contract says only
+ * that it is a string: a new site is then no new version of the kit.
+ */
+export const GameSiteId = z.enum(SITE_IDS).openapi({
+  type: 'string',
+  description: 'A game site Kith.town knows, by its name there: `duality-town`.'
+})
+
 /** A campaign made on a game site too: its page there, or why it isn't made there. */
 export const AlsoMade = z.union([
-  z.object({ site: z.enum(SITE_IDS), url: z.string() }),
+  z.object({ site: GameSiteId, url: z.string() }),
   z.object({
-    site: z.enum(SITE_IDS),
+    site: GameSiteId,
     refusal: z.string(),
     slow: z
       .literal(true)
@@ -24,7 +33,7 @@ const makeOnRoute = createRoute({
   summary: 'Make a campaign you have here on a game site too, with your account there',
   description:
     'It is linked there to this one, its page there becomes one of its links, and its players get a seat there. A site that refuses, or can’t be reached, changes nothing here.',
-  request: { params: Id, ...body(z.object({ site: z.enum(SITE_IDS) }).strict()) },
+  request: { params: Id, ...body(z.object({ site: GameSiteId }).strict()) },
   responses: {
     200: json(AlsoMade, 'Its page there, or why it isn’t made there'),
     400: refusal('Not a game site Kith.town knows'),

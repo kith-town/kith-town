@@ -1,7 +1,6 @@
 export type { About, AboutRun, LoadAboutOptions } from './about'
 export { ABOUT_FALLBACK, loadAbout } from './about'
-export type { StreamCharacter, StreamCharacterInput, StreamCondition, StreamTrack } from './carry'
-export { decodeLinkCode, encodeLinkCode, streamCharacter, VELLUM_APP_URL, vellumUrl } from './carry'
+export { decodeLinkCode, encodeLinkCode, VELLUM_APP_URL, vellumUrl } from './carry'
 export {
   localDay,
   longDay,
@@ -56,7 +55,6 @@ export {
   searchOneSlipAway,
   searchSquashedName,
   searchWordForm,
-  searchWordStem,
   suggestSearchQuery,
   tokenizeSearchQuery
 } from './search'

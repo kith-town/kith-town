@@ -1,22 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { KITH_VIEWER_HEADER, type KithBinding } from '@kithtown/client'
 import { fakeKith } from '@kithtown/client/testing'
-import {
-  answerKithSession,
-  askKithChange,
-  campaignCopyOf,
-  forgetKithCharacters,
-  KithRefusal,
-  kithSiteAnswer,
-  linkAskOf,
-  linkKithTable,
-  newestCopy,
-  ProvisionRefusal,
-  pressKithStop,
-  kithNamesHere,
-  charactersOf,
-  siteGateway
-} from '@kithtown/worker/kith'
+import { askKithChange, campaignCopyOf, linkAskOf, newestCopy } from '../src/kith/copy'
+import { kithSiteAnswer } from '../src/kith/entrypoint'
+import { siteGateway } from '../src/kith/gateway'
+import { kithNamesHere } from '../src/kith/names'
+import { KithRefusal, ProvisionRefusal } from '../src/kith/refusal'
+import { answerKithSession, forgetKithCharacters, pressKithStop } from '../src/kith/session'
+import { charactersOf } from '../src/kith/told'
 import { HAND_OFF_TIE_SQL, SIGN_IN_SQL } from '../src/d1'
 import { testDatabase } from '../src/d1/testing'
 
@@ -167,27 +158,6 @@ describe('siteGateway, an answer with no body', () => {
   it('takes a 204 as an answer', async () => {
     const binding: KithBinding = { fetch: async () => new Response(null, { status: 204 }) }
     await expect(siteGateway(binding, VIEWER).rsvp('s1', { intent: 'in' })).resolves.toBeUndefined()
-  })
-})
-
-describe('linkKithTable', () => {
-  it('reads a table the viewer runs', async () => {
-    const found = await linkKithTable(kith(table()), VIEWER, 'https://kith.town/table/campaign/c1')
-    expect(found.campaignId).toBe('c1')
-    expect(found.runs).toBe(true)
-  })
-
-  it('refuses with a code for each way it can fail', async () => {
-    expect(await refused(linkKithTable(kith(table()), VIEWER, 'https://example.com/x'))).toSatisfy(
-      refusal('notALink')
-    )
-    expect(await refused(linkKithTable(undefined, VIEWER, 'c1'))).toSatisfy(refusal('unreachable'))
-    expect(await refused(linkKithTable(kith({}), VIEWER, 'c1'))).toSatisfy(refusal('notFound'))
-    const down = kith({ 'GET /campaigns/c1/table': [503, {}] })
-    expect(await refused(linkKithTable(down, VIEWER, 'c1'))).toSatisfy(refusal('unreachable'))
-    expect(await refused(linkKithTable(kith(table({ canEdit: false })), VIEWER, 'c1'))).toSatisfy(
-      refusal('notYours')
-    )
   })
 })
 

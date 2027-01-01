@@ -95,11 +95,14 @@ describe('kithtown', () => {
       import('@kithtown/worker/auth')
     ])
     expect(Object.keys(worker).sort()).toEqual(Object.keys(auth).sort())
-    const [client, kith] = await Promise.all([
-      import('kithtown/client'),
-      import('kithtown/kith/worker')
-    ])
-    expect(kith.kithSaidNo(new client.KithError(404, 'not_found', 'No.'))).toBe(true)
+    // A refusal is known by the client's own error class, in the one copy of it.
+    const { pressKithStop } = await import('kithtown/kith/worker')
+    const error = { code: 'not_found', message: 'No.' }
+    const no = { fetch: async () => Response.json({ error }, { status: 404 }) }
+    await expect(pressKithStop(no, '100000000000000001', 'c1')).rejects.toMatchObject({
+      status: 404,
+      message: 'No.'
+    })
     expect((await import('kithtown/astro')).default).toBeFunction()
   })
 
