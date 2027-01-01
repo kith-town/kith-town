@@ -14,6 +14,8 @@ export interface LinkDialogProps {
   readonly returns?: string | undefined
   readonly signedOut?: boolean | undefined
   readonly linked?: boolean | undefined
+  /** A campaign the site already keeps, to be put on Kith.town as it is. */
+  readonly existing?: boolean | undefined
   readonly away?: boolean | undefined
   readonly tables?: readonly LinkTable[] | undefined
   readonly busy?: boolean | undefined

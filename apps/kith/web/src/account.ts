@@ -4,6 +4,8 @@ import { useAvailability } from './availability.ts'
 import { api, type Me } from './api.ts'
 import { useBlocked } from './blocks.ts'
 import { useYourConduct } from './conduct.ts'
+import type { Schemas } from './schemas.ts'
+import { browserZone } from './zone.ts'
 
 /** What the Account page reads: one query a panel, and whether they have all answered. */
 
@@ -65,11 +67,6 @@ export function useTellZone() {
   })
 }
 
-const putDms = (body: DmChoice & { answers?: boolean }) =>
-  api<DmChoice>('/api/v1/me/dms', { method: 'PUT', body })
-const putEmail = (emailReminders: boolean) =>
-  api<EmailChoice>('/api/v1/me/email-reminders', { method: 'PUT', body: { emailReminders } })
-
 export type HearBy = 'email' | 'discord' | 'here'
 
 /**
@@ -77,31 +74,35 @@ export type HearBy = 'email' | 'discord' | 'here'
  * when each was a setting of its own: email and DMs both, or DMs only where a GM turned them on.
  */
 export function hearsBy(email: EmailChoice, dms: DmChoice | undefined): HearBy | null {
-  if (email.emailReminders) return dms?.botDms ? null : 'email'
+  // With no address yet it waits for one.
+  if (email.emailReminders) return dms?.botDms && email.address ? null : 'email'
   if (!dms?.botDms) return 'here'
   return dms.always ? 'discord' : null
 }
 
+/** What was picked, and whether the question is still to be put (`HearHow`). */
+export type Hearing = Schemas['Hearing']
+
+export const useHearing = () =>
+  useQuery({
+    queryKey: ['hearing'],
+    queryFn: () => api<Hearing>('/api/v1/me/hearing'),
+    retry: false
+  })
+
 /** The one answer to how you want to hear about sessions (`HearHow`, and Account). */
-export function useHearBy(discord: boolean) {
+export function useHearBy() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: async (by: HearBy) => {
-      const emails = client.getQueryData<EmailChoice>(['email-reminders'])?.emailReminders === true
-      // What is asked for goes on before the other goes off, so nothing half kept leaves them unreminded.
-      if (by === 'email') await putEmail(true)
-      if (discord) {
-        const on = by === 'discord'
-        // Kept off, nor does a GM's choice send any.
-        await putDms({ botDms: on, always: on, ...(by === 'here' ? { answers: true } : {}) })
-      }
-      if (by !== 'email' && (emails || !discord)) await putEmail(false)
-      return by
-    },
+    mutationFn: (by: HearBy) =>
+      api<Hearing>('/api/v1/me/hearing', {
+        method: 'PUT',
+        body: { by, timezone: browserZone() }
+      }),
     onSettled: () =>
       Promise.all(
         // Turned on, the emails need this browser's time zone (`TellZone`).
-        ['email-reminders', 'bot-dms', 'me'].map(key =>
+        ['hearing', 'email-reminders', 'bot-dms', 'me'].map(key =>
           client.invalidateQueries({ queryKey: [key] })
         )
       )

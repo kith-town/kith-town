@@ -1,4 +1,4 @@
-import { unreadNews } from '../db/news-table.ts'
+import { unreadNews, unreadRecaps } from '../db/news-table.ts'
 import { wikiPages } from '../db/wiki-tables.ts'
 import { dropPictures, picturesOf } from './wiki-pictures.ts'
 import { renamePerson } from '../people-move.ts'
@@ -80,6 +80,10 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(unreadNews)
     .where(eq(unreadNews.userId, person))
     .returning({ sessionId: unreadNews.sessionId })
+  const recaps = await d
+    .delete(unreadRecaps)
+    .where(eq(unreadRecaps.userId, person))
+    .returning({ logId: unreadRecaps.logId })
 
   // A recap is somebody's own words about an evening, not a fact about the
   // campaign the way an `audit_log` row is — so forgetting the person removes
@@ -307,6 +311,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       signups: signups.length,
       join_requests: joinRequests.length,
       unread_news: news.length,
+      unread_recaps: recaps.length,
       session_logs: logs.length,
       wiki_pages: wiki.length,
       stop_signs: stopSigns.length,

@@ -15,7 +15,7 @@ import { ago, isoDay, listed, onDay, spoken, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
 import { type EntryProps, refused } from '../components/InboxEntry.tsx'
 import { ANSWERED, Ask, Place } from '../components/InboxJoining.tsx'
-import { News } from '../components/InboxNews.tsx'
+import { NewRecap, News } from '../components/InboxNews.tsx'
 import { NoDateYet } from '../components/InboxNoDate.tsx'
 import { InboxPoll } from '../components/InboxPoll.tsx'
 import { ToCampaign } from '../components/To.tsx'
@@ -177,6 +177,7 @@ const KIND: Record<Exclude<InboxItem['kind'], 'place'>, { label: string; tone: S
   poll: { label: 'Date poll', tone: 'warning' },
   'find-date': { label: 'No date yet', tone: 'warning' },
   recap: { label: 'Recap', tone: 'brand' },
+  'new-recap': { label: 'New recap', tone: 'brand' },
   answer: { label: 'Today', tone: 'warning' },
   news: { label: 'News', tone: 'warning' },
   survey: { label: 'Survey', tone: 'brand' },
@@ -274,6 +275,8 @@ function InboxEntry({
       return <NoDateYet item={item} shell={shell} onDone={onDone} />
     case 'recap':
       return <Recap item={item} shell={shell} onDone={onDone} />
+    case 'new-recap':
+      return <NewRecap item={item} shell={shell} onDone={onDone} />
     case 'answer':
       return <Answer item={item} shell={shell} onDone={onDone} />
     case 'news':

@@ -6,6 +6,7 @@ import { body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { noteNoEmail, saidNoEmail } from '../../notify/email-choice.ts'
 import { DM_ALWAYS, DM_AS_GM, DM_NEVER } from '../../notify/dm-choice.ts'
 import { emailRemindersOf } from '../../notify/email-reminders.ts'
+import { hearBy, hearingOf } from '../../notify/hearing.ts'
 
 /**
  * Whether the bot may DM you about the tables you play at: a table's
@@ -93,6 +94,56 @@ const putEmailRoute = createRoute({
 })
 
 /**
+ * The two above as one question, for kith.town and the campaign pages of its game sites
+ * (`src/api/doors.ts`): by email, by the bot's DMs, or only in the Inbox.
+ */
+const HEAR_BY = z.enum(['email', 'discord', 'here'])
+const Hearing = z
+  .object({
+    by: HEAR_BY.nullable().openapi({
+      description: 'What you picked. Null until you have, or for a mix of settings.'
+    }),
+    answered: z.boolean().openapi({
+      description:
+        'Nothing need ask you again. Email picked with no address yet still asks for one.'
+    }),
+    address: z.string().nullable(),
+    discord: z.boolean().openapi({ description: 'You have a Discord the bot could DM.' })
+  })
+  .openapi('Hearing')
+
+const getHearingRoute = createRoute({
+  method: 'get',
+  path: '/me/hearing',
+  summary: 'How you hear about sessions',
+  responses: { 200: json(Hearing, 'Your choice'), 401: refusal('Not signed in') }
+})
+
+const putHearingRoute = createRoute({
+  method: 'put',
+  path: '/me/hearing',
+  middleware: [writeGuard] as const,
+  summary: 'Say how you want to hear about sessions',
+  request: body(
+    z
+      .object({
+        by: HEAR_BY,
+        timezone: z.string().max(80).optional().openapi({
+          description: 'The zone your browser keeps, for the times in the emails.'
+        })
+      })
+      .strict()
+  ),
+  responses: {
+    200: json(Hearing, 'Your choice now'),
+    400: refusal('Not one of the three'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    415: refusal('Not JSON')
+  }
+})
+
+/**
  * The time zone somebody sees times in (Jrvs, 22 Dec: their local time, or the
  * one they choose). Null follows their browser, which only the browser knows:
  * `seen` is it saying so, kept for the times in reminder emails and for nobody
@@ -159,6 +210,22 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
         )
       )
     return c.json({ ok: true as const }, 200)
+  })
+
+  v1.openapi(getHearingRoute, async c => {
+    const userId = c.get('userId')
+    const hearing = userId && (await hearingOf(c.env, userId))
+    if (!hearing) return refuse(c, 'unauthenticated', 'Sign in first.')
+    return c.json(hearing, 200)
+  })
+
+  v1.openapi(putHearingRoute, async c => {
+    const { by, timezone } = c.req.valid('json')
+    // A zone Kith doesn't know is no reason to lose their answer.
+    const zone = timezone !== undefined && isTimeZone(timezone) ? timezone : undefined
+    const hearing = await hearBy(c.env, c.get('userId')!, by, zone)
+    if (!hearing) return refuse(c, 'unauthenticated', 'Sign in first.')
+    return c.json(hearing, 200)
   })
 
   v1.openapi(getEmailRoute, async c => {

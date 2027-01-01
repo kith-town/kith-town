@@ -35,6 +35,8 @@ import type { ClockOf } from '../campaigns/clock.ts'
 import { NEWS_DM, dmNews } from './news-dm.ts'
 import { emailAsk, emailPlace } from './join-news.ts'
 import { type News, newsJobId } from './news-job.ts'
+import { recapReaders } from '../logs/unread-recap.ts'
+import { withoutLinks } from '../wiki-words.ts'
 
 /**
  * A campaign's news by email: a date poll is open, a session moved, one is off,
@@ -107,6 +109,8 @@ export function emailNews(env: Env, news: News, tried = 0): Promise<void> {
       return emailNewDays(env, news, again)
     case 'moved':
       return emailMoved(env, news, again)
+    case 'recap':
+      return emailRecap(env, news.logId, again)
   }
 }
 
@@ -438,5 +442,30 @@ async function emailPollOpen(env: Env, pollId: string, again: boolean): Promise<
       `Pick every date you can make${poll.closesAt ? ` by ${at(poll.closesAt)}` : ''}, in your Kith.town inbox:`,
       `${SITE}/inbox`
     ]
+  )
+}
+
+/** A GM's recap, whole, to the campaign's players. Discord has its own ways of it (`postRecap`, `dmRecap`). */
+async function emailRecap(env: Env, logId: number, again: boolean): Promise<void> {
+  if (!env.EMAIL) return
+  const log = await db(env)
+    .select()
+    .from(schema.sessionLogs)
+    .where(eq(schema.sessionLogs.id, logId))
+    .get()
+  const target = log && (await loadProjectionTarget(env, log.sessionId))
+  // Hidden with its GM's account, nobody is sent to it.
+  if (!log || !target?.campaign || target.campaign.offAt !== null) return
+  const { id } = target.campaign
+  const title = sessionTitle(target)
+  await tellAll(
+    env,
+    again,
+    about(target),
+    await recapReaders(env, id, log.author as PersonId),
+    `recap:${logId}`,
+    `Recap: ${title}`,
+    clockOf(target),
+    () => [withoutLinks(log.body), '', `The campaign: ${SITE}/campaigns/${encodeURIComponent(id)}`]
   )
 }

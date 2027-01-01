@@ -21,6 +21,8 @@ export type News =
       told?: number
     }
   | { what: 'poll'; pollId: string }
+  /** A GM wrote a session up, for the campaign's players. */
+  | { what: 'recap'; logId: number }
   /** Somebody asks to join, for whoever answers; and the answer, for them (`join-news.ts`). */
   | { what: 'ask'; askId: string }
   | { what: 'place'; askId: string; place: 'in' | 'waitlisted' | 'declined' | 'left-out' }
@@ -55,14 +57,16 @@ export const newsJobId = (what: News['what'], about: string) => `${NEWS_JOB}:${w
 const aboutOf = (news: News) =>
   'pollId' in news
     ? news.pollId
-    : // Each answer its own: a second press never takes the first one's place.
-      news.what === 'place'
-      ? `${news.askId}:${news.place}`
-      : 'askId' in news
-        ? news.askId
-        : news.what === 'new-days'
-          ? news.campaignId
-          : news.sessionId
+    : 'logId' in news
+      ? String(news.logId)
+      : // Each answer its own: a second press never takes the first one's place.
+        news.what === 'place'
+        ? `${news.askId}:${news.place}`
+        : 'askId' in news
+          ? news.askId
+          : news.what === 'new-days'
+            ? news.campaignId
+            : news.sessionId
 
 const newsJob = (news: News) => ({
   id: newsJobId(news.what, aboutOf(news)),

@@ -320,7 +320,7 @@ function Times({ chosen }: { chosen: string | null }) {
 function HearAbout({ discord }: { discord: boolean }) {
   const email = useEmailReminders()
   const dms = useBotDms(discord)
-  const set = useHearBy(discord)
+  const set = useHearBy()
   if (!email.data) return <Unloaded what="How you hear about sessions" query={email} />
   if (discord && !dms.data) return <Unloaded what="How you hear about sessions" query={dms} />
   const { address, emailReminders } = email.data
@@ -339,7 +339,11 @@ function HearAbout({ discord }: { discord: boolean }) {
     {
       by: 'email' as const,
       name: 'Email',
-      says: address ? `To ${address}.` : 'Add an email or link Google first.'
+      says: address
+        ? `To ${address}.`
+        : emailReminders
+          ? 'Add an email or link Google, and they start.'
+          : 'Add an email or link Google first.'
     },
     { by: 'here' as const, name: 'Only here', says: 'In your Inbox.' }
   ]
@@ -348,7 +352,7 @@ function HearAbout({ discord }: { discord: boolean }) {
       <h2 className="panel-head label">How you hear about sessions</h2>
       <fieldset className="panel-body stack gap-12 hear-by" disabled={set.isPending}>
         <legend className="visually-hidden">How you hear about sessions</legend>
-        <p>Reminders, date polls and changes.</p>
+        <p>Reminders, date polls, changes and recaps.</p>
         {now === null ? (
           <p>
             Right now you get{' '}

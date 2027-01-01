@@ -11,6 +11,8 @@ import { db, schema } from '../db/index.ts'
 import { rearm } from '../jobs/arm.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import { withoutLinks } from '../wiki-words.ts'
+import { armNews } from '../notify/news-job.ts'
+import { recapReaders, recapUnread } from './unread-recap.ts'
 
 export const RECAP_POST_JOB = 'recap.post'
 export const RECAP_DM_JOB = 'recap.dm'
@@ -63,9 +65,16 @@ export async function writeRecap(
   // never replaced, so there is no "clear it" to express and nothing to say.
   if (!log) return { outcome: 'nothing-written' }
 
+  const post = `${RECAP_POST_JOB}:${log.id}`
+  if (target.campaign) {
+    const readers = await recapReaders(env, target.campaign.id, entry.authorId)
+    await recapUnread(env, log.id, readers, post)
+    // Sent again, for its post to be tried again: no news to them.
+    if (!(await hasJob(env, post))) await armNews(env, { what: 'recap', logId: log.id }, true)
+  }
   await rearm(db(env), [
     {
-      id: `${RECAP_POST_JOB}:${log.id}`,
+      id: post,
       kind: RECAP_POST_JOB,
       payload: { logId: log.id },
       runAt: Math.floor(Date.now() / 1000)
@@ -73,6 +82,13 @@ export async function writeRecap(
   ])
   return { outcome: 'written', body: log.body }
 }
+
+const hasJob = async (env: Env, id: string): Promise<boolean> =>
+  (await db(env)
+    .select({ id: schema.jobs.id })
+    .from(schema.jobs)
+    .where(eq(schema.jobs.id, id))
+    .get()) !== undefined
 
 /** This recap, when its author already wrote the very same words for this session. */
 async function sameRecap(env: Env, entry: { sessionId: string; authorId: PersonId; body: string }) {

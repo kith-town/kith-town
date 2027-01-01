@@ -1,6 +1,6 @@
 import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { person } from './people-tables.ts'
-import { sessions, users } from './schema.ts'
+import { sessionLogs, sessions, users } from './schema.ts'
 
 /**
  * A session that has changed when or where it is, been called off or gone back on, until each person
@@ -30,4 +30,21 @@ export const unreadNews = sqliteTable(
     at: integer('at').notNull()
   },
   t => [primaryKey({ columns: [t.sessionId, t.userId] }), index('unread_news_user').on(t.userId)]
+)
+
+/**
+ * A GM's recap each of the campaign's people has yet to read, until they say Got it
+ * (`src/logs/unread-recap.ts`). A campaign with no Discord says it here and by email.
+ */
+export const unreadRecaps = sqliteTable(
+  'unread_recaps',
+  {
+    logId: integer('log_id')
+      .notNull()
+      .references(() => sessionLogs.id, { onDelete: 'cascade' }),
+    userId: person('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' })
+  },
+  t => [primaryKey({ columns: [t.logId, t.userId] }), index('unread_recaps_user').on(t.userId)]
 )

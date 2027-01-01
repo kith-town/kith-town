@@ -5,10 +5,12 @@
 // `CampaignRefusal`.
 import type { CampaignChange, CampaignCopy, ManagedTable } from '@kithtown/client'
 import type { CampaignSafety } from '@kithtown/core/kith'
+import { bringer, type KithBrought } from './bring'
 import { type CampaignStop, campaignStop } from './campaign-stop'
 import { type CampaignParts, campaignParts } from './campaigns'
 import type { KithSite, KithSiteProps } from './entrypoint'
 import { siteGateway } from './gateway'
+import { type CampaignHearing, isHearBy, kithHearing } from './hearing'
 import type { NotChangedOnKith } from './keep'
 import { readKithTable } from './read'
 import {
@@ -26,6 +28,8 @@ import { KithStartRefusal, type KithStartRefusalCode } from './start'
 import type { KithStart } from './starting'
 import { unpressedIn } from './stop-store'
 import { answerKithWiki } from './wiki'
+
+export type { KithBrought } from './bring'
 
 /** A request's `waitUntil`: work that outlives its answer. */
 export type WaitUntil = (work: Promise<unknown>) => void
@@ -115,6 +119,21 @@ export interface KithCampaigns {
    * Kith's Discord channel is followed, after the answer with `waitUntil`.
    */
   side(me: KithCaller, id: string, waitUntil?: WaitUntil): Promise<KithSideOf>
+  /**
+   * Its GM links one that is the site's own, also one they took off Kith or Kith let go: that is
+   * their yes to keeping campaigns there, as with `look`'s `link`.
+   */
+  bring(me: KithCaller, id: string): Promise<KithBrought>
+  /**
+   * How they hear about sessions away from their Inbox on Kith, once `by` (what a page sent) is
+   * kept. `timezone`: their browser's. Null for one not on Kith, where nobody is told anything.
+   */
+  hearing(
+    me: KithCaller,
+    id: string,
+    by?: unknown,
+    timezone?: unknown
+  ): Promise<CampaignHearing | null>
   /** In, maybe or out for its next session; its side after it. */
   answer(me: KithCaller, id: string, sessionId: string, intent: unknown): Promise<KithSideOf>
   /** Its safety tools once `change` (a `SafetyChange` a page sent) is made; null for one not on Kith. Log none of it. */
@@ -269,6 +288,43 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     const answer = await parts.giveUp(starter(me), ids, heirs)
     if (answer !== null) throw answer.partWay ? no('partWay') : notChanged(answer)
   }
+
+  async function side(
+    me: KithCaller,
+    id: string,
+    waitUntil: WaitUntil | undefined = site.waitUntil && (work => site.waitUntil?.(work))
+  ): Promise<KithSideOf> {
+    const later = async (work: Promise<unknown>): Promise<void> => {
+      if (waitUntil === undefined) await work
+      else waitUntil(work)
+    }
+    const campaign = await inIt(me, id)
+    const gm = campaign.gm === me.accountId
+    let row = await rowOf(sql, id)
+    if (row !== null && row.kith_campaign_id === null) {
+      if (row.taken_off !== null) return { campaignId: null, table: null, off: true }
+      if (row.let_alone === 1) return { campaignId: null, table: null }
+    }
+    // Kith may have been away when it was asked for: asked again as its GM looks.
+    if (gm && (row === null || (row.kith_campaign_id ?? row.asked_id) === null)) {
+      if (!(await site.stillNaming?.(id)))
+        // Once: its page asks again as long as it is open.
+        await later(parts.link(id, { retry: null }))
+      if (waitUntil === undefined) row = await rowOf(sql, id)
+    }
+    const campaignId = row?.kith_campaign_id ?? null
+    if (campaignId === null) return { campaignId, table: null, why: 'setup' }
+    const held = gm ? await parts.held(id) : null
+    // Another campaign may have let go of its channel since.
+    if (held !== null) await later(parts.channel(id, held.copy.channel))
+    if (kith === undefined) return { campaignId, table: null, why: 'away' }
+    const got = await readKithTable(siteGateway(kith, me.discordId), campaignId)
+    if (got === 'away') return { campaignId, table: null, why: 'away' }
+    if (got === 'refused') return { campaignId, table: null, why: 'unseated' }
+    return { campaignId, table: got }
+  }
+
+  const brought = bringer({ sql, parts, starter, side, no })
 
   return {
     linkOf: parts.linkOf,
@@ -455,35 +511,16 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     letGo: parts.letGo,
     closeIfAway: parts.closeIfAway,
 
-    async side(me, id, waitUntil = site.waitUntil && (work => site.waitUntil?.(work))) {
-      const later = async (work: Promise<unknown>): Promise<void> => {
-        if (waitUntil === undefined) await work
-        else waitUntil(work)
-      }
-      const campaign = await inIt(me, id)
-      const gm = campaign.gm === me.accountId
-      let row = await rowOf(sql, id)
-      if (row !== null && row.kith_campaign_id === null) {
-        if (row.taken_off !== null) return { campaignId: null, table: null, off: true }
-        if (row.let_alone === 1) return { campaignId: null, table: null }
-      }
-      // Kith may have been away when it was asked for: asked again as its GM looks.
-      if (gm && (row === null || (row.kith_campaign_id ?? row.asked_id) === null)) {
-        if (!(await site.stillNaming?.(id)))
-          // Once: its page asks again as long as it is open.
-          await later(parts.link(id, { retry: null }))
-        if (waitUntil === undefined) row = await rowOf(sql, id)
-      }
-      const campaignId = row?.kith_campaign_id ?? null
-      if (campaignId === null) return { campaignId, table: null, why: 'setup' }
-      const held = gm ? await parts.held(id) : null
-      // Another campaign may have let go of its channel since.
-      if (held !== null) await later(parts.channel(id, held.copy.channel))
-      if (kith === undefined) return { campaignId, table: null, why: 'away' }
-      const got = await readKithTable(siteGateway(kith, me.discordId), campaignId)
-      if (got === 'away') return { campaignId, table: null, why: 'away' }
-      if (got === 'refused') return { campaignId, table: null, why: 'unseated' }
-      return { campaignId, table: got }
+    side,
+    async bring(me, id) {
+      await runs(me, id)
+      return finished(inWords(brought(me, id)))
+    },
+    async hearing(me, id, by, timezone) {
+      if (by !== undefined && !isHearBy(by)) throw no('badWay')
+      await inIt(me, id)
+      if ((await parts.linkOf(id)) === null) return null
+      return inWords(kithHearing(kith, me.discordId, by, timezone))
     },
     async answer(me, id, sessionId, intent) {
       if (typeof intent !== 'string' || !KITH_INTENTS.has(intent)) throw no('badAnswer')

@@ -67,9 +67,10 @@ exists already adds:
 7. Its `KithSite`, the class Kith's binding calls:
    `class KithSite extends kithEntrypoint(WorkerEntrypoint<Env, KithSiteProps>, env => ({ campaigns, accountPage })) {}`.
 8. `kithCampaigns(site).check()` once a night.
-9. The pages, from `kithtown/kith/ui`: `<st-link-dialog>` before a campaign is started,
-   `<st-kith-tab>` on one, and `<st-hand-over>` for its GM; and `<st-stop-sign>` and
-   `<st-stop-notice>` from `kithtown/ui`.
+9. The pages, from `kithtown/kith/ui`: `<st-link-dialog>` before a campaign is started
+   and, `existing`, where one isn't on Kith yet, `<st-hear-how>` for a player who has joined,
+   `<st-kith-tab>` on one, and `<st-hand-over>` for its GM; and `<st-stop-sign>`,
+   `<st-stop-notice>` and `<st-roll-list>` from `kithtown/ui`.
 
 Nothing else in `kithtown/kith/worker` is a step of its own: what a site can't do through
 `kithCampaigns` belongs in it, for every site.
@@ -82,6 +83,10 @@ words are for the reader: the site's own where it has some (`CampaignSite.words`
 - **Starting one** (`look`, `start`; `startWith` and `link` where a room makes it): the GM links
   their account once, and may pick a campaign they run on Kith already. None starts while Kith is
   away.
+- **Putting an older one on Kith** (`bring`): its GM presses once, and its players come with it. A GM
+  whose account isn't on Kith yet is sent to sign in first (`signIn`).
+- **How a player hears about sessions** (`hearing`): email, Discord or only on Kith, one answer for
+  every campaign they are in. Nothing is turned on for somebody who hasn't picked.
 - **Joining one** (`invited`, `join`), **leaving** (`leave`), **renaming** (`rename`), **a new invite**
   (`newInvite`), **taking a player off** (`remove`) and **deleting** (`end`): on Kith first, and on the
   site by the copy it answers with. Kith away, nothing changes. A campaign Kith doesn't keep is

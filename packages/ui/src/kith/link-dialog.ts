@@ -13,6 +13,9 @@
 // there is only that to ask: `linked` leaves the rest out, and a site with no
 // tables to offer need not open it.
 //
+// `existing`: a campaign the site already keeps, made before it was on Kith.town, to be put there.
+// It says what the campaign gets, and asks for no table.
+//
 // `away`: Kith.town isn't answering. No campaign starts without it, so it says to
 // wait and its button fires `st-retry` instead: the site asks Kith.town again and
 // takes `away` off once it answers. The site's server refuses one meanwhile too.
@@ -104,6 +107,7 @@ export class StLinkDialog extends StElement {
     returns: { type: String },
     signedOut: { type: Boolean, attribute: 'signed-out' },
     linked: { type: Boolean },
+    existing: { type: Boolean },
     away: { type: Boolean },
     tables: { type: Array },
     picked: { state: true },
@@ -122,6 +126,8 @@ export class StLinkDialog extends StElement {
   declare signedOut: boolean
   /** Their account is linked already: only which table is asked. */
   declare linked: boolean
+  /** The campaign is on the site already: it goes on Kith.town as it is. */
+  declare existing: boolean
   /** Kith.town isn't answering: nothing can be started until it does. */
   declare away: boolean
   /** The tables they run on Kith.town that this campaign could be. */
@@ -141,6 +147,7 @@ export class StLinkDialog extends StElement {
     this.returns = ''
     this.signedOut = false
     this.linked = false
+    this.existing = false
     this.away = false
     this.tables = []
     this.picked = ''
@@ -163,9 +170,9 @@ export class StLinkDialog extends StElement {
     emit<LinkChoice>(this, 'st-link', { campaignId: table?.campaignId ?? null })
   }
 
-  /** Signed out or with Kith.town away, nobody's tables are known. */
+  /** Signed out or with Kith.town away, nobody's tables are known; one already made is its own. */
   get #offered(): readonly LinkTable[] {
-    return this.signedOut || this.away ? [] : (this.tables ?? [])
+    return this.signedOut || this.away || this.existing ? [] : (this.tables ?? [])
   }
 
   // Opened afresh, last time's pick is forgotten.
@@ -184,8 +191,16 @@ export class StLinkDialog extends StElement {
     if (this.away)
       return {
         heading: 'Kith.town isn’t answering',
-        lead: 'Kith.town is down, so you can’t start a campaign right now. Your other campaigns still work.',
+        lead: this.existing
+          ? 'Kith.town is down, so this campaign can’t be linked right now. Nothing else here changes.'
+          : 'Kith.town is down, so you can’t start a campaign right now. Your other campaigns still work.',
         action: 'Try again'
+      }
+    if (this.existing)
+      return {
+        heading: 'Link this campaign to Kith.town',
+        lead: 'It gets a wiki, lines and veils everybody can add to, and a schedule with date polls and reminders. Its players and everything in it stay as they are.',
+        action: this.signedOut ? 'Sign in' : 'Link it'
       }
     if (this.signedOut)
       return {

@@ -685,10 +685,22 @@
         "default": "./dist/ui/kith/react/sign-in.js"
       }
     },
+    "./kith/ui/hear-how": {
+      "import": {
+        "types": "./dist/ui/kith/hear-how.d.ts",
+        "default": "./dist/ui/kith/hear-how.js"
+      }
+    },
     "./kith/ui/link-dialog": {
       "import": {
         "types": "./dist/ui/kith/link-dialog.d.ts",
         "default": "./dist/ui/kith/link-dialog.js"
+      }
+    },
+    "./kith/ui/react/hear-how": {
+      "import": {
+        "types": "./dist/ui/kith/react/hear-how.d.ts",
+        "default": "./dist/ui/kith/react/hear-how.js"
       }
     },
     "./kith/ui/react/link-dialog": {
@@ -817,10 +829,34 @@
         "default": "./dist/ui/save-ask.js"
       }
     },
+    "./ui/roll-list": {
+      "import": {
+        "types": "./dist/ui/roll-list.d.ts",
+        "default": "./dist/ui/roll-list.js"
+      }
+    },
+    "./ui/gm-edits": {
+      "import": {
+        "types": "./dist/ui/gm-edits.d.ts",
+        "default": "./dist/ui/gm-edits.js"
+      }
+    },
     "./ui/save-bar": {
       "import": {
         "types": "./dist/ui/save-bar.d.ts",
         "default": "./dist/ui/save-bar.js"
+      }
+    },
+    "./ui/react/roll-list": {
+      "import": {
+        "types": "./dist/ui/react/roll-list.d.ts",
+        "default": "./dist/ui/react/roll-list.js"
+      }
+    },
+    "./ui/react/gm-edits": {
+      "import": {
+        "types": "./dist/ui/react/gm-edits.d.ts",
+        "default": "./dist/ui/react/gm-edits.js"
       }
     },
     "./ui/react/save-bar": {

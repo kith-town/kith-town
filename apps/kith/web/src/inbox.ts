@@ -231,6 +231,21 @@ export function useNewsRead() {
   })
 }
 
+/** Got it: a new recap leaves the inbox. */
+export function useRecapRead() {
+  const refresh = useInboxRefresh()
+  return useMutation({
+    mutationFn: (recapId: number) =>
+      api(`/api/v1/recaps/${recapId}/read`, {
+        method: 'POST',
+        body: {},
+        // "Read it" leaves the page as it asks.
+        keepalive: true
+      }),
+    onSettled: refresh
+  })
+}
+
 /** Mark a suggestion read: it leaves the inbox. */
 export function useSuggestionRead() {
   const refresh = useInboxRefresh()

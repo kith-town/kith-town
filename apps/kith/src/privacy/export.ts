@@ -1,5 +1,5 @@
 import { personAvailability } from '../db/availability-table.ts'
-import { unreadNews as newsTable } from '../db/news-table.ts'
+import { unreadNews as newsTable, unreadRecaps as recapsTable } from '../db/news-table.ts'
 import { wikiEdits, wikiPages } from '../db/wiki-tables.ts'
 import { withoutLinks } from '../wiki-words.ts'
 import { and, eq, gt, sql } from 'drizzle-orm'
@@ -68,6 +68,7 @@ export async function exportUserData(
     siteBackports,
     siteLinks,
     unreadNews,
+    unreadRecaps,
     wiki,
     feedback,
     whenYouCanPlay
@@ -131,6 +132,7 @@ export async function exportUserData(
       .where(eq(schema.siteLinks.gmUserId, person))
       .all(),
     d.select().from(newsTable).where(eq(newsTable.userId, person)).all(),
+    d.select().from(recapsTable).where(eq(recapsTable.userId, person)).all(),
     // Each save they made of a page in a campaign's wiki.
     d
       .select({
@@ -203,6 +205,7 @@ export async function exportUserData(
     siteBackports,
     siteLinks,
     unreadNews,
+    unreadRecaps,
     feedback,
     // Which reminders Kith emailed them, so none went twice (email reminders, Account).
     emailedReminders: (await emailedTo(env, person)).map(row => ({

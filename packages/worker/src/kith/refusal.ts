@@ -76,7 +76,9 @@ export type CampaignRefusalCode =
   | 'unmet'
   | 'notNext'
   | 'badAnswer'
+  | 'badWay'
   | 'badLine'
+  | 'notBrought'
   | 'notYourStop'
   | 'refused'
 
@@ -138,6 +140,8 @@ const WORDS: Readonly<Record<CampaignRefusalCode, readonly [status: number, word
   unmet: [404, 'Kith.town doesn’t have you in this campaign yet. Ask your GM for its invite.'],
   notNext: [409, 'That is not the campaign’s next session on Kith.town'],
   badAnswer: [400, 'Say in, maybe or out'],
+  badWay: [400, 'Pick email, Discord or Kith.town'],
+  notBrought: [409, 'Kith.town wouldn’t link this campaign. Ask feedback@kith.town about it.'],
   badLine: [400, 'Write something first, and keep it short'],
   notYourStop: [403, 'Only whoever pressed it, or the GM, can take it down'],
   // Kith's own no: its words, never a site's.

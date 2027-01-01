@@ -970,6 +970,47 @@
     "events": []
   },
   {
+    "module": "roll-list",
+    "name": "RollList",
+    "tag": "st-roll-list",
+    "wrappers": ["react"],
+    "types": {
+      "roll-list": ["RollAction", "RollRow"]
+    },
+    "reexportTypes": true,
+    "props": [
+      { "name": "rolls", "type": "readonly RollRow[]", "astro": false },
+      { "name": "runner", "type": "string" },
+      { "name": "more", "type": "boolean" },
+      { "name": "busy", "type": "boolean" },
+      { "name": "level", "type": "number" },
+      { "name": "locale", "type": "string" }
+    ],
+    "events": [
+      { "name": "onStMore", "event": "st-more", "type": "CustomEvent<null>" },
+      {
+        "name": "onStRollAction",
+        "event": "st-roll-action",
+        "type": "CustomEvent<RollAction>"
+      }
+    ]
+  },
+  {
+    "module": "gm-edits",
+    "name": "GmEdits",
+    "tag": "st-gm-edits",
+    "wrappers": ["react"],
+    "props": [
+      { "name": "changes", "type": "readonly string[]" },
+      { "name": "runner", "type": "string" },
+      { "name": "locale", "type": "string" }
+    ],
+    "events": [
+      { "name": "onStSee", "event": "st-see", "type": "CustomEvent<null>" },
+      { "name": "onStSeen", "event": "st-seen", "type": "CustomEvent<null>" }
+    ]
+  },
+  {
     "module": "save-bar",
     "name": "SaveBar",
     "tag": "st-save-bar",
@@ -1250,6 +1291,21 @@
     ]
   },
   {
+    "module": "kith/hear-how",
+    "name": "HearHow",
+    "tag": "st-hear-how",
+    "wrappers": ["react"],
+    "types": {
+      "kith/hear-how": ["CampaignHearing", "HearBy", "HearingSend"]
+    },
+    "reexportTypes": true,
+    "props": [
+      { "name": "send", "type": "HearingSend", "astro": false },
+      { "name": "level", "type": "number" }
+    ],
+    "events": []
+  },
+  {
     "module": "kith/link-dialog",
     "name": "LinkDialog",
     "tag": "st-link-dialog",
@@ -1282,6 +1338,11 @@
       {
         "name": "linked",
         "type": "boolean"
+      },
+      {
+        "name": "existing",
+        "type": "boolean",
+        "doc": "A campaign the site already keeps, to be put on Kith.town as it is."
       },
       {
         "name": "away",

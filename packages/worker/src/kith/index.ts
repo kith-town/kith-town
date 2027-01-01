@@ -15,6 +15,7 @@
  */
 export type { CampaignStop } from './campaign-stop'
 export type {
+  KithBrought,
   KithCampaigns,
   KithSideOf,
   ToStart,

@@ -41,15 +41,18 @@ const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
   ],
   [/^\/me\/blocks$/, 'Who you blocked is read on kith.town.'],
   [/^\/me\/email-reminders$/, 'Email reminders are set on kith.town.'],
+  [/^\/me\/hearing$/, 'How you hear about sessions is set on kith.town and its game’s own site.'],
   [/^\/campaigns\/[^/]+\/invite$/, 'A campaign’s invite link is read and replaced on kith.town.']
 ]
 
 /**
- * What a game site's gateway carries beside those, for the Safety and Wiki tabs of a
- * campaign's page there: its lines and veils, and its wiki. Whatever somebody in the campaign may
+ * What a game site's gateway carries beside those, for a campaign's page there: how its reader
+ * wants to hear about sessions, its lines and veils, and its wiki. Whatever somebody in the campaign may
  * do there on kith.town, and what its GM alone may: the routes decide who that is, as on kith.town.
  */
 const SITE_TABS: ReadonlyArray<readonly [string, RegExp]> = [
+  ['GET', /^\/me\/hearing$/],
+  ['PUT', /^\/me\/hearing$/],
   ['GET', /^\/homes\/[^/]+\/lines$/],
   ['POST', /^\/homes\/[^/]+\/lines$/],
   ['PUT', /^\/homes\/[^/]+\/lines\/[^/]+$/],

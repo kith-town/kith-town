@@ -32,6 +32,7 @@ import { datesToFind } from './inbox-dates.ts'
 import { type Note, noteItems } from './inbox-notes.ts'
 import { pollsWaiting } from './inbox-polls.ts'
 import { sessionNews } from './inbox-news.ts'
+import { recapsToRead } from '../../logs/unread-recap.ts'
 
 type Item = z.infer<typeof InboxItem>
 
@@ -62,6 +63,7 @@ export const STOP_SIGN_DAYS = 14
  *   (`src/campaigns/ready-to-date.ts`), until they open a poll or say not now.
  * - **News**: a session still ahead that moved or is off, until they say Got it
  *   (`./inbox-news.ts`). A campaign with no Discord says it only here.
+ * - **New recap**: a GM wrote up a session they play in, until they say Got it, for a fortnight.
  * - **Site gone**: a campaign deleted on its game site, for whoever runs it
  *   (`src/sites/gone.ts`), until they conclude or keep it.
  * - **Account off**: a player of theirs deleted their account (`./inbox-account-off.ts`).
@@ -92,11 +94,29 @@ export async function inboxOf(
       accountsOff(env, userId, seconds),
       pollsWaiting(env, userId, now, acts),
       datesToFind(env, userId),
-      sessionNews(env, userId, seconds)
+      sessionNews(env, userId, seconds),
+      newRecaps(env, userId, seconds)
     ])
   ).flat()
   items.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))
   return { asOf: seconds, items }
+}
+
+async function newRecaps(env: Env, userId: PersonId, seconds: number): Promise<Item[]> {
+  const waiting = await recapsToRead(env, userId, seconds - RECAP_DAYS * 86_400)
+  return waiting.map(({ log, session, campaign }) => ({
+    kind: 'new-recap' as const,
+    id: `new-recap:${log.id}`,
+    at: log.createdAt,
+    circleId: circleOf(campaign),
+    table: { id: campaign.id, name: campaign.name },
+    session: {
+      id: session.id,
+      title: sessionTitle({ session, campaign }),
+      startsAt: session.startsAt
+    },
+    recapId: log.id
+  }))
 }
 
 async function surveys(env: Env, userId: PersonId): Promise<Item[]> {

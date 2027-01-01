@@ -230,6 +230,61 @@ describe('a site’s campaigns over HTTP', () => {
     })
   })
 
+  test('its GM links one that was the site’s own', async () => {
+    const { ask, add, kith, sql } = await pages({}, false)
+    const id = await add('g1', 'gm', ['player'])
+    expect(await ask(pat, `POST ${id}/kith/link/`, {})).toMatchObject({ status: 403 })
+    kith.state.up = false
+    expect(await ask(gia, `POST ${id}/kith/link/`, {})).toMatchObject({ status: 503 })
+    kith.state.up = true
+    // Kith has never seen its GM: ready there, and linked as they sign in.
+    kith.state.met = false
+    expect((await ask(gia, `POST ${id}/kith/link/`, {}))?.said).toEqual({
+      campaignId: null,
+      table: null,
+      why: 'setup',
+      signIn: true
+    })
+    kith.state.up = false
+    expect(await ask(gia, `POST ${id}/kith/link/`, {})).toMatchObject({ status: 503 })
+    expect(await sql.first('select asked_id from kith_campaigns')).toEqual({ asked_id: 'c1' })
+    kith.state.up = true
+    kith.state.met = true
+    expect((await ask(gia, `POST ${id}/kith/link/`, {}))?.said).toMatchObject({
+      campaignId: 'c1',
+      table: { campaignId: 'c1' }
+    })
+    expect((await ask(gia, 'GET start/'))?.said).toMatchObject({ linked: true })
+  })
+
+  test('its GM links one again that was taken off Kith', async () => {
+    const { ask, add, sql } = await pages()
+    const id = await add('g1')
+    await sql.run("insert into kith_campaigns (id, taken_off) values (?, 'c0')", id)
+    expect((await ask(gia, `GET ${id}/kith/`))?.said).toMatchObject({ off: true })
+    expect((await ask(gia, `POST ${id}/kith/link/`, {}))?.said).toMatchObject({ campaignId: 'c1' })
+  })
+
+  test('a player says how they hear about sessions', async () => {
+    const { ask, add, started } = await pages()
+    const own = await add('g0', 'gm', ['player'])
+    expect((await ask(pat, `GET ${own}/kith/hearing/`))?.said).toEqual({ hearing: null })
+    await ask(pat, 'POST join/', { invite: await started() })
+    const hearing = 'row-g1/kith/hearing/'
+    expect((await ask(pat, `GET ${hearing}`))?.said).toEqual({
+      hearing: { by: null, answered: false, address: null, discord: true }
+    })
+    expect(await ask(pat, `PUT ${hearing}`, {})).toMatchObject({ status: 400 })
+    // No address yet: it is kept, and the page asks for one.
+    expect((await ask(pat, `PUT ${hearing}`, { by: 'email' }))?.said).toMatchObject({
+      hearing: { by: 'email', answered: false }
+    })
+    expect((await ask(pat, `PUT ${hearing}`, { by: 'here' }))?.said).toMatchObject({
+      hearing: { by: 'here', answered: true }
+    })
+    expect(await ask(oz, `GET ${hearing}`)).toMatchObject({ status: 404 })
+  })
+
   test('who pressed the stop sign is unsaid once they leave on Kith', async () => {
     const { ask, campaigns, started, kith } = await pages()
     await ask(pat, 'POST join/', { invite: await started() })
