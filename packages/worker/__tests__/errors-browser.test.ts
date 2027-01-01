@@ -84,6 +84,7 @@ describe('createBrowserObservability', () => {
       ['AbortError', 'Transition was skipped'],
       ['AbortError', 'Skipping view transition because skipTransition() was called.'],
       ['InvalidStateError', 'Skipped view transition due to viewport resize'],
+      ['InvalidStateError', 'Skipped ViewTransition due to document being hidden'],
       ['InvalidStateError', 'Transition was aborted because of invalid state']
     ] as const) {
       obs.captureException(Object.assign(new Error(message), { name }))

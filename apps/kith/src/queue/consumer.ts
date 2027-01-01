@@ -1,10 +1,14 @@
 import type { Env, OutboxMessage } from '../env.ts'
 import { projectDiscordEvent, unprojectOrphanedEvent } from '../discord/events.ts'
+import { asDiscordFailure } from '../discord/rest.ts'
 import { isProjectable, loadProjectionTarget, type ProjectionTarget } from '../projection/target.ts'
 import { takesEvent } from '../campaigns/event-cap.ts'
 
 /** `MAX_RETRIES` in cloudflare.config.ts: the first try and this many more. */
 export const MAX_RETRIES = 5
+
+/** The longest a queue holds a message back: 24 hours. */
+const MAX_DELAY_SECONDS = 86_400
 
 /**
  * Outbound projection. Discord *scheduled events* only, which Kith reconciles
@@ -16,6 +20,10 @@ export const MAX_RETRIES = 5
  * hand it to the projector, and let a throw become a retry. After the
  * configured retries the message is dropped: the last try is logged for the
  * error watch, and the hourly reconcile asks for the event again.
+ *
+ * A rate limit is Discord's pace, not a failure: the message goes again once
+ * the wait Discord named is over, and nothing is logged as an error unless it
+ * runs out of tries.
  */
 export async function handleQueueBatch(
   batch: MessageBatch<OutboxMessage>,
@@ -27,8 +35,15 @@ export async function handleQueueBatch(
       await project(message.body, env)
       message.ack()
     } catch (error) {
-      console.error('projection failed', message.body, error)
-      message.retry()
+      const waitMs = asDiscordFailure(error)?.retryAfterMs
+      if (waitMs === undefined) {
+        console.error('projection failed', message.body, error)
+        message.retry()
+      } else {
+        const delaySeconds = Math.min(Math.ceil(waitMs / 1000) + 1, MAX_DELAY_SECONDS)
+        console.info('projection waits for Discord', message.body, delaySeconds)
+        message.retry({ delaySeconds })
+      }
       if (message.attempts > MAX_RETRIES) console.error('projection given up', message.body)
     }
   }

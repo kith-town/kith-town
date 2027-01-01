@@ -187,6 +187,24 @@ describe('the consumer spine', () => {
     expect(messages[1]?.retry).not.toHaveBeenCalled()
   })
 
+  it('waits as long as Discord asks when it is rate limited, and reports no error', async () => {
+    await seed()
+    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
+    globalThis.fetch = (() =>
+      Promise.resolve(
+        Response.json({ message: 'You are being rate limited.', retry_after: 2.4 }, { status: 429 })
+      )) as typeof fetch
+    const reported = vi.spyOn(console, 'error')
+    const live = { ...env, DISCORD_BOT_TOKEN: 'bot-token' }
+    const { batch, messages } = batchOf({ kind: 'discord.event.upsert', sessionId: SESSION_ID })
+    await handleQueueBatch(batch, live, {} as ExecutionContext)
+
+    expect(messages[0]?.retry).toHaveBeenCalledExactlyOnceWith({ delaySeconds: 4 })
+    expect(messages[0]?.ack).not.toHaveBeenCalled()
+    expect(reported).not.toHaveBeenCalled()
+    reported.mockRestore()
+  })
+
   it('lets go of a message left from the Google Calendar sync', async () => {
     await seed()
     const { batch, messages } = batchOf({

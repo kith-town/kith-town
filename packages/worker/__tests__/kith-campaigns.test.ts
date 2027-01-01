@@ -36,6 +36,19 @@ describe('a copy', () => {
     expect(await calls.campaign(copyOf())).toEqual({ gone: true })
   })
 
+  it('is taken though Kith’s own send of it lands while this one is looked up', async () => {
+    const { calls, campaigns, own, add } = site()
+    const id = await add('g1')
+    const find = own.find
+    own.find = async (...asked) => {
+      own.find = find
+      await calls.campaign(copyOf())
+      return find(...asked)
+    }
+    expect(await calls.campaign(copyOf())).toEqual({ number: 10 })
+    expect(await campaigns.held(id)).toMatchObject({ link: 'l1', number: 10 })
+  })
+
   it('hands it to a new GM and takes players off, but nobody Kith can’t name', async () => {
     const { calls, own, add, sql, kept } = site()
     seedAccounts(sql, { accountId: 'ahead', discordId: 'pending:ada' })
