@@ -47,7 +47,9 @@ On Kith.town (`apps/kith`):
 On the site, whose addresses are `/auth/hand-off/`, `/campaigns/…` and `/account/`:
 
 `bun create kithtown <domain> --kith` writes all of this for a new site, over the smallest tables a
-campaign can have. A site that exists already adds:
+campaign can have, on kit 10.3.0, where the starter is frozen
+([how to move on from there](../packages/create-kithtown/README.md#frozen-at-1030)). A site that
+exists already adds:
 
 1. Sign in with Kith: `handOff` in its sign-in configuration (`kithtown/worker/auth`), and
    `HAND_OFF_TIE_SQL` in a migration.

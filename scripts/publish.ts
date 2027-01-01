@@ -18,7 +18,10 @@ import { join } from 'node:path'
 
 const ROOT = join(import.meta.dir, '..')
 const dryRun = process.argv.includes('--dry-run')
-/** Packages that write a new site pinned to `kithtown` at their own version (`bun create kithtown`). */
+/**
+ * Packages that write a new site pinned to `kithtown` at their own version (`bun create kithtown`).
+ * Frozen, it keeps the version npm has, so a release skips it.
+ */
 const STARTERS: ReadonlySet<string> = new Set(['create-kithtown'])
 
 interface Pkg {
