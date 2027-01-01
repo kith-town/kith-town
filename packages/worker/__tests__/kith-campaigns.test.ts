@@ -10,7 +10,7 @@ import {
   notAwaySql,
   waitingOn
 } from '@kithtown/worker/kith'
-import { HAND_OFF_TIE_SQL, SIGN_IN_SQL } from '../src/d1'
+import { HAND_OFF_TIE_SQL, SIGN_IN_SQL, type Sql } from '../src/d1'
 import { seedAccounts, testDatabase } from '../src/d1/testing'
 
 const GM = '100000000000000001'
@@ -19,8 +19,36 @@ const OTHER = '300000000000000003'
 const KITH: KithSiteProps = { caller: 'kith' }
 const CHANNEL = { guildId: 'g', channelId: 'ch1' }
 
+/** `sql`, each read and write a trip there and back: those asked at once go as one. */
+function inTrips(sql: Sql, trips: { made: number }): Sql {
+  let going: Promise<void> | undefined
+  const trip = () => {
+    going ??= new Promise(resolve => {
+      setTimeout(() => {
+        trips.made++
+        going = undefined
+        resolve()
+      }, 1)
+    })
+    return going
+  }
+  return {
+    run: async (...asked) => (await trip(), sql.run(...asked)),
+    first: async <Row>(...asked: Parameters<Sql['first']>) => (
+      await trip(), sql.first<Row>(...asked)
+    ),
+    all: async <Row>(...asked: Parameters<Sql['all']>) => (await trip(), sql.all<Row>(...asked))
+  }
+}
+
 /** A site as small as one can be: campaigns and seats in its database, its key not the address's. */
-function site({ max = 10 }: { max?: number } = {}) {
+function site({
+  max = 10,
+  ...more
+}: {
+  max?: number
+  waitUntil?: (work: Promise<unknown>) => void
+} = {}) {
   const sql = testDatabase({
     sql: [
       SIGN_IN_SQL,
@@ -38,11 +66,13 @@ function site({ max = 10 }: { max?: number } = {}) {
   )
   const kith = fakeKith({ gm: GM, players: [PLAYER] })
   const did: string[] = []
+  const trips = { made: 0 }
   /** Channels the site's bot can't see just now. */
   const away = new Set<string>()
   const kept: CampaignToKeep[] = []
   const own: CampaignSite = {
-    sql,
+    ...more,
+    sql: { ...sql, ...inTrips(sql, trips) },
     naming: { trusts: 'kith', centralNames: true },
     kith: kith.binding,
     takes: 5,
@@ -159,6 +189,7 @@ function site({ max = 10 }: { max?: number } = {}) {
     kept,
     away,
     add,
+    trips,
     calls: campaigns.calls(KITH, 'account/')
   }
 }
@@ -286,6 +317,77 @@ describe('a copy', () => {
     await campaigns.letGo(id, { again: true })
     expect(await quiet(() => campaigns.link(id, { retry: null }))).not.toBe('alone')
     expect(kith.state.asked).toHaveLength(1)
+  })
+})
+
+describe('a database far away', () => {
+  const crew = (n: number) => Array.from({ length: n }, (_, i) => `4000000000000000${10 + i}`)
+
+  it('is asked as often for a campaign of eight as for one of two', async () => {
+    const made = []
+    for (const size of [2, 8]) {
+      const { calls, add, sql, trips } = site()
+      for (const discordId of crew(size))
+        seedAccounts(sql, { accountId: `a${discordId}`, discordId })
+      await add('g1')
+      trips.made = 0
+      await calls.campaign(copyOf({ players: crew(size).map(id => person(id)) }))
+      made.push(trips.made)
+    }
+    expect(made[1]).toBe(made[0])
+  })
+
+  it('has somebody in before the rest of their join is written', async () => {
+    const after: Promise<unknown>[] = []
+    const { campaigns, own, add, kith, sql } = site({ waitUntil: work => void after.push(work) })
+    seedAccounts(sql, { accountId: 'oz', discordId: OTHER })
+    const id = await add('g1', 'gm', ['player'])
+    await campaigns.link(id, { retry: null })
+    await Promise.all(after.splice(0))
+    const join = () => ({ change: 'join' }) as const
+    expect(await campaigns.change(id, { viewer: OTHER }, join)).toBe('done')
+    expect((await own.read(id))?.players).toContain('oz')
+    const held = await campaigns.held(id)
+    expect(held?.settled).toBeLessThan(held?.number ?? 0)
+    await Promise.all(after)
+    expect((await campaigns.held(id))?.settled).toBe(kith.state.copy?.number)
+  })
+
+  it('has the rest written by Kith’s next send when it failed', async () => {
+    const after: Promise<unknown>[] = []
+    const { campaigns, calls, own, add, kith, sql } = site({
+      waitUntil: work => void after.push(work)
+    })
+    seedAccounts(sql, { accountId: 'oz', discordId: OTHER })
+    const id = await add('g1', 'gm', ['player'])
+    await campaigns.link(id, { retry: null })
+    await Promise.all(after.splice(0))
+    await sql.run('insert into kith_away values (?, 1)', kith.state.copy?.campaignId ?? '')
+    const { show } = own
+    own.show = async () => {
+      throw new Error('room asleep')
+    }
+    await quiet(async () => {
+      const join = () => ({ change: 'join' }) as const
+      expect(await campaigns.change(id, { viewer: OTHER }, join)).toBe('done')
+      await Promise.all(after)
+    })
+    if (show) own.show = show
+    const { copy } = kith.state
+    if (copy === null) throw new Error('not linked')
+    expect((await campaigns.held(id))?.settled).toBeLessThan(copy.number)
+    expect(await calls.campaign(copy)).toEqual({ number: copy.number })
+    expect((await campaigns.held(id))?.settled).toBe(copy.number)
+    expect(await campaigns.isAway(id)).toBe(false)
+  })
+
+  it('has a new invite working as soon as its GM is given it', async () => {
+    const { campaigns, add, kith } = site({ waitUntil: () => {} })
+    const id = await add('g1', 'gm', ['player'])
+    await campaigns.link(id, { retry: null })
+    const change = { change: 'new-invite', replaces: kith.state.copy?.invite ?? null } as const
+    expect(await campaigns.change(id, { viewer: GM }, () => change)).toBe('done')
+    expect(await campaigns.ofInvite(kith.state.copy?.invite ?? '')).toBe(id)
   })
 })
 

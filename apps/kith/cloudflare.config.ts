@@ -103,7 +103,8 @@ export default defineConfig((ctx: ConfigContext) => {
       domains: target.domains,
       // Beside the database: a page reads it several times in a row, and pays the distance once
       // instead of each time. The site's files are still served near the reader. It moves only
-      // what comes over HTTP, not the clock, the queue or `KithGateway`.
+      // what comes to the site over HTTP, not the clock, the queue or `KithGateway`, which
+      // hands a game site's request on to the site itself (`SELF`).
       placement: { region: target.near },
       // Workers Issues groups this Worker's errors (uncaught throws, 5xx,
       // console.error) so they can be watched; source maps point them at src/.
@@ -199,6 +200,8 @@ export default defineConfig((ctx: ConfigContext) => {
           exportName: 'KithSite',
           props: { caller: 'kith' }
         }),
+        // Itself, beside its database: see `placement`, and src/gateway/near.ts.
+        SELF: bindings.worker({ worker: target.name }),
         GUILD: bindings.durableObject({ worker: target.name, exportName: 'GuildGovernor' }),
         SESSION_LOCK: bindings.durableObject({ worker: target.name, exportName: 'SessionLock' }),
         POLL_LOCK: bindings.durableObject({ worker: target.name, exportName: 'PollLock' }),

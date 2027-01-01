@@ -4,7 +4,7 @@
 // steps are done again when Kith sends it again, which it does until this answers with the number.
 import type { CampaignCopy, CampaignPerson, CopyAnswer } from '@kithtown/client'
 import { reportError } from '../errors/server'
-import { accountForKith, accountsOfKith } from './accounts'
+import { accountForKith, accountsOfEach, accountsOfKith } from './accounts'
 import { isAway, keepShown } from './away'
 import { keepChannel } from './channel'
 import { campaignCopyOf } from './copy'
@@ -14,7 +14,9 @@ import {
   type CampaignToKeep,
   cutName,
   type HeldCopy,
+  heldIn,
   heldOf,
+  type KithRow,
   linkedTo,
   marks,
   namedAccounts,
@@ -53,19 +55,20 @@ async function campaignOf(site: CampaignSite, copy: CampaignCopy): Promise<strin
 /**
  * `KithSite.campaign`, and what Kith answers a change with: keep the copy if it is newer than the
  * one here, and answer the number the site then has. `gone`: there is no such campaign here any
- * more, and Kith unlinks it.
+ * more, and Kith unlinks it. `after`, as {@link settleCopy} has it.
  */
 export async function takeCopy(
   site: CampaignSite,
   raw: unknown,
-  now: number = Date.now()
+  now: number = Date.now(),
+  after?: After
 ): Promise<CopyAnswer> {
   const { sql } = site
   const copy = campaignCopyOf(raw)
   if (copy === null) throw new Error('not a copy of a campaign')
   const id = await campaignOf(site, copy)
   if (id === null) return { gone: true }
-  const taken = await sql.first(
+  const taken = await sql.first<KithRow>(
     `insert into kith_campaigns (id, kith_campaign_id, linked_at, link, number, copy, taken_at)
      values (?1, ?2, ?3, ?4, ?5, ?6, ?3)
      on conflict (id) do update set
@@ -77,7 +80,7 @@ export async function takeCopy(
        link = excluded.link, number = excluded.number, copy = excluded.copy,
        taken_at = excluded.taken_at
      where excluded.number > kith_campaigns.number and kith_campaigns.taken_off is null
-     returning number`,
+     returning *`,
     id,
     copy.campaignId,
     now,
@@ -89,70 +92,106 @@ export async function takeCopy(
     const held = await heldOf(sql, id)
     if (held && held.settled >= held.number) return { number: held.number }
   }
-  const settled = await settleCopy(site, id, now)
+  const settled = await settleCopy(site, id, now, { newest: taken, after })
   return settled === null ? { gone: true } : { number: settled.number }
 }
 
 /**
  * Write the newest copy of campaign `id` into it, again if a newer one lands meanwhile. Done
  * twice, the second changes nothing: what it `changed` was amiss. Null when it has no copy, or is
- * gone.
+ * gone. `newest` is its row, if just read. With `after`, it answers once who is in the campaign is
+ * written, and the rest is finished there: only for a copy Kith sends again until it is answered.
  */
 export async function settleCopy(
   site: CampaignSite,
   id: string,
-  now: number = Date.now()
+  now: number = Date.now(),
+  { newest = null, after }: { newest?: KithRow | null; after?: After | undefined } = {}
 ): Promise<{ number: number; changed: string[] } | null> {
+  let row = newest
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const held = await heldOf(site.sql, id)
+    const held = row === null ? await heldOf(site.sql, id) : heldIn(row)
+    row = null
     if (held === null) return null
     const written = await write(site, id, held, now)
     if (written === null) return null
-    const done = await site.sql.first(
-      `update kith_campaigns set settled = number, waiting = ?
-       where id = ? and number = ? and link is not null returning number`,
-      JSON.stringify(written.waiting),
-      id,
-      held.number
-    )
-    if (done !== null) return { number: held.number, changed: written.changed }
+    const { changed, waiting } = written
+    const { number } = held
+    const finish = async (): Promise<boolean> => {
+      await Promise.all([
+        // Best effort, so it never fails the other.
+        keepChannel(site, id, held.copy.channel, now),
+        keepShown(site, held.copy.campaignId, held.copy.shown, now)
+      ])
+      const done = await site.sql.first(
+        `update kith_campaigns set settled = number, waiting = ?
+         where id = ? and number = ? and link is not null returning number`,
+        JSON.stringify(waiting),
+        id,
+        number
+      )
+      return done !== null
+    }
+    if (after !== undefined) {
+      const rest = async () => {
+        if (!(await finish())) await settleCopy(site, id, now)
+      }
+      after(rest().catch(error => reportError(error, { where: 'kith.settle', id })))
+      return { number, changed }
+    }
+    if (await finish()) return { number, changed }
   }
   throw new Error('newer copies kept arriving: send it again')
 }
 
+/** A request's `waitUntil`: work that outlives its answer. */
+type After = (work: Promise<unknown>) => void
+
+interface Written {
+  readonly changed: string[]
+  /** Its players with no account here. */
+  readonly waiting: CampaignPerson[]
+}
+
+/** Who is in the campaign, who runs it, its name and its invite, as the copy has them. */
 async function write(
   site: CampaignSite,
   id: string,
   held: HeldCopy,
   now: number
-): Promise<{ changed: string[]; waiting: CampaignPerson[] } | null> {
-  const { sql } = site
-  const { copy, number } = held
-  await site.refresh?.(id)
-  const before = await site.read(id)
+): Promise<Written | null> {
+  const { copy } = held
+  const fresh = async () => {
+    await site.refresh?.(id)
+    return site.read(id)
+  }
+  const [before, accounts] = await Promise.all([
+    fresh(),
+    accountsOfEach(site.sql, [copy.gm, ...copy.players], site.naming)
+  ])
   if (before === null) return null
-  const { campaign, waiting, changed } = await asCopied(site, id, before, held, now)
-  const moved = await site.keep(id, campaign)
-  if (moved && changed.length === 0) changed.push('campaign')
-  // Back on Kith's word: a leaving or removal here no longer holds.
-  const back = await namedAccounts(
-    site,
-    campaign.joins.map(one => one.accountId)
-  )
-  for (const { person } of back.values()) if (person !== null) await noteOff(site, id, person, null)
-
+  const { campaign, back, ...written } = await asCopied(site, id, before, held, accounts, now)
+  const [moved] = await Promise.all([
+    site.keep(id, campaign),
+    // Back on Kith's word: a leaving or removal here no longer holds.
+    back.length > 0 &&
+      site.sql.run(
+        'delete from kith_players_off where id = ? and person in (select value from json_each(?))',
+        id,
+        JSON.stringify(back)
+      )
+  ])
+  if (moved && written.changed.length === 0) written.changed.push('campaign')
   if (copy.invite !== null && copy.invite !== held.invite) {
     if (held.invite !== null) await site.newInvite(id)
-    await sql.run(
+    await site.sql.run(
       'update kith_campaigns set invite = ? where id = ? and number = ?',
       copy.invite,
       id,
-      number
+      held.number
     )
   }
-  await keepChannel(site, id, copy.channel, now)
-  await keepShown(site, copy.campaignId, copy.shown, now)
-  return { changed, waiting }
+  return written
 }
 
 /**
@@ -166,11 +205,12 @@ async function asCopied(
   id: string,
   before: SiteCampaign,
   { copy, number }: HeldCopy,
+  /** The accounts here of its GM, then of each player ({@link accountsOfEach}). */
+  [gms = [], ...theirs]: readonly (readonly string[])[],
   now: number
-): Promise<{ campaign: CampaignToKeep; waiting: CampaignPerson[]; changed: string[] }> {
+): Promise<Written & { campaign: CampaignToKeep; back: readonly string[] }> {
   const { sql, naming } = site
   const here = new Set([...(before.gm === null ? [] : [before.gm]), ...before.players])
-  const gms = await accountsOfKith(sql, copy.gm, naming)
   // The one that runs it already, else one they play with here, else where their sign-in lands.
   const gm =
     gms.find(one => one === before.gm) ??
@@ -180,13 +220,13 @@ async function asCopied(
 
   const waiting: CampaignPerson[] = []
   const wanted = new Set<string>()
-  for (const player of copy.players) {
-    const theirs = await accountsOfKith(sql, player, naming)
-    if (theirs.includes(gm)) continue
-    const sits = theirs.find(one => here.has(one))
+  for (const [n, player] of copy.players.entries()) {
+    const accounts = theirs[n] ?? []
+    if (accounts.includes(gm)) continue
+    const sits = accounts.find(one => here.has(one))
     // One that has ended keeps its roster on Kith, so whoever came off here since stays off.
     if (copy.state === 'ended' && sits === undefined && (await cameOff(site, id, player))) continue
-    const account = sits ?? theirs[0]
+    const account = sits ?? accounts[0]
     if (account === undefined) waiting.push(player)
     else wanted.add(account)
   }
@@ -223,6 +263,7 @@ async function asCopied(
       newest: { sql: NEWEST, values: [id, number] }
     },
     waiting,
+    back: joins.flatMap(one => known.get(one.accountId)?.person ?? []),
     changed: [
       ...(before.gm === gm ? [] : ['gm']),
       ...(goes.length > 0 || joins.some(one => one.accountId !== gm) ? ['players'] : []),
@@ -268,9 +309,9 @@ export async function noteOff(
 
 /**
  * Account `accountId` signed in, whom a copy may list as `waiting` since they had none here: in
- * those campaigns now. Never throws.
+ * those campaigns now. Whether there were any. Never throws.
  */
-export async function comeIn(site: CampaignSite, accountId: string): Promise<void> {
+export async function comeIn(site: CampaignSite, accountId: string): Promise<boolean> {
   const where = 'kith.come-in'
   try {
     const found = await site.sql.all<{ id: string }>(
@@ -286,8 +327,10 @@ export async function comeIn(site: CampaignSite, accountId: string): Promise<voi
     await Promise.all(
       found.map(({ id }) => settleCopy(site, id).catch(error => reportError(error, { where, id })))
     )
+    return found.length > 0
   } catch (error) {
     reportError(error, { where })
+    return false
   }
 }
 

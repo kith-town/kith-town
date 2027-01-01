@@ -19,6 +19,7 @@ import type { CampaignSite, HeldCopy } from './site'
 import { heldOf, linkedTo, namedAccount, rowOf, SOMEONE } from './site'
 import type { KithStart, Starter } from './starting'
 import { lookToStart, mayStart, startCampaign } from './starting'
+import { notAwaySql } from './tables'
 import { comeIn, letGo, noteOff, settleCopy, takeCopy } from './take'
 import { charactersOf } from './told'
 
@@ -75,8 +76,11 @@ export interface KithCampaigns {
   /** It just gained something its players own: handed back while it is hidden. */
   closeIfAway(id: string): Promise<void>
 
-  /** Somebody signed in: in the campaigns whose copy was waiting for them. Never throws. */
-  comeIn(accountId: string): Promise<void>
+  /**
+   * Somebody signed in: in the campaigns whose copy was waiting for them, and whether there were
+   * any. Never throws.
+   */
+  comeIn(accountId: string): Promise<boolean>
   /**
    * Before `who`'s account goes: each of `ids` that Kith keeps is handed there to the first of its
    * `heirs` Kith takes, or let go there as if deleted. Null once done, or why Kith can't say:
@@ -139,10 +143,11 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     held: id => heldOf(sql, id),
     async ofInvite(code) {
       const row = await sql.first<{ id: string }>(
-        'select id from kith_campaigns where invite = ? and link is not null',
+        `select id from kith_campaigns
+         where invite = ? and link is not null and ${notAwaySql('kith_campaigns.id')}`,
         code
       )
-      return row === null || (await isAway(sql, row.id)) ? null : row.id
+      return row?.id ?? null
     },
     isAway: id => isAway(sql, id),
 
@@ -322,6 +327,7 @@ async function played(site: CampaignSite, raw: unknown) {
 /** The site's campaigns as `linkOnKith`, `changeOnKith` and `checkKithCopies` reach them. */
 function keptOn(site: CampaignSite): KeptCampaigns {
   const { sql } = site
+  const after = site.waitUntil && ((work: Promise<unknown>) => site.waitUntil?.(work))
   return {
     sql,
     async all() {
@@ -333,7 +339,8 @@ function keptOn(site: CampaignSite): KeptCampaigns {
     },
     linkOf: async id => (await rowOf(sql, id))?.kith_campaign_id ?? null,
     held: id => heldOf(sql, id),
-    take: copy => takeCopy(site, copy),
+    // Kith sends each change until it is answered, so what is left for after is never lost.
+    take: copy => takeCopy(site, copy, Date.now(), after),
     settle: id => settleCopy(site, id),
     letGo: id => letGo(site, id),
     async toLink(id) {

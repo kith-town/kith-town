@@ -26,6 +26,7 @@ import { KITH_ID, type Site } from '../sites/index.ts'
 import { kithPersonOf } from '../sites/names.ts'
 import { kithAuth } from '../console/hand-off.ts'
 import { AUTH_PATHS } from '@kithtown/worker/auth'
+import { askedNear, askNear, nearAnswer } from './near.ts'
 
 /** Where a site's Worker relays its own sign-in page's email routes. */
 const RELAY_PATH = AUTH_PATHS.relay ?? '/auth/relay/'
@@ -346,7 +347,25 @@ async function linkedFetch(
 }
 
 export class KithGateway extends WorkerEntrypoint<Env> {
-  override fetch(request: Request): Promise<Response> {
-    return gatewayFetch(request, this.env, this.ctx, (this.ctx as { props?: unknown }).props)
+  override async fetch(request: Request): Promise<Response> {
+    const { env, ctx } = this
+    const { props } = ctx as { props?: unknown }
+    const site = siteOf(props)
+    // A sign-in's relay stays here, where its visitor's address is.
+    if (site !== undefined && new URL(request.url).pathname.startsWith('/v1/')) {
+      const answer = await askNear(request, env, site, VIEWER_HEADER)
+      if (answer !== null) return answer
+    }
+    return gatewayFetch(request, env, ctx, props)
   }
+}
+
+/** The same request, come round to the public site beside the database (`./near.ts`). */
+export async function nearFetch(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext
+): Promise<Response> {
+  const asked = await askedNear(request, env, VIEWER_HEADER)
+  return nearAnswer(asked && (await gatewayFetch(asked.request, env, ctx, { site: asked.site })))
 }

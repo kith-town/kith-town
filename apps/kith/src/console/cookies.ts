@@ -32,7 +32,7 @@ const STATE_SECONDS = 10 * 60
  * link" a thing the signature attests to rather than a thing the reader
  * assumes.
  */
-export type Purpose = 'login' | 'connect' | 'merge'
+export type Purpose = 'login' | 'connect' | 'merge' | 'near'
 
 /**
  * A sign-in link's token: for ten minutes it can sign a browser in as `userId`,

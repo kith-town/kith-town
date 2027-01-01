@@ -239,15 +239,15 @@ export async function changeOnKith(
   { id, viewer, gms = false }: { id: string; viewer: string; gms?: boolean },
   change: (copy: CampaignCopy) => CampaignChange | null | Promise<CampaignChange | null>
 ): Promise<'done' | 'alone' | NotChangedOnKith> {
-  const linked = await site.linkOf(id)
-  if (linked === null || !(await kithKnows(site.sql, viewer))) return 'alone'
+  const [linked, known, kept] = await Promise.all([
+    site.linkOf(id),
+    kithKnows(site.sql, viewer),
+    site.held(id)
+  ])
+  if (linked === null || !known) return 'alone'
   // Linked before the site kept copies: it gets its first now, or with Kith's hourly run.
-  if (
-    (await site.held(id)) === null &&
-    (await linkOnKith(kith, site, id, { retry: null })) === 'away'
-  )
-    return AWAY
-  const held = await site.held(id)
+  if (kept === null && (await linkOnKith(kith, site, id, { retry: null })) === 'away') return AWAY
+  const held = kept ?? (await site.held(id))
   if (held === null) return gms ? notTheirs(kith, viewer, linked) : 'alone'
   const asked = await change(held.copy)
   if (asked === null) return 'alone'
