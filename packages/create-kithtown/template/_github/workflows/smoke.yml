@@ -1,0 +1,46 @@
+# Asks the live site for a handful of pages four times a day, as each production deploy does once: a
+# DNS record, a Redirect Rule, a secret or the database can break it between deploys. The list is
+# tools/smoke-production.sh, which needs no credentials. While it fails, as it does until the first
+# production deploy, one `smoke-failure` issue stays open.
+name: Smoke
+
+on:
+  schedule:
+    - cron: "17 1,7,13,19 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  production:
+    name: Live site
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ask every production surface
+        run: bash tools/smoke-production.sh
+
+  # Only main's verdict opens or closes the issue; a cancelled run is a person's act.
+  report:
+    name: Report
+    needs: [production]
+    if: always() && !cancelled() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: alxjrvs/ci/nightly-report@v1
+        with:
+          results: ${{ toJSON(needs) }}
+          label: smoke-failure
+          title: "{{domain}} is failing its smoke check"

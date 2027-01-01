@@ -1,7 +1,8 @@
 // The entrypoint Kith's service binding calls on a site, and how its calls are answered (see ./index.ts).
 import type { CampaignCopy, CopyAnswer, SiteLinkAnswer, SiteLinkAsk } from '@kithtown/client'
+import type { KithCampaigns } from './connect'
 import type { KithPersonInput } from './names'
-import { ProvisionRefusal } from './refusal'
+import { CampaignRefusal, ProvisionRefusal } from './refusal'
 import type { StoppedAnswer, StoppedInput } from './stop'
 import type { CharactersInput } from './told'
 
@@ -11,6 +12,71 @@ export type KithSiteAnswer<T extends object> = ({ ok: true } & T) | { ok: false;
 /** The props Kith's service binding sets on a site's `KithSite` entrypoint. */
 export interface KithSiteProps {
   caller?: string
+}
+
+/** What a site's entrypoint answers Kith with: its campaigns, and the page that manages an account. */
+export interface KithAnswers {
+  readonly campaigns: Pick<KithCampaigns, 'calls'>
+  readonly accountPage: string
+}
+
+/** What Cloudflare makes a `WorkerEntrypoint` with. */
+interface EntrypointContext {
+  readonly props?: KithSiteProps | undefined
+  waitUntil(work: Promise<unknown>): void
+}
+
+// A mixin's own constructor has to take `any[]`.
+// biome-ignore lint/suspicious/noExplicitAny: TypeScript asks it of a mixin
+type Entrypoint = abstract new (...args: any[]) => object
+
+/**
+ * The site's `KithSite`: the class Kith's service binding calls, whole, over the site's campaigns.
+ * `Base` is Cloudflare's `WorkerEntrypoint`, and `of` finds what answers in the Worker's `env`:
+ *
+ *     export class KithSite extends kithEntrypoint(WorkerEntrypoint<Env, KithSiteProps>, (env: Env) => ({
+ *       campaigns: campaignsOf(env),
+ *       accountPage: ACCOUNT_PAGE
+ *     })) {}
+ *
+ * Every call checks that it is Kith's binding that asks ({@link fromKith}).
+ */
+export function kithEntrypoint<Base extends Entrypoint, Env>(
+  Base: Base,
+  of: (env: Env, ctx: EntrypointContext) => KithAnswers
+  // biome-ignore lint/suspicious/noExplicitAny: TypeScript asks it of a mixin
+): Base & (abstract new (...args: any[]) => KithSite) {
+  abstract class Answering extends Base implements KithSite {
+    // Private (`#`), as Cloudflare offers every other member as a call.
+    readonly #calls: () => KithSite
+
+    // biome-ignore lint/suspicious/noExplicitAny: TypeScript asks it of a mixin
+    constructor(...args: any[]) {
+      super(...args)
+      const [ctx, env] = args as [EntrypointContext, Env]
+      this.#calls = () => {
+        const { campaigns, accountPage } = of(env, ctx)
+        return campaigns.calls(ctx.props, accountPage)
+      }
+    }
+
+    account(input: KithPersonInput): ReturnType<KithSite['account']> {
+      return this.#calls().account(input)
+    }
+    stopped(input: StoppedInput): ReturnType<KithSite['stopped']> {
+      return this.#calls().stopped(input)
+    }
+    campaign(copy: CampaignCopy): ReturnType<KithSite['campaign']> {
+      return this.#calls().campaign(copy)
+    }
+    link(ask: SiteLinkAsk): ReturnType<KithSite['link']> {
+      return this.#calls().link(ask)
+    }
+    characters(input: CharactersInput): ReturnType<KithSite['characters']> {
+      return this.#calls().characters(input)
+    }
+  }
+  return Answering
 }
 
 /**
@@ -24,7 +90,8 @@ export function fromKith(props: KithSiteProps | undefined): void {
 
 /**
  * One of Kith's calls to a site's `KithSite`, answered: only to Kith ({@link fromKith}). A
- * {@link ProvisionRefusal} answers `{ ok: false, refusal }`; anything else is
+ * {@link ProvisionRefusal}, or a {@link CampaignRefusal} from the site's own steps, answers
+ * `{ ok: false, refusal }`; anything else is
  * logged here and reaches Kith as a bare `<call>_failed`, its text kept back.
  */
 export async function kithSiteAnswer<T extends object>(
@@ -36,7 +103,8 @@ export async function kithSiteAnswer<T extends object>(
   try {
     return { ok: true, ...(await work()) }
   } catch (error) {
-    if (error instanceof ProvisionRefusal) return { ok: false, refusal: error.message }
+    if (error instanceof ProvisionRefusal || error instanceof CampaignRefusal)
+      return { ok: false, refusal: error.message }
     console.error(`Kith.town’s ${call} failed`, error)
     throw new Error(`${call}_failed`)
   }

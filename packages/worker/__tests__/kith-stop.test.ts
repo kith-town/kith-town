@@ -9,8 +9,8 @@ import {
   stopTaken,
   stoppedOf,
   tellStop
-} from '../src/kith/index'
-import type { StopState } from '../src/kith/index'
+} from '../src/kith/stop'
+import type { StopState } from '../src/kith/stop'
 
 const GM = { account: 'gm', runs: true }
 const ada = { account: 'ada', runs: false }

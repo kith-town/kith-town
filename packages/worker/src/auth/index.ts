@@ -10,7 +10,7 @@ export type {
   SessionAnswer,
   WaitUntil
 } from './auth-config'
-export { AUTH_PATHS, isDiscordId } from './auth-config'
+export { AUTH_PATHS } from './auth-config'
 export type { DiscordUser } from './auth-shared'
 export { discordAvatar } from './auth-shared'
 export { accountIdOfAttached } from './attached'
@@ -19,11 +19,8 @@ export { sha256Hex } from './crypto'
 export type { Account, CentralNaming, Session, SignIn, SignInTables } from './store'
 export {
   accountById,
-  accountForPerson,
   accountIdOf,
-  accountIdOfPerson,
   personOfAccount,
-  refreshProfile,
   closeSession,
   forgetAccount,
   openSession,

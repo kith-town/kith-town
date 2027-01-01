@@ -1,221 +1,8 @@
 import { describe, expect, it, spyOn } from 'bun:test'
-import type { CampaignCopy, CampaignPerson } from '@kithtown/client'
-import { fakeKith } from '@kithtown/client/testing'
-import {
-  type CampaignSite,
-  type CampaignToKeep,
-  KITH_CAMPAIGNS_SQL,
-  type KithSiteProps,
-  kithCampaigns,
-  notAwaySql,
-  waitingOn
-} from '@kithtown/worker/kith'
-import { HAND_OFF_TIE_SQL, SIGN_IN_SQL, type Sql } from '../src/d1'
-import { seedAccounts, testDatabase } from '../src/d1/testing'
-
-const GM = '100000000000000001'
-const PLAYER = '200000000000000002'
-const OTHER = '300000000000000003'
-const KITH: KithSiteProps = { caller: 'kith' }
-const CHANNEL = { guildId: 'g', channelId: 'ch1' }
-
-/** `sql`, each read and write a trip there and back: those asked at once go as one. */
-function inTrips(sql: Sql, trips: { made: number }): Sql {
-  let going: Promise<void> | undefined
-  const trip = () => {
-    going ??= new Promise(resolve => {
-      setTimeout(() => {
-        trips.made++
-        going = undefined
-        resolve()
-      }, 1)
-    })
-    return going
-  }
-  return {
-    run: async (...asked) => (await trip(), sql.run(...asked)),
-    first: async <Row>(...asked: Parameters<Sql['first']>) => (
-      await trip(), sql.first<Row>(...asked)
-    ),
-    all: async <Row>(...asked: Parameters<Sql['all']>) => (await trip(), sql.all<Row>(...asked))
-  }
-}
-
-/** A site as small as one can be: campaigns and seats in its database, its key not the address's. */
-function site({
-  max = 10,
-  ...more
-}: {
-  max?: number
-  waitUntil?: (work: Promise<unknown>) => void
-} = {}) {
-  const sql = testDatabase({
-    sql: [
-      SIGN_IN_SQL,
-      HAND_OFF_TIE_SQL,
-      KITH_CAMPAIGNS_SQL,
-      `create table campaigns (id text primary key, address text unique, name text, gm text, gone integer default 0);
-       create table seats (id text, account_id text, primary key (id, account_id));
-       create table channels (channel_id text, id text, kith integer, primary key (channel_id, id));`
-    ]
-  })
-  seedAccounts(
-    sql,
-    { accountId: 'gm', discordId: GM, name: 'Gia' },
-    { accountId: 'player', discordId: PLAYER, name: 'Pat' }
-  )
-  const kith = fakeKith({ gm: GM, players: [PLAYER] })
-  const did: string[] = []
-  const trips = { made: 0 }
-  /** Channels the site's bot can't see just now. */
-  const away = new Set<string>()
-  const kept: CampaignToKeep[] = []
-  const own: CampaignSite = {
-    ...more,
-    sql: { ...sql, ...inTrips(sql, trips) },
-    naming: { trusts: 'kith', centralNames: true },
-    kith: kith.binding,
-    takes: 5,
-    nameMax: 80,
-    url: id => `https://site.example/campaigns/${id}/`,
-    async read(id) {
-      const row = await sql.first<{ address: string; name: string; gm: string }>(
-        'select address, name, gm from campaigns where id = ? and gone = 0',
-        id
-      )
-      if (row === null) return null
-      const players = await sql.all<{ account_id: string }>(
-        'select account_id from seats where id = ? order by rowid',
-        id
-      )
-      return {
-        siteCampaignId: row.address,
-        name: row.name,
-        gm: row.gm,
-        players: players.map(p => p.account_id)
-      }
-    },
-    async find(address) {
-      const row = await sql.first<{ id: string }>(
-        'select id from campaigns where address = ? and gone = 0',
-        address
-      )
-      return row?.id ?? null
-    },
-    async full(accountId) {
-      const row = await sql.first<{ n: number }>(
-        'select count(*) as n from campaigns where gm = ?',
-        accountId
-      )
-      return (row?.n ?? 0) >= max ? 'Too many' : null
-    },
-    async make({ siteCampaignId, name, gm }) {
-      await sql.run(
-        'insert into campaigns (id, address, name, gm) values (?, ?, ?, ?) on conflict do nothing',
-        `row-${siteCampaignId}`,
-        siteCampaignId,
-        name,
-        gm.accountId
-      )
-      return own.find(siteCampaignId, [])
-    },
-    async keep(id, campaign) {
-      kept.push(campaign)
-      const { newest, name, gm, players, goes } = campaign
-      await sql.run(
-        `update campaigns set name = ?, gm = ? where id = ? and ${newest.sql}`,
-        name,
-        gm.accountId,
-        id,
-        ...newest.values
-      )
-      for (const { accountId } of [...goes, gm])
-        await sql.run('delete from seats where id = ? and account_id = ?', id, accountId)
-      for (const { accountId } of players)
-        await sql.run('insert into seats values (?, ?) on conflict do nothing', id, accountId)
-      return false
-    },
-    async handOver(id, to) {
-      const row = await own.read(id)
-      await sql.run('update campaigns set gm = ? where id = ?', to.accountId, id)
-      await sql.run('delete from seats where id = ? and account_id = ?', id, to.accountId)
-      await sql.run('insert into seats values (?, ?)', id, row?.gm ?? null)
-      did.push(`handed ${id} to ${to.name}`)
-    },
-    newInvite: async id => void did.push(`invite ${id}`),
-    hide: async id => void did.push(`hide ${id}`),
-    show: async id => void did.push(`show ${id}`),
-    shown: async id => void did.push(`shown ${id}`),
-    letGo: async id => void did.push(`let go ${id}`),
-    characters: async () => [{ accountId: 'player', name: 'Ash', sheetUrl: null }],
-    channels: {
-      async has(id, channelId) {
-        const row = await sql.first(
-          'select 1 as yes from channels where channel_id = ? and id = ?',
-          channelId,
-          id
-        )
-        return row !== null
-      },
-      async ofKith(id) {
-        const row = await sql.first<{ channel_id: string }>(
-          'select channel_id from channels where id = ? and kith = 1',
-          id
-        )
-        return row?.channel_id ?? null
-      },
-      async bind(id, { channelId }) {
-        if (away.has(channelId)) return false
-        await sql.run('insert into channels values (?, ?, 1)', channelId, id)
-        return true
-      },
-      unbind: (id, channelId) =>
-        sql.run('delete from channels where id = ? and channel_id = ? and kith = 1', id, channelId)
-    }
-  }
-  const campaigns = kithCampaigns(own)
-  const add = async (address: string, gm = 'gm', players: string[] = []) => {
-    await own.make({ siteCampaignId: address, name: 'Mine', gm: { accountId: gm, name: '' } })
-    for (const one of players)
-      await sql.run('insert into seats values (?, ?)', `row-${address}`, one)
-    return `row-${address}`
-  }
-  return {
-    sql,
-    own,
-    campaigns,
-    kith,
-    did,
-    kept,
-    away,
-    add,
-    trips,
-    calls: campaigns.calls(KITH, 'account/')
-  }
-}
-
-const person = (discordId: string, name = 'Kith name'): CampaignPerson => ({
-  person: discordId,
-  accountId: `k${discordId.slice(0, 1)}`,
-  discordId,
-  name,
-  avatarUrl: null
-})
-
-const copyOf = (more: Partial<CampaignCopy> = {}): CampaignCopy => ({
-  link: 'l1',
-  number: 10,
-  campaignId: 'c1',
-  siteCampaignId: 'g1',
-  name: 'Theirs',
-  state: 'running',
-  shown: true,
-  gm: person(GM),
-  players: [person(PLAYER)],
-  invite: 'code1',
-  channel: null,
-  ...more
-})
+import { seedAccounts } from '../src/d1/testing'
+import { campaignParts } from '../src/kith/campaigns'
+import { kithCampaigns, notAwaySql } from '../src/kith/index'
+import { CHANNEL, copyOf, GM, OTHER, PLAYER, person, site } from './kith-site'
 
 const quiet = async <T>(work: () => Promise<T>): Promise<T> => {
   const spies = (['warn', 'error'] as const).map(kind =>
@@ -263,11 +50,11 @@ describe('a copy', () => {
     const { calls, campaigns, own, add, sql } = site()
     const id = await add('g1')
     await calls.campaign(copyOf({ players: [person(OTHER, 'Oz')] }))
-    expect(waitingOn(await campaigns.held(id))).toEqual([{ person: OTHER, name: 'Oz' }])
+    expect(await kithCampaigns(own).waiting(id)).toEqual([{ person: OTHER, name: 'Oz' }])
     seedAccounts(sql, { accountId: 'oz', discordId: OTHER })
     await campaigns.comeIn('oz')
     expect((await own.read(id))?.players).toEqual(['oz'])
-    expect(waitingOn(await campaigns.held(id))).toEqual([])
+    expect(await kithCampaigns(own).waiting(id)).toEqual([])
   })
 
   it('of an ended campaign seats nobody who came off it here', async () => {
@@ -417,7 +204,7 @@ describe('Kith’s channel', () => {
     await calls.campaign(copyOf({ number: 11, channel: CHANNEL }))
     expect(await sql.all('select * from channels')).toEqual([])
     await sql.run('update kith_campaigns set channel_tried_at = 0')
-    await kithCampaigns(own).settle('row-g1')
+    await campaignParts(own).settle('row-g1')
     expect(await sql.all('select id from channels')).toEqual([{ id: 'row-g1' }])
   })
 
@@ -688,7 +475,7 @@ describe('an account that goes', () => {
   })
 
   it('leaves nothing of it or of a deleted campaign behind', async () => {
-    const { campaigns, calls, add, sql } = site()
+    const { own, campaigns, calls, add, sql } = site()
     const id = await add('g1')
     await campaigns.look({ accountId: 'gm', viewer: GM }, { link: true })
     await calls.campaign(copyOf())
@@ -700,7 +487,7 @@ describe('an account that goes', () => {
     const row = () => sql.first('select before from kith_campaigns')
     expect(await row()).toEqual({ before: null })
     await campaigns.forgetAccount('gm')
-    await campaigns.forget(id)
+    await campaigns.forget(id, GM, () => own.end(id, { accountId: 'gm', discordId: GM }))
     for (const table of ['kith_members', 'kith_starts', 'kith_players_off', 'kith_campaigns'])
       expect(await sql.all(`select * from ${table}`)).toEqual([])
   })

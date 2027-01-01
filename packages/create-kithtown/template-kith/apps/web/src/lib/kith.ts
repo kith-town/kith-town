@@ -1,12 +1,12 @@
 /** What the site and Kith.town are to each other: the same words in the Worker and on its pages. */
-import { GAME } from 'game-reference/game'
 import { KITH_SITE } from 'kithtown/kith/core'
+import { SITE_ORIGIN } from './site'
 
 /** What Kith.town calls this site, in its list of sites and in the `KITH` binding. It never changes. */
 export const SITE_ID = '{{worker}}'
 
 /** The one host Kith.town hands visitors back to: a local build signs in with Discord. */
-export const SITE_HOST: string = new URL(GAME.site).host
+export const SITE_HOST: string = new URL(SITE_ORIGIN).host
 
 /** The site's sign-in through Kith.town (`handOff` in src/worker/auth.ts). */
 export const HAND_OFF = {

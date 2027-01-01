@@ -1163,39 +1163,6 @@
     "events": []
   },
   {
-    "module": "kith/people",
-    "name": "CampaignPeople",
-    "tag": "st-campaign-people",
-    "wrappers": ["react"],
-    "types": {
-      "kith/people": ["CampaignPersonShown"]
-    },
-    "reexportTypes": true,
-    "props": [
-      {
-        "name": "people",
-        "type": "readonly CampaignPersonShown[] | undefined"
-      },
-      {
-        "name": "runsLabel",
-        "type": "string"
-      },
-      {
-        "name": "playersLabel",
-        "type": "string"
-      },
-      {
-        "name": "emptyLabel",
-        "type": "string"
-      },
-      {
-        "name": "noCharacterLabel",
-        "type": "string"
-      }
-    ],
-    "events": []
-  },
-  {
     "module": "kith/hand-over",
     "name": "HandOver",
     "tag": "st-hand-over",
@@ -1866,90 +1833,6 @@
       }
     ],
     "events": []
-  },
-  {
-    "module": "first-steps",
-    "name": "FirstSteps",
-    "tag": "st-first-steps",
-    "wrappers": ["react"],
-    "types": {
-      "first-steps": ["FirstStep", "StStepEvent"]
-    },
-    "reexportTypes": true,
-    "props": [
-      {
-        "name": "heading",
-        "type": "string"
-      },
-      {
-        "name": "steps",
-        "type": "readonly FirstStep[]"
-      },
-      {
-        "name": "doneLabel",
-        "type": "string"
-      }
-    ],
-    "events": [
-      {
-        "name": "onStStep",
-        "event": "st-step",
-        "type": "StStepEvent",
-        "doc": "A step without an `href` was pressed."
-      }
-    ]
-  },
-  {
-    "module": "edit-name",
-    "name": "EditName",
-    "tag": "st-edit-name",
-    "wrappers": ["react"],
-    "types": {
-      "edit-name": ["StRenameEvent"]
-    },
-    "reexportTypes": true,
-    "props": [
-      {
-        "name": "value",
-        "type": "string"
-      },
-      {
-        "name": "label",
-        "type": "string"
-      },
-      {
-        "name": "editLabel",
-        "type": "string"
-      },
-      {
-        "name": "placeholder",
-        "type": "string"
-      },
-      {
-        "name": "maxLength",
-        "type": "number"
-      },
-      {
-        "name": "editable",
-        "type": "boolean"
-      },
-      {
-        "name": "busy",
-        "type": "boolean"
-      },
-      {
-        "name": "error",
-        "type": "string"
-      }
-    ],
-    "events": [
-      {
-        "name": "onStRename",
-        "event": "st-rename",
-        "type": "StRenameEvent",
-        "doc": "The new name; cancel it to save first, then set `value` or `error`."
-      }
-    ]
   },
   {
     "module": "kith/sign-in",

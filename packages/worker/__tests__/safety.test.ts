@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { fakeKith } from '@kithtown/client/testing'
-import { kithSafety, safetyChangeOf } from '@kithtown/worker/kith'
+import { kithSafety, safetyChangeOf } from '../src/kith/safety'
 
 const GM = '1'
 const PLAYER = '2'

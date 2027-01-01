@@ -4,6 +4,8 @@ import type { CampaignCopy, CampaignPerson, KithBinding } from '@kithtown/client
 import type { Sql, SqlValue } from '../d1/sql'
 import type { SiteNaming } from './accounts'
 import { isKithPerson } from './names'
+import type { CampaignWords } from './refusal'
+import type { StopState } from './stop'
 
 /** A site's campaign as it is there now. */
 export interface SiteCampaign {
@@ -14,6 +16,14 @@ export interface SiteCampaign {
   readonly gm: string | null
   /** The accounts that play in it, the longest there first; its GM is not one. */
   readonly players: readonly string[]
+}
+
+/** Whoever asks: somebody signed in here, as sign-in's `Identity` has them. */
+export interface KithCaller {
+  readonly accountId: string
+  /** What Kith is asked as: their Discord id, or `account:<id>`. */
+  readonly discordId: string
+  readonly name?: string | null | undefined
 }
 
 /** Somebody's account on the site, and what they are called. */
@@ -57,6 +67,54 @@ export interface SiteChannels {
   unbind(id: string, channelId: string): Promise<void>
 }
 
+/** A press of the stop sign that is up on Kith, by the accounts here of whoever it names. */
+export interface StopHeard {
+  /** When this was so: an older word than the last one heard is let go. */
+  readonly rev: number
+  readonly up: readonly {
+    readonly id: string
+    /** Who pressed it; none for somebody with no account here. */
+    readonly accounts: readonly string[]
+    /** Their name, for `gms` alone. */
+    readonly name: string
+    /** Who is told the name; none, and nobody is. */
+    readonly gms: readonly string[]
+  }[]
+}
+
+/**
+ * The stop sign on a site with live rooms, which keep it (`StopState`) and show it on every open
+ * screen. `hear`: Kith's word on it, shown as it is there; answers what was taken down here that
+ * Kith still has up (`hearKithStop`'s `lifted`).
+ */
+export interface StopRooms {
+  hear(id: string, told: StopHeard): Promise<readonly string[]>
+}
+
+/** The stop sign on a site without them, which its pages ask for: `stopsInD1`. */
+export interface StopStore {
+  read(id: string): Promise<StopState>
+  /** Change it, `to` asked again should another change land first. */
+  change<Told extends { readonly state: StopState }>(
+    id: string,
+    to: (state: StopState) => Told
+  ): Promise<Told>
+  /** Its campaign is deleted. */
+  drop(id: string): Promise<void>
+}
+
+/** The site's own invites, for a campaign Kith doesn't keep. */
+export interface SiteInvites {
+  /** The campaign a code is to, or null. */
+  of(code: string): Promise<string | null>
+  /** Its code. */
+  code(id: string, by: KithCaller): Promise<string>
+  /** A new one, the old one ended with it. */
+  renew(id: string, by: KithCaller): Promise<string>
+  /** They came by it: in the campaign, whether or not they were. Throws `full` for no room. */
+  seat(id: string, who: KithCaller): Promise<void>
+}
+
 /**
  * A game site's own half of keeping its campaigns on Kith, for `kithCampaigns`: its campaigns,
  * its rooms and its channels. The kit does the rest, over `KITH_CAMPAIGNS_SQL`'s tables.
@@ -82,6 +140,12 @@ export interface CampaignSite {
   waitUntil?(work: Promise<unknown>): void
   /** A campaign's page. */
   url(siteCampaignId: string): string
+  /** What the game calls whoever runs a campaign. Defaults to "GM". */
+  readonly runner?: string | undefined
+  /** What it says in its own words, where the kit's don't fit. */
+  readonly words?: CampaignWords | undefined
+  /** A campaign may be started with no name, and is linked once it has one. */
+  readonly unnamed?: boolean | undefined
 
   /** Campaign `id` as it is now, or null when there is none, or it was deleted. */
   read(id: string): Promise<SiteCampaign | null>
@@ -104,6 +168,21 @@ export interface CampaignSite {
    * now. One Kith keeps is handed over there, and here by its copy ({@link keep}).
    */
   handOver(id: string, to: SitePerson): Promise<void>
+  /** Its GM renames a campaign Kith doesn't keep. */
+  rename(id: string, name: string, by: KithCaller): Promise<void>
+  /**
+   * An account comes off a campaign here: left, or taken off by its GM, where Kith doesn't keep it
+   * or has it ended. Nothing where they aren't in it.
+   */
+  unseat(id: string, accountId: string, by: KithCaller): Promise<void>
+  /** Delete it, and what the site keeps of it: Kith has let it go. Done twice the same as once. */
+  end(id: string, by: KithCaller): Promise<void>
+  /** Its own invites; without them, nobody joins a campaign Kith doesn't keep. */
+  readonly invites?: SiteInvites | undefined
+  /** Its first name may still be being typed: it is not linked as its GM looks. */
+  stillNaming?(id: string): Promise<boolean>
+  /** Where the stop sign is kept, so that whoever is on a campaign's page sees it. */
+  readonly stops: StopRooms | StopStore
 
   /** Before a copy is written: the site's rows are brought up to its room, where a room leads. */
   refresh?(id: string): Promise<void>

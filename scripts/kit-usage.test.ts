@@ -161,7 +161,7 @@ test("kitExports names this kit's own exports by their kithtown subpath", () => 
   const found = kitExports(join(import.meta.dir, '../packages')).map(e => `${e.subpath}: ${e.name}`)
   expect(found).toContain('core: defineGame')
   expect(found).toContain('worker/auth: createAuth')
-  expect(found).toContain('kith/worker: siteGateway')
+  expect(found).toContain('kith/worker: kithCampaigns')
 })
 
 test('the gates and the Worker name one error report path', () => {

@@ -781,42 +781,6 @@
         "default": "./dist/ui/react/split.js"
       }
     },
-    "./kith/ui/people": {
-      "import": {
-        "types": "./dist/ui/kith/people.d.ts",
-        "default": "./dist/ui/kith/people.js"
-      }
-    },
-    "./kith/ui/react/people": {
-      "import": {
-        "types": "./dist/ui/kith/react/people.d.ts",
-        "default": "./dist/ui/kith/react/people.js"
-      }
-    },
-    "./ui/first-steps": {
-      "import": {
-        "types": "./dist/ui/first-steps.d.ts",
-        "default": "./dist/ui/first-steps.js"
-      }
-    },
-    "./ui/react/first-steps": {
-      "import": {
-        "types": "./dist/ui/react/first-steps.d.ts",
-        "default": "./dist/ui/react/first-steps.js"
-      }
-    },
-    "./ui/edit-name": {
-      "import": {
-        "types": "./dist/ui/edit-name.d.ts",
-        "default": "./dist/ui/edit-name.js"
-      }
-    },
-    "./ui/react/edit-name": {
-      "import": {
-        "types": "./dist/ui/react/edit-name.d.ts",
-        "default": "./dist/ui/react/edit-name.js"
-      }
-    },
     "./kith/ui/campaign-row": {
       "import": {
         "types": "./dist/ui/kith/campaign-row.d.ts",

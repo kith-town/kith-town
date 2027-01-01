@@ -9,6 +9,8 @@ import { ACCOUNT_PAGE, kithOf } from '../src/worker/kith'
 
 const MIGRATIONS = new URL('../migrations', import.meta.url).pathname
 const SITE = 'https://{{domain}}'
+/** What `start/` is sent to link an account. */
+const LINK = { link: true }
 const ID = '11111111-1111-4111-8111-111111111111'
 
 const who = (accountId: string, discordId: string): Identity => ({
@@ -43,10 +45,10 @@ function site() {
   }
   /** A campaign GM started, with PLAYER in it. */
   const played = async () => {
-    await ask(GM, 'POST', 'start/')
-    await ask(GM, 'POST', '', { id: ID, name: 'The Salt Road' })
+    await ask(GM, 'POST', 'start/', LINK)
+    await ask(GM, 'POST', 'start/', { id: ID, name: 'The Salt Road' })
     const invite = String((await ask(GM, 'GET', `${ID}/`)).said?.invite)
-    await ask(PLAYER, 'POST', `join/${invite}/`)
+    await ask(PLAYER, 'POST', 'join/', { invite })
     return invite
   }
   return { db, kith, env, ask, played }
@@ -57,20 +59,23 @@ describe('campaigns on Kith.town', () => {
     const { ask, kith } = site()
     const campaign = { id: ID, name: 'The Salt Road' }
     expect((await ask(null, 'GET', '')).status).toBe(401)
-    expect((await ask(GM, 'POST', '', campaign)).status).toBe(403)
-    expect((await ask(GM, 'POST', 'start/')).said).toMatchObject({ linked: true, away: false })
+    expect((await ask(GM, 'POST', 'start/', campaign)).status).toBe(403)
+    expect((await ask(GM, 'POST', 'start/', LINK)).said).toMatchObject({
+      linked: true,
+      away: false
+    })
     kith.state.up = false
-    expect((await ask(GM, 'POST', '', campaign)).status).toBe(503)
+    expect((await ask(GM, 'POST', 'start/', campaign)).status).toBe(503)
     kith.state.up = true
-    expect((await ask(GM, 'POST', '', campaign)).said).toEqual({ id: ID })
+    expect((await ask(GM, 'POST', 'start/', campaign)).said).toMatchObject({ id: ID, runs: true })
     expect(kith.state.copy).toMatchObject({ siteCampaignId: ID, name: 'The Salt Road' })
   })
 
   test('one they run on Kith.town already is linked, by its name there', async () => {
     const { ask } = site()
-    await ask(GM, 'POST', 'start/')
-    const made = await ask(GM, 'POST', '', { id: ID, name: 'Mine', kithCampaignId: 'c1' })
-    expect(made.status).toBe(201)
+    await ask(GM, 'POST', 'start/', LINK)
+    const made = await ask(GM, 'POST', 'start/', { id: ID, name: 'Mine', kithCampaignId: 'c1' })
+    expect(made.status).toBe(200)
     expect((await ask(GM, 'GET', '')).said).toEqual({
       campaigns: [{ id: ID, name: 'The Hollow Crown', role: 'gm' }]
     })
@@ -96,7 +101,7 @@ describe('campaigns on Kith.town', () => {
     const hand = (me: Identity, accountId: string) => ask(me, 'PUT', `${ID}/gm/`, { accountId })
     expect((await hand(PLAYER, 'pat')).status).toBe(403)
     expect((await hand(GM, 'sam')).status).toBe(409)
-    expect((await hand(GM, 'pat')).status).toBe(204)
+    expect((await hand(GM, 'pat')).said).toMatchObject({ runs: false })
     expect(kith.state.copy?.gm).toMatchObject({ discordId: PLAYER.discordId })
     expect((await ask(PLAYER, 'GET', `${ID}/`)).said).toMatchObject({
       runs: true,
@@ -108,10 +113,25 @@ describe('campaigns on Kith.town', () => {
     const { ask, played, kith } = site()
     await played()
     expect((await ask(GM, 'GET', `${ID}/kith/`)).said).toHaveProperty('table.next.sessionId', 's1')
-    const answered = await ask(GM, 'PUT', `${ID}/kith/`, { sessionId: 's1', intent: 'in' })
+    const answered = await ask(GM, 'PUT', `${ID}/kith/answer/`, { sessionId: 's1', intent: 'in' })
     expect(answered.said).toHaveProperty('table.next.myIntent', 'in')
     kith.state.up = false
-    expect((await ask(GM, 'GET', `${ID}/kith/`)).said).toEqual({ table: null, why: 'away' })
+    expect((await ask(GM, 'GET', `${ID}/kith/`)).said).toMatchObject({ table: null, why: 'away' })
+  })
+
+  test('anybody in it stops play, its GM sees who, and the GM resumes it', async () => {
+    const { ask, played, kith } = site()
+    await played()
+    const pressed = (await ask(PLAYER, 'POST', `${ID}/stop/`)).said as { stop: { at: number } }
+    expect(pressed.stop).toMatchObject({ mine: true, mayLift: true })
+    const seen = (await ask(GM, 'GET', `${ID}/stop/`)).said
+    expect(seen).toMatchObject({ stop: { mine: false, mayLift: true, by: 'pat' } })
+    expect((await ask(STRANGER, 'GET', `${ID}/stop/`)).status).toBe(404)
+    const { at } = pressed.stop
+    expect((await ask(GM, 'DELETE', `${ID}/stop/?at=${at}`)).said).toEqual({ stop: null })
+    // Kith.town away, it still shows here.
+    kith.state.up = false
+    expect((await ask(PLAYER, 'POST', `${ID}/stop/`)).said).toHaveProperty('stop.mine', true)
   })
 
   test('deleted here, it is gone there too', async () => {

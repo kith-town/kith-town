@@ -26,7 +26,7 @@ export const isDiscord = (id: unknown): id is string =>
  * Then their other names: that account, and a Discord attached to it
  * (`attachedDiscord`). Ill-formed ones are dropped; none when neither
  * `accountId` nor `discordId` (either kind of name) names anybody.
- * For `accountIdOfPerson` and `accountForPerson` (`kithtown/worker/auth`).
+ * For `accountIdOfPerson` and `accountForPerson` (../auth/store.ts).
  */
 export function kithNames(raw: unknown): string[] {
   const input = (raw ?? {}) as { [K in keyof KithPersonInput]?: unknown }
@@ -60,7 +60,7 @@ export interface KithPersonInput {
  * Kith's names for somebody, less any `account:<id>` that is this site's own
  * account `<id>` (one with neither Discord nor a tie to Kith): an `account:`
  * name from Kith is Kith's account id, never one of the site's. What a site
- * passes to `accountIdOfPerson` and `accountForPerson` (`kithtown/worker/auth`).
+ * passes to `accountIdOfPerson` and `accountForPerson` (../auth/store.ts).
  */
 export async function kithNamesHere(
   sql: Sql,

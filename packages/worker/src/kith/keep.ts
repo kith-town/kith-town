@@ -14,6 +14,7 @@ import { kithKnows } from './accounts'
 import { askKithChange, newestCopy } from './copy'
 import { siteGateway } from './gateway'
 import { readKithTable } from './read'
+import type { CampaignRefusalCode } from './refusal'
 import { kithCampaignName, kithSaidNo } from './start'
 
 /** What a site has of a campaign as it is linked: its page, the most players it takes, and who plays. */
@@ -189,8 +190,7 @@ export async function goneOnKith(
  *   - `theirs`: Kith has somebody else running it, so its name and GM change there;
  *   - `waitlisted`: they joined, behind a full campaign.
  *
- * `message` is for whoever asked; a site with its own words goes by `why`. Kith's own no
- * (`refused`) is always said as it is.
+ * Kith's own no (`refused`) is always said as it is.
  */
 export interface NotChangedOnKith {
   readonly why: 'away' | 'unsure' | 'refused' | 'gone' | 'theirs' | 'waitlisted'
@@ -199,6 +199,8 @@ export interface NotChangedOnKith {
   readonly message: string
   /** Kith's own code for its no, with `refused`. */
   readonly code?: string
+  /** The {@link CampaignRefusal} it is, where `why` doesn't say. */
+  readonly says?: CampaignRefusalCode
 }
 
 const STATUS = { away: 503, unsure: 504, refused: 409, gone: 409 } as const

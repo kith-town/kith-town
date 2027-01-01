@@ -26,16 +26,23 @@ as a numbered copy, and the site takes one with a higher number than it has.
 | `link` | One linking of the two. Linked again, it is another |
 | `number` | Which copy of the campaign this is |
 | `person` | Kith's id for somebody on a copy. A change names them by it |
-| `accountId`, `discordId`, `attachedDiscord` | Kith's names for that person. The site finds its own account by them (`accountsOfKith`) and never sends its own account ids |
+| `accountId`, `discordId`, `attachedDiscord` | Kith's names for that person. The kit finds the site's own account by them, and the site never sends its own account ids |
 | `kith-viewer` | Who a site is asking as: a Discord id, or `account:<Kith account>` |
 
 ## Adding a site
 
 On Kith.town (`apps/kith`):
 
-1. An entry in `src/game-sites.ts`. Sign-in, links, pages and the database read it from there.
-2. Its binding, in `cloudflare.config.ts` and `src/env.ts`.
-3. Where its weekly numbers are, in `src/obs/weekly-usage.ts` (a type error until it is there).
+1. An entry in `src/game-sites.ts`, its staging address too. Sign-in, links, pages and the
+   database read it from there. A site's name is plain text in the published contract, so this
+   needs no kit release.
+2. Its bindings, production's and staging's, in `cloudflare.config.ts` and `src/env.ts`, and in
+   `test/helpers.ts` (`NO_SITES`).
+3. Where its weekly numbers are, in `src/obs/weekly-usage.ts` and `scripts/usage-totals.ts` (a type
+   error until they are there).
+4. The words that name every site: `src/how-to.ts`.
+5. Its releases and screenshots: `scripts/release.sh` and `scripts/look.ts`. The list of sites on
+   the kit: `SITES` in `scripts/kit-usage.ts`, and dev.kith.town's `apps/site/src/data/family.ts`.
 
 On the site, whose addresses are `/auth/hand-off/`, `/campaigns/…` and `/account/`:
 
@@ -44,27 +51,44 @@ campaign can have. A site that exists already adds:
 
 1. Sign in with Kith: `handOff` in its sign-in configuration (`kithtown/worker/auth`), and
    `HAND_OFF_TIE_SQL` in a migration.
-2. The `KITH` binding.
+2. The `KITH` binding, to staging's Kith.town on staging.
 3. `KITH_CAMPAIGNS_SQL` in a migration: the kit's own tables for what Kith keeps, the same on every
    site.
 4. A `CampaignSite`: the site's own campaigns, in a dozen short functions (read one, find one, make
-   one, write Kith's copy into one, hand one over, hide one, who plays whom). `kithCampaigns(site)`
-   does the rest, and every route goes through it.
-5. A `KithSite` entrypoint. `kithCampaigns(site).calls(props, accountPage)` answers `account`,
-   `campaign`, `link` and `characters`; `stopped` is the site's, as its rooms are.
-6. `kithCampaigns(site).check()` once a night.
-7. The pages, from `kithtown/kith/ui`: `<st-link-dialog>` before a campaign is started,
-   `<st-kith-tab>` on one, and `<st-hand-over>` for its GM.
+   one, write Kith's copy into one, hand one over, rename one, take somebody off one, end one, hide
+   one, who plays whom). `kithCampaigns(site)` does the rest, and every route goes through it.
+5. Its stop sign, `CampaignSite.stops`. `stopsInD1(sql)`, over `KITH_STOPS_SQL`'s table, for a site
+   whose pages ask for it; `{ hear }` for one whose live rooms keep it and show it on every open
+   screen.
+6. Its routes: `answerCampaigns(request, { campaigns, path, me, show, list })` answers every address
+   below `path`. The site says what a campaign looks like (`show`).
+7. Its `KithSite`, the class Kith's binding calls:
+   `class KithSite extends kithEntrypoint(WorkerEntrypoint<Env, KithSiteProps>, env => ({ campaigns, accountPage })) {}`.
+8. `kithCampaigns(site).check()` once a night.
+9. The pages, from `kithtown/kith/ui`: `<st-link-dialog>` before a campaign is started,
+   `<st-kith-tab>` on one, and `<st-hand-over>` for its GM; and `<st-stop-sign>` and
+   `<st-stop-notice>` from `kithtown/ui`.
+
+Nothing else in `kithtown/kith/worker` is a step of its own: what a site can't do through
+`kithCampaigns` belongs in it, for every site.
 
 ## What is the same everywhere
 
-- **Starting one** (`start`, then `link`): the GM links their account once, and may pick a campaign
-  they run on Kith already. None starts while Kith is away.
-- **Changing one** (`change`): on Kith first, and on the site by the copy it answers with. Kith away,
-  nothing changes.
+Everything here is `kithCampaigns(site)`'s. What it won't do it throws as a `CampaignRefusal`, whose
+words are for the reader: the site's own where it has some (`CampaignSite.words`), else the kit's.
+
+- **Starting one** (`look`, `start`; `startWith` and `link` where a room makes it): the GM links
+  their account once, and may pick a campaign they run on Kith already. None starts while Kith is
+  away.
+- **Joining one** (`invited`, `join`), **leaving** (`leave`), **renaming** (`rename`), **a new invite**
+  (`newInvite`), **taking a player off** (`remove`) and **deleting** (`end`): on Kith first, and on the
+  site by the copy it answers with. Kith away, nothing changes. A campaign Kith doesn't keep is
+  changed by the site's own functions.
 - **Handing one over** (`handOver`): its GM picks one of its players, and plays in it from then on.
-- **An account that is deleted** (`giveUp`): each campaign it runs goes to the first player who can
-  take it.
+- **Its stop sign** (`stop`, or a site's rooms): anybody in it presses it, its GM alone is told who,
+  and it holds while Kith is away.
+- **An account that is deleted** (`closeAccount`): each campaign it runs goes to the player who has
+  been in it longest, or is deleted with nobody to, and it leaves the rest.
 - **A Discord channel** (`CampaignSite.channels`) may be shared by campaigns, so a site keeps it by
   channel and campaign. In a shared one, a bot's posts name their campaign (`game` in
   `kithtown/bot/relay`), and a command is for the campaign the person is in, or asks which.

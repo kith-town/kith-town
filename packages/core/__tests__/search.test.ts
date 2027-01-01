@@ -9,10 +9,10 @@ import {
   searchOneSlipAway,
   searchSquashedName,
   searchWordForm,
-  searchWordStem,
   suggestSearchQuery,
   tokenizeSearchQuery
 } from '@kithtown/core'
+import { searchWordStem } from '../src/search'
 
 // An invented game: a lantern-lit crawl with Glow, Oil and Foraging.
 type Entry = { name: string; text: string; kind: string }

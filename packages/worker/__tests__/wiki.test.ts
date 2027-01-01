@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { fakeKith } from '@kithtown/client/testing'
 import type { WikiAsk, WikiList, WikiPage } from '@kithtown/core/kith'
-import { answerKithWiki } from '@kithtown/worker/kith'
+import { answerKithWiki } from '../src/kith/wiki'
 
 const GM = '1'
 const PLAYER = '2'

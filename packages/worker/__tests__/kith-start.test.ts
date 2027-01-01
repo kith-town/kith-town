@@ -6,7 +6,7 @@ import {
   kithPicks,
   kithSaidNo,
   pickOnKith
-} from '@kithtown/worker/kith'
+} from '../src/kith/start'
 
 const VIEWER = '123456789012345678'
 

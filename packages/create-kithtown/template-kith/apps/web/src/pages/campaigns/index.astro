@@ -76,12 +76,11 @@ import { SIGN_IN_PAGES } from '../../lib/kith'
   }
 
   async function invited(code: string) {
-    const to = `${API}join/${encodeURIComponent(code)}/`
-    const { name } = await call<{ name: string }>(to)
+    const { name } = await call<{ name: string }>(`${API}join/${encodeURIComponent(code)}/`)
     part('invite-name').textContent = name
     part('invite').hidden = false
     part('join').addEventListener('click', () =>
-      call<{ id: string }>(to, 'POST').then(({ id }) => open(id), say)
+      call<{ id: string }>(`${API}join/`, 'POST', { invite: code }).then(({ id }) => open(id), say)
     )
   }
 
@@ -90,7 +89,7 @@ import { SIGN_IN_PAGES } from '../../lib/kith'
 
   async function start(kithCampaignId: string | null) {
     const name = String(new FormData(form).get('name') ?? '')
-    const made = await call<{ id: string }>(API, 'POST', {
+    const made = await call<{ id: string }>(`${API}start/`, 'POST', {
       id,
       name,
       ...(kithCampaignId === null ? {} : { kithCampaignId })
@@ -134,7 +133,7 @@ import { SIGN_IN_PAGES } from '../../lib/kith'
   dialog.addEventListener('st-link', event => {
     const { campaignId } = (event as CustomEvent<LinkChoice>).detail
     void asked(async () => {
-      if (!dialog.linked) await call(`${API}start/`, 'POST')
+      if (!dialog.linked) await call(`${API}start/`, 'POST', { link: true })
       await start(campaignId)
     })
   })

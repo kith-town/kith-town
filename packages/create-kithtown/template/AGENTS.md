@@ -12,7 +12,8 @@ For every coding agent. Instructions only: history is in git.
 - `apps/discord-bot`: the bot, on its own Worker (`{{worker}}-discord-bot`).
 - `packages/reference`: the game's data as JSON with its schemas (`game-reference`),
   which the site and the bot both read.
-- `tools/workers-builds.ts`: what a deploy does.
+- `tools/workers-builds.ts`: what a deploy does. Each Worker's `cloudflare.config.ts` has three
+  targets: production, staging and this computer.
 
 ## Never
 
@@ -84,4 +85,5 @@ for a failed check or a conflict.
 
 `main` needs the shared checks from [alxjrvs/ci](https://github.com/alxjrvs/ci):
 Test, Audit and Review. Squash-merge only, conventional-commit titles with a
-scope (`feat(web):`, `fix(reference):`, `ci:`). Deploy runs once CI is green on main.
+scope (`feat(web):`, `fix(reference):`, `ci:`). Merging into `main` ships it to
+staging (https://staging.{{domain}}); production ships by hand, from the Deploy workflow.

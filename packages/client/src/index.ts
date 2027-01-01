@@ -428,4 +428,4 @@ function refusal(status: number, parsed: unknown): KithError {
 }
 
 export type { KithChannel, ManagedTable, ManagedTableMissing } from './managed'
-export { kithCampaignId, managedTable, readManagedTable } from './managed'
+export { managedTable, readManagedTable } from './managed'

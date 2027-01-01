@@ -4,7 +4,6 @@ import {
   EVENT_LINE_MAX,
   EVENTS_POST_MAX_CHARS,
   EVENTS_POST_MAX_LINES,
-  RELAY_POST_ALERT_PATH,
   RELAY_POST_EVENTS_PATH,
   RELAY_POST_STOP_PATH,
   alertText,
@@ -134,7 +133,7 @@ describe('createRelay', () => {
     const stop = await relay(call(RELAY_POST_STOP_PATH, { channelId: CHANNEL, game: 'Gx' }))
     expect(await stop.json()).toEqual({ ok: true, messageId: '999' })
     await relay(call(RELAY_POST_STOP_PATH, { channelId: CHANNEL }))
-    await relay(call(RELAY_POST_ALERT_PATH, { channelId: CHANNEL, message: '  Break  ' }))
+    await relay(call('/relay/post-alert', { channelId: CHANNEL, message: '  Break  ' }))
     await relay(call(RELAY_POST_EVENTS_PATH, { channelId: CHANNEL, lines: ['a', 'b'] }))
     expect(discord.sent.map(s => s.body.content)).toEqual([
       'STOP Gx',
@@ -149,7 +148,7 @@ describe('createRelay', () => {
     const relay = createRelay({ token: 'tok', design, fetch: discord.fetch })
     const bad = [
       call(RELAY_POST_STOP_PATH, { channelId: 'general' }),
-      call(RELAY_POST_ALERT_PATH, { channelId: CHANNEL, message: '   ' }),
+      call('/relay/post-alert', { channelId: CHANNEL, message: '   ' }),
       call(RELAY_POST_EVENTS_PATH, { channelId: CHANNEL, lines: [1] }),
       call(RELAY_POST_EVENTS_PATH, { channelId: CHANNEL, lines: [' '] })
     ]
@@ -168,7 +167,7 @@ describe('createRelay', () => {
     expect((await relay(call('/relay/nope', {}))).status).toBe(404)
     expect((await relay(call(RELAY_POST_STOP_PATH, null, 'GET'))).status).toBe(404)
     expect(
-      (await relay(call(RELAY_POST_ALERT_PATH, { channelId: CHANNEL, message: 'x' }))).status
+      (await relay(call('/relay/post-alert', { channelId: CHANNEL, message: 'x' }))).status
     ).toBe(404)
   })
 

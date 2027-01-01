@@ -1,11 +1,5 @@
 // A game site's campaigns, kept on Kith the same way on every site (see ./index.ts).
-import type {
-  CampaignChange,
-  CampaignCopy,
-  CampaignPerson,
-  CopyAnswer,
-  SiteLinkAnswer
-} from '@kithtown/client'
+import type { CampaignChange, CampaignCopy, CopyAnswer, SiteLinkAnswer } from '@kithtown/client'
 import { accountsOfKith, personOnCopy } from './accounts'
 import { isAway } from './away'
 import { keepChannel } from './channel'
@@ -20,11 +14,14 @@ import { heldOf, linkedTo, namedAccount, rowOf, SOMEONE } from './site'
 import type { KithStart, Starter } from './starting'
 import { lookToStart, mayStart, startCampaign } from './starting'
 import { notAwaySql } from './tables'
+import type { StoppedAnswer } from './stop'
+import { stoppedOf } from './stop'
+import { hearInStore } from './stop-store'
 import { comeIn, letGo, noteOff, settleCopy, takeCopy } from './take'
 import { charactersOf } from './told'
 
-/** A site's campaigns as Kith keeps them. `id` is always the site's own key for one. */
-export interface KithCampaigns {
+/** What {@link kithCampaigns} (./connect.ts) is made of. `id` is always the site's own key for a campaign. */
+export interface CampaignParts {
   /** The Kith campaign it is linked to, or null. */
   linkOf(id: string): Promise<string | null>
   /** The campaign linked to Kith's `kithCampaignId`, or null. */
@@ -91,16 +88,16 @@ export interface KithCampaigns {
     ids: readonly string[],
     heirs: (id: string) => Promise<readonly string[]>
   ): Promise<(NotChangedOnKith & { partWay: boolean }) | null>
-  /** It is deleted here: what is kept of it goes. One Kith made and never linked goes there too. */
-  forget(id: string, viewer?: string): Promise<void>
+  /**
+   * It is deleted here, by `ended`: then what is kept of it goes. One Kith made and never linked
+   * goes there too.
+   */
+  forget(id: string, viewer: string, ended: () => Promise<void>): Promise<void>
   /** An account is deleted here: what is kept of it goes. */
   forgetAccount(accountId: string): Promise<void>
 
   /** Kith's calls, for the site's `KithSite` entrypoint: `props` are its binding's. */
-  calls(
-    props: KithSiteProps | undefined,
-    accountPage: string
-  ): Pick<KithSite, 'account' | 'campaign' | 'link' | 'characters'>
+  calls(props: KithSiteProps | undefined, accountPage: string): KithSite
   /** Once a night: {@link checkKithCopies}. Never throws. */
   check(): Promise<number>
 }
@@ -109,35 +106,39 @@ export interface KithCampaigns {
 const NOT_THEIRS: ReadonlySet<string> = new Set(['forbidden', 'unauthenticated'])
 
 const NOT_ITS_GM: NotChangedOnKith = {
+  says: 'notGm',
   why: 'refused',
   status: 403,
   message: 'Only whoever runs this campaign can hand it over.'
 }
 const NOT_IN_IT: NotChangedOnKith = {
+  says: 'notIn',
   why: 'refused',
   status: 409,
   message: 'They aren’t in this campaign any more, so they can’t be handed it.'
 }
 const NOT_HERE_YET: NotChangedOnKith = {
+  says: 'behindGm',
   why: 'unsure',
   status: 503,
   message: 'Kith.town has handed it over, but it isn’t here yet. Reload in a minute.'
 }
 const UNKNOWN_TO_KITH: NotChangedOnKith = {
+  says: 'unknownThere',
   why: 'refused',
   status: 409,
   message:
     'Kith.town doesn’t know them yet, so they can’t be handed this campaign. Ask them to sign in to Kith.town first.'
 }
 
-/** Keep a site's campaigns on Kith: `site` is what is its own, over `KITH_CAMPAIGNS_SQL`'s tables. */
-export function kithCampaigns(site: CampaignSite): KithCampaigns {
+/** A site's campaigns on Kith, step by step: `site` is what is its own, over `KITH_CAMPAIGNS_SQL`'s tables. */
+export function campaignParts(site: CampaignSite): CampaignParts {
   const { sql, kith, naming } = site
   const kept = keptOn(site)
   const linkOf = async (id: string) => (await rowOf(sql, id))?.kith_campaign_id ?? null
   const personOn = (copy: CampaignCopy, accountId: string) =>
     personOnCopy(sql, copy, accountId, naming)
-  const self: KithCampaigns = {
+  const self: CampaignParts = {
     linkOf,
     linkedTo: async kithCampaignId => (await linkedTo(sql, kithCampaignId))[0] ?? null,
     held: id => heldOf(sql, id),
@@ -181,11 +182,10 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
       }
       return null
     },
-    async forget(id, viewer) {
-      const row = await rowOf(sql, id)
-      if (viewer !== undefined && row !== null && row.asked_id !== null)
-        await goneOnKith(kith, viewer, row.asked_id)
-      const campaign = await site.read(id)
+    async forget(id, viewer, ended) {
+      const [row, campaign] = await Promise.all([rowOf(sql, id), site.read(id)])
+      await ended()
+      if (row !== null && row.asked_id !== null) await goneOnKith(kith, viewer, row.asked_id)
       if (campaign !== null)
         await sql.run('delete from kith_starts where site_campaign_id = ?', campaign.siteCampaignId)
       await sql.run('delete from kith_players_off where id = ?', id)
@@ -222,7 +222,11 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
       },
       link: (ask): Promise<SiteLinkAnswer> =>
         kithSiteAnswer(props, 'link', () => provide(site, ask)),
-      characters: input => kithSiteAnswer(props, 'characters', () => played(site, input))
+      characters: input => kithSiteAnswer(props, 'characters', () => played(site, input)),
+      async stopped(input): Promise<StoppedAnswer> {
+        fromKith(props)
+        return stopped(site, input)
+      }
     }),
     check: () => checkKithCopies(kith, kept)
   }
@@ -301,12 +305,6 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
   return self
 }
 
-/** The players on a copy with no account here yet, by Kith's name for each. */
-export const waitingOn = (
-  held: Pick<HeldCopy, 'waiting'> | null
-): { person: string; name: string }[] =>
-  (held?.waiting ?? []).map(({ person, name }: CampaignPerson) => ({ person, name }))
-
 /** `KithSite.characters`: throws when it can't say, as an empty answer says nobody has one. */
 async function played(site: CampaignSite, raw: unknown) {
   const asked = charactersOf(raw)
@@ -322,6 +320,36 @@ async function played(site: CampaignSite, raw: unknown) {
     return { characters }
   }
   throw new Error('no such campaign here')
+}
+
+/**
+ * `KithSite.stopped`: Kith's word on a campaign's stop sign, on what is linked to it here. Throws
+ * for one that is ill-formed, or that the site could not show, so Kith tells it again.
+ */
+async function stopped(site: CampaignSite, raw: unknown): Promise<StoppedAnswer> {
+  const { sql, naming, stops } = site
+  const told = stoppedOf(raw)
+  if (told === null) throw new Error('not a stop sign')
+  const named = (names: readonly string[]) => accountsOfKith(sql, names, naming)
+  const up = await Promise.all(
+    told.up.map(async ({ id, name, names, gm }) => ({
+      id,
+      name,
+      accounts: await named(names),
+      gms: await named(gm)
+    }))
+  )
+  const ids = await linkedTo(sql, told.kithCampaignId)
+  const lifted = await Promise.all(
+    ids.map(async id => {
+      const now = await site.read(id)
+      if (now === null) return []
+      const heard = { rev: told.rev, up }
+      if ('hear' in stops) return stops.hear(id, heard)
+      return hearInStore(stops, id, heard, [...(now.gm === null ? [] : [now.gm]), ...now.players])
+    })
+  )
+  return { ok: true, lifted: [...new Set(lifted.flat())] }
 }
 
 /** The site's campaigns as `linkOnKith`, `changeOnKith` and `checkKithCopies` reach them. */

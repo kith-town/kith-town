@@ -5,7 +5,6 @@ import type { CampaignCardData } from '../../src/kith/campaign-card'
 import type { KithSide } from '../../src/kith/side'
 import { KithSideReader } from '../../src/kith/side'
 import type { DiscordReplySample } from '../../src/discord-reply'
-import type { StEditName } from '../../src/edit-name'
 import type { Specimens } from './specimen'
 
 const HOUR = 3_600_000
@@ -102,19 +101,6 @@ const LINKED: KithSide = {
     channel: null,
     recent: []
   }
-}
-
-/** Types a new name that the page then can't save. */
-function notSaved(element: HTMLElement): void {
-  const name = element as StEditName
-  name.addEventListener('st-rename', event => event.preventDefault())
-  name.shadowRoot?.querySelector('button')?.click()
-  void name.updateComplete.then(() => {
-    const field = name.shadowRoot?.querySelector('input')
-    if (!field) throw new Error('st-edit-name opened no field')
-    field.value = 'The Salt Coast'
-    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-  })
 }
 
 export const RECORDS: Specimens = {
@@ -355,49 +341,6 @@ export const RECORDS: Specimens = {
     {
       state: 'not read',
       markup: html`<st-kith-tab .reader=${kithSide(new Error('This page can’t reach the site just now.'))}></st-kith-tab>`
-    }
-  ],
-  'st-campaign-people': [
-    {
-      state: 'a full table, with its one button',
-      markup: html`<st-campaign-people .people=${[
-        { name: 'Mira Voss', runs: true },
-        { name: 'Tomas', detail: 'Oriel the Lamplighter', href: '#oriel' },
-        { name: 'Ada Grey' }
-      ]}><st-button slot="actions">Invite players</st-button></st-campaign-people>`
-    },
-    {
-      state: 'nobody in it yet, and not known yet',
-      markup: html`<st-campaign-people .people=${[{ name: 'Mira', runs: true }]}></st-campaign-people>
-        <st-campaign-people></st-campaign-people>`
-    }
-  ],
-  'st-first-steps': [
-    {
-      state: 'one done, one to follow, one to press, one that waits',
-      markup: html`<st-first-steps heading="You’re in" .steps=${[
-        { id: 'join', label: 'Join the campaign', done: true },
-        {
-          id: 'character',
-          label: 'Bring a character',
-          href: '#build',
-          detail: '2 of 4 players have one'
-        },
-        { id: 'invite', label: 'Invite players' },
-        { id: 'start', label: 'Your GM picks the first day', waits: true }
-      ]}>The Salt Road starts once everybody has a character.</st-first-steps>`
-    }
-  ],
-  'st-edit-name': [
-    {
-      state: 'to read, and to change',
-      markup: html`<h2><st-edit-name value="The Salt Road"></st-edit-name></h2>
-        <h2><st-edit-name value="The Salt Road" editable></st-edit-name></h2>`
-    },
-    {
-      state: 'open, not saved',
-      markup: html`<h2><st-edit-name value="The Salt Road" label="Campaign name" editable error="Kith.town isn’t answering just now."></st-edit-name></h2>`,
-      act: notSaved
     }
   ],
   'st-campaign-row': [

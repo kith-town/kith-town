@@ -81,7 +81,7 @@ export const comingUp = {
 /** Whether it can go on a game site too: the part of `CampaignPlan` the Settings tab offers that from. */
 export const makeOn = {
   makingOn: z.string().nullable().openapi({
-    description: 'The game site it is being made on just now: `salvageunion` or `duality-town`.'
+    description: 'The game site it is being made on just now, by its name at Kith.town.'
   }),
   canMakeOn: z.boolean().openapi({
     description:

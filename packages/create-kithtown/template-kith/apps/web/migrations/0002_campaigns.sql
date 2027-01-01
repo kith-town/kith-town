@@ -75,6 +75,13 @@ create table if not exists kith_players_off (
   primary key (id, person)
 );
 
+-- Each campaign's stop sign (kithtown/kith/worker): `state` is JSON, and `version` counts its changes.
+create table if not exists kith_stops (
+  id text primary key,
+  state text not null,
+  version integer not null
+);
+
 -- The site's own campaigns (src/worker/kith.ts), by the id in their address. A deleted one keeps
 -- its row, emptied, so it is never made again under that id.
 create table if not exists campaigns (

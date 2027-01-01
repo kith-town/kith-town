@@ -213,11 +213,8 @@ export type paths = {
                         name: string;
                         /** @description The game it plays, in your words, as its page names it: "Daggerheart". */
                         system?: string;
-                        /**
-                         * @description A game site to make it on too, with your account there: salvageunion.io or Duality.town.
-                         * @enum {string}
-                         */
-                        alsoOn?: "salvageunion" | "duality-town";
+                        /** @description A game site to make it on too, with your account there. */
+                        alsoOn?: string;
                     };
                 };
             };
@@ -233,12 +230,12 @@ export type paths = {
                             id: string;
                             /** @description Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way). */
                             also?: {
-                                /** @enum {string} */
-                                site: "salvageunion" | "duality-town";
+                                /** @description A game site Kith.town knows, by its name there: `duality-town`. */
+                                site: string;
                                 url: string;
                             } | {
-                                /** @enum {string} */
-                                site: "salvageunion" | "duality-town";
+                                /** @description A game site Kith.town knows, by its name there: `duality-town`. */
+                                site: string;
                                 refusal: string;
                                 /**
                                  * @description It is still being made there, and will be linked by itself.
@@ -2790,8 +2787,8 @@ export type paths = {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @enum {string} */
-                        site: "salvageunion" | "duality-town";
+                        /** @description A game site Kith.town knows, by its name there: `duality-town`. */
+                        site: string;
                     };
                 };
             };
@@ -2803,12 +2800,12 @@ export type paths = {
                     };
                     content: {
                         "application/json": {
-                            /** @enum {string} */
-                            site: "salvageunion" | "duality-town";
+                            /** @description A game site Kith.town knows, by its name there: `duality-town`. */
+                            site: string;
                             url: string;
                         } | {
-                            /** @enum {string} */
-                            site: "salvageunion" | "duality-town";
+                            /** @description A game site Kith.town knows, by its name there: `duality-town`. */
+                            site: string;
                             refusal: string;
                             /**
                              * @description It is still being made there, and will be linked by itself.
@@ -6292,11 +6289,8 @@ export type paths = {
                         name: string;
                         /** @description The game it plays, in your words, as its page names it: "Daggerheart". */
                         system?: string;
-                        /**
-                         * @description A game site to make it on too, with your account there: salvageunion.io or Duality.town.
-                         * @enum {string}
-                         */
-                        alsoOn?: "salvageunion" | "duality-town";
+                        /** @description A game site to make it on too, with your account there. */
+                        alsoOn?: string;
                     };
                 };
             };
@@ -6312,12 +6306,12 @@ export type paths = {
                             id: string;
                             /** @description Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way). */
                             also?: {
-                                /** @enum {string} */
-                                site: "salvageunion" | "duality-town";
+                                /** @description A game site Kith.town knows, by its name there: `duality-town`. */
+                                site: string;
                                 url: string;
                             } | {
-                                /** @enum {string} */
-                                site: "salvageunion" | "duality-town";
+                                /** @description A game site Kith.town knows, by its name there: `duality-town`. */
+                                site: string;
                                 refusal: string;
                                 /**
                                  * @description It is still being made there, and will be linked by itself.
@@ -11438,7 +11432,7 @@ export type components = {
             discordRoleId: string | null;
             discordVoiceChannelId: string | null;
             channelUrl: string | null;
-            /** @description The game site it is being made on just now: `salvageunion` or `duality-town`. */
+            /** @description The game site it is being made on just now, by its name at Kith.town. */
             makingOn: string | null;
             /** @description Whether you may make it on a game site too: you are its GM, and Kith.town knows of no game site it is on. */
             canMakeOn: boolean;

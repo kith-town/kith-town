@@ -1,39 +1,6 @@
 import type { AgendaEntry, KithClient, PastSession } from './index'
 import { KITH_SITE } from './origin'
 
-/** A campaign id as Kith writes them in a table's address. */
-const CAMPAIGN_ID = /^[A-Za-z0-9_-]{1,64}$/
-
-/** The hosts a table's address may be pasted from. */
-const KITH_HOSTS: ReadonlySet<string> = new Set([
-  'kith.town',
-  'www.kith.town',
-  // On a staging build, staging's own; live, the same as the first.
-  new URL(KITH_SITE).hostname
-])
-
-/**
- * The Kith campaign a pasted link names, for a game site's "Run on Kith" box:
- * `https://kith.town/campaigns/<id>` (or its older `/games/<id>`, `/tables/<id>` and
- * `/table/campaign/<id>`, with or without a page after it, the `https://` or the `www.`), or the bare id. Anything else is `undefined`.
- */
-export function kithCampaignId(link: string): string | undefined {
-  const text = link.trim()
-  if (CAMPAIGN_ID.test(text)) return text
-  let url: URL
-  try {
-    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`)
-  } catch {
-    return undefined
-  }
-  if (!/^https?:$/.test(url.protocol) || !KITH_HOSTS.has(url.hostname) || url.port !== '')
-    return undefined
-  const match = /^\/(?:campaigns|games|tables|table\/campaign)\/([^/]+)/.exec(url.pathname)
-  // As it stands: no id has a character an address would escape.
-  const id = match?.[1]
-  return id !== undefined && CAMPAIGN_ID.test(id) ? id : undefined
-}
-
 /** A Discord channel, as a game site's bot posts to it. */
 export interface KithChannel {
   readonly guildId: string

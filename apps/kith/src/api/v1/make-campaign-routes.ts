@@ -8,11 +8,10 @@ import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
 import type { PersonId } from '../../people.ts'
 import { makeOnAsWell } from '../../sites/making.ts'
-import { SITE_IDS } from '../../sites/index.ts'
 import { System } from './campaign-routes.ts'
 import { circleToRun } from './circle-routes.ts'
 import { Id, body, json, refusal, refuse, waitUntilOf, writeGuard, type V1Env } from './http.ts'
-import { AlsoMade } from './make-on-routes.ts'
+import { AlsoMade, GameSiteId } from './make-on-routes.ts'
 
 /**
  * Making a campaign: in a circle somebody runs, which they name when they have several, or in
@@ -22,9 +21,8 @@ const NewCampaign = z
   .object({
     name: z.string().trim().min(1).max(100),
     system: System.optional(),
-    alsoOn: z.enum(SITE_IDS).optional().openapi({
-      description:
-        'A game site to make it on too, with your account there: salvageunion.io or Duality.town.'
+    alsoOn: GameSiteId.optional().openapi({
+      description: 'A game site to make it on too, with your account there.'
     })
   })
   .strict()

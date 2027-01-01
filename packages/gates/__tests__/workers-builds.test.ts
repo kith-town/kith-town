@@ -2,14 +2,13 @@ import { describe, expect, test } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { branchOf, onlyOn } from '../src/branch'
 import {
   type BuildEnv,
-  branchOf,
   deployBuildEnv,
   deployPreset,
   deployPreview,
   nodeShell,
-  onlyOn,
   previewName,
   previewOrigin,
   previewUrlOf,

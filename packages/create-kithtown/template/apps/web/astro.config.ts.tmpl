@@ -11,8 +11,17 @@ import { GAME } from 'game-reference/game'
 import kithtown from 'kithtown/astro'
 import { llms } from './src/llms'
 
+{{#kith}}
+/** A staging build's own address and the Kith.town it talks to (tools/workers-builds.ts). */
+const { PUBLIC_SITE_ORIGIN, KITH_ORIGIN } = process.env
+{{/kith}}
+{{#noKith}}
+/** A staging build's own address (tools/workers-builds.ts). */
+const { PUBLIC_SITE_ORIGIN } = process.env
+{{/noKith}}
+
 export default defineConfig({
-  site: GAME.site,
+  site: PUBLIC_SITE_ORIGIN || GAME.site,
   output: 'static',
   trailingSlash: 'always',
   build: { format: 'directory' },
@@ -20,6 +29,10 @@ export default defineConfig({
   // are built, never resized on request. No sessions but sign-in's own, in D1.
   adapter: cloudflare({ prerenderEnvironment: 'node', imageService: 'passthrough' }),
   session: false,
+{{#kith}}
+  // Read by `KITH_SITE` (kithtown/kith/core), in the pages' scripts and the Worker.
+  vite: { define: KITH_ORIGIN ? { KITH_ORIGIN: JSON.stringify(KITH_ORIGIN) } : {} },
+{{/kith}}
   integrations: [
     kithtown({
       game: GAME,

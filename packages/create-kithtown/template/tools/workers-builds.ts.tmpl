@@ -11,11 +11,14 @@
  * - `deploy-bot` (main only): the bot's Worker, then its slash commands when the
  *   deploy holds the Discord client.
  *
+ * With `TARGET=staging` each of them is for staging instead: `--mode staging` of each
+ * `cloudflare.config.ts`, a database of its own, and no slash commands.
+ *
  * Usage: bun tools/workers-builds.ts <build|deploy|deploy-bot>
  */
 import { resolve } from 'node:path'
-import { deployPreset, nodeShell, workersBuilds } from 'kithtown/gates/workers-builds'
-import { DATABASE } from '../apps/web/database'
+import { deployPreset, nodeShell, targetOf, workersBuilds } from 'kithtown/gates/workers-builds'
+import { DATABASES } from '../apps/web/database'
 
 const ROOT = resolve(import.meta.dir, '..')
 const BOT = 'apps/discord-bot'
@@ -29,14 +32,35 @@ const run = workersBuilds(
       worker: '{{worker}}',
       commitVar: 'PUBLIC_COMMIT_REF',
       commitLength: 12,
-      database: { production: DATABASE.id },
+      database: { production: DATABASES.production.id, staging: DATABASES.staging.id },
       // The last release's styles and scripts stay a day: a page from just before a deploy still finds them.
-      carry: { production: 'https://{{domain}}' }
+      carry: { production: 'https://{{domain}}', staging: 'https://staging.{{domain}}' },
+      // What a green main deploys (apps/web/astro.config.ts reads these).
+      staging: {
+        worker: '{{worker}}-staging',
+{{#kith}}
+        vars: {
+          PUBLIC_SITE_ORIGIN: 'https://staging.{{domain}}',
+          KITH_ORIGIN: 'https://staging.kith.town'
+        }
+{{/kith}}
+{{#noKith}}
+        vars: { PUBLIC_SITE_ORIGIN: 'https://staging.{{domain}}' }
+{{/noKith}}
+      },
+      // The new version takes a moment to reach every location, so a failed check has 30 seconds.
+      afterDeploy(env, sh) {
+        if (targetOf(env) === 'production')
+          sh.run(['bash', 'tools/smoke-production.sh', '--settle', '30'])
+      }
     },
     bot: {
       dir: BOT,
       worker: '{{worker}}-discord-bot',
+      stagingWorker: '{{worker}}-discord-bot-staging',
       afterDeploy(env, sh) {
+        // The commands are the live bot's.
+        if (targetOf(env) === 'staging') return
         if (env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET)
           sh.run(['bun', 'run', 'register'], { cwd: resolve(ROOT, BOT) })
         else console.log('Discord client not set: slash commands left as registered.')
