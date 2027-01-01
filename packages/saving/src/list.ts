@@ -11,7 +11,7 @@
  */
 import { createDeletes } from './deletes'
 import { valueAt, withValueAt } from './merge'
-import { type Body, diffBodies, isEmptyOp, type OpInput, patched, sameValue } from './op'
+import { type Body, isEmptyOp, type OpInput, opOf, patched, sameValue } from './op'
 import type { LocalChange, SavedItem, SavedList, SavedListOptions, SavedStatus } from './list-types'
 import { type Ask, createQueue, type Kept } from './queue'
 import { isRecord, stored } from './stored'
@@ -183,22 +183,8 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
     }
   })
 
-  function opOf(was: Body, item: T, baseSeq: number | null, source = 'page'): OpInput {
-    const { patch, unset } = diffBodies(was, body(item))
-    // The account stamps each copy itself.
-    Reflect.deleteProperty(patch, 'updatedAt')
-    const gone = unset.filter(field => field !== 'updatedAt')
-    return {
-      id: crypto.randomUUID(),
-      unitId: item.id,
-      baseSeq,
-      at: item.updatedAt,
-      kind: 'manual',
-      source,
-      patch,
-      ...(gone.length ? { unset: gone } : {})
-    }
-  }
+  const editOf = (was: Body, item: T, baseSeq: number | null, source = 'page'): OpInput =>
+    opOf(was, body(item), { unitId: item.id, baseSeq, at: item.updatedAt, source })
 
   const isUnsent = (item: T) => queue.waiting(item.id).length > 0 || at(item.id) !== item.updatedAt
 
@@ -212,15 +198,15 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
       // An item older than the edit, or than the copy it was last put on (`settled`), is only this
       // tab's late copy of the list.
       const end = patched(last.was, last.op)
-      const more = opOf(end, now, last.op.baseSeq)
+      const more = editOf(end, now, last.op.baseSeq)
       const shown = Math.max(last.op.at, (last.op.baseSeq ?? 0) + 1)
       if (now.updatedAt > shown && !isEmptyOp(more)) queue.add(more, end)
     } else {
       const from = unsentEdits.from(id)
       // An edit a page before this one kept; or new to the account, or what it started from is not
       // known, when the whole item goes and the newer copy stands.
-      if (from) queue.add(opOf(from, now, Number(from.updatedAt)), from)
-      else queue.add(opOf({}, now, null), {})
+      if (from) queue.add(editOf(from, now, Number(from.updatedAt)), from)
+      else queue.add(editOf({}, now, null), {})
     }
     await queue.flush(id)
   }
@@ -424,7 +410,7 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
       const queued = queue.waiting(id)
       if (queued.length > 0 || (base !== undefined && base === was.updatedAt))
         queue.add(
-          opOf(body(was), item, queued.at(-1)?.op.baseSeq ?? base ?? null, source),
+          editOf(body(was), item, queued.at(-1)?.op.baseSeq ?? base ?? null, source),
           body(was)
         )
     }

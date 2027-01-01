@@ -18,3 +18,8 @@ export const SAVED = {
   /** The site won't take it yet; it is tried again. */
   notYet: 403
 } as const
+
+/** The `source` of an edit a campaign's GM made on a player's sheet: the sheet's log marks it so. */
+export const GM_EDIT = 'gm-edit'
+/** Where an item's GM edits are read, after its own address. */
+export const GM_EDITS = 'gm-edits'

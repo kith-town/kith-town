@@ -9,8 +9,8 @@ Where two devices changed the same value, each to something else, the player is 
 | Import | What it has |
 | --- | --- |
 | `kithtown/saving` | The rules, with no browser or database: `createApplyOp`, `applyBatch`, `foldOps`, `diffBodies`, `merge3`, `mergeText`; `entityLog` and `takenBack` for a change log and its undo |
-| `kithtown/saving/browser` | `createSavedList`, a list kept in localStorage and the account; `createQueue`, the waiting edits alone, for a site with a link of its own |
-| `kithtown/saving/d1` | `handleSavedList`, the list's routes; `SAVED_OPS_SQL` and `savedListSql` for the site's migration |
+| `kithtown/saving/browser` | `createSavedList`, a list kept in localStorage and the account; `createGmCopy`, a player's item on their GM's page; `createQueue`, the waiting edits alone, for a site with a link of its own |
+| `kithtown/saving/d1` | `handleSavedList`, the list's routes; `handleGmEdit`, a GM's edits of a player's item; `SAVED_OPS_SQL` and `savedListSql` for the site's migration |
 
 ## A list on a site
 
@@ -56,6 +56,28 @@ export const saved = createSavedList<Character>({
 - `kept` goes to the kit's `signOutHere`.
 - Every other writer of the table (a Discord bot, a rename) gives the row a later `updated_at` and writes only over the one it read. That number is the copy's version, and a page is always told it as the body's `updatedAt`.
 - `saved_ops` holds what each edit changed and what was there before, up to about a million characters for each item, oldest dropped first. List it with the account's other tables for export and deletion.
+
+## A GM's edits
+
+A campaign's GM edits its players' sheets directly. Each edit is saved to the player's account with the `source` `GM_EDIT` and the GM as its `author`, so the sheet's log can say so. The site gives it an address and checks there that the signed-in account runs the campaign the item plays in:
+
+```ts
+import { handleGmEdit } from 'kithtown/saving/d1'
+
+const answer = await handleGmEdit(request, env.DB, characters, {
+  gm: me.accountId,
+  player,
+  id,
+  hidden: [['play', 'notes']],
+  locked: ['portrait', 'campaign']
+})
+```
+
+- `hidden` names what the player keeps to themselves, as a name in a field that holds an object: no answer holds it, and no edit changes it.
+- `locked` is what a GM sees and can't change.
+- On the GM's page `createGmCopy` holds the item in memory: `update` changes it, and `state()` is what to show, with the item's GM edits.
+- The player's page reads its own item's with `readGmEdits`.
+- A site with a link of its own gives the edit that `source` itself.
 
 ## A site with a link of its own
 
