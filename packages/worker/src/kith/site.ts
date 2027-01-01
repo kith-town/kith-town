@@ -111,8 +111,11 @@ export interface SiteInvites {
   code(id: string, by: KithCaller): Promise<string>
   /** A new one, the old one ended with it. */
   renew(id: string, by: KithCaller): Promise<string>
-  /** They came by it: in the campaign, whether or not they were. Throws `full` for no room. */
-  seat(id: string, who: KithCaller): Promise<void>
+  /**
+   * They came by `code`, its own, or null for Kith's: in the campaign, whether or not they were.
+   * Throws `full` for no room.
+   */
+  seat(id: string, who: KithCaller, code: string | null): Promise<void>
 }
 
 /**
