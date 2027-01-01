@@ -11,10 +11,11 @@
  */
 import { createDeletes } from './deletes'
 import { valueAt, withValueAt } from './merge'
-import { type Body, diffBodies, type OpInput, patched, sameValue } from './op'
+import { type Body, diffBodies, isEmptyOp, type OpInput, patched, sameValue } from './op'
 import type { LocalChange, SavedItem, SavedList, SavedListOptions, SavedStatus } from './list-types'
-import { type Ask, createQueue, type Kept, type Waiting } from './queue'
-import { stored } from './stored'
+import { type Ask, createQueue, type Kept } from './queue'
+import { isRecord, stored } from './stored'
+import { createUnsent } from './unsent'
 import { FOR_ACCOUNT, SAVED } from './wire'
 
 const SEND_AFTER_MS = 800
@@ -34,21 +35,8 @@ const TOO_LARGE = 'tooLarge'
  */
 type Holding = { account: string; at: Record<string, number> }
 
-/**
- * An item's unsent edits, and what they started from. `from` is where pages before this kept an
- * unsent edit's start, with no `ops`; they can still read it.
- */
-type Unsent = { from?: Body; sent: number[]; ops?: Omit<Waiting, 'was'>[] }
-
-const isRecord = (raw: unknown): raw is Record<string, unknown> =>
-  typeof raw === 'object' && raw !== null && !Array.isArray(raw)
 const isHolding = (raw: unknown): raw is Holding | null =>
   isRecord(raw) && typeof raw.account === 'string' && isRecord(raw.at)
-
-const without = <V>(record: Record<string, V>, id: string): Record<string, V> => {
-  const { [id]: _, ...rest } = record
-  return rest
-}
 
 /** One list's saving. Each list makes its own, once, at module level. */
 export function createSavedList<T extends SavedItem>(options: SavedListOptions<T>): SavedList {
@@ -71,11 +59,7 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
 
   const deletes = createDeletes(options.deletedKey)
   const holding = stored<Holding | null>(holdingKey, isHolding, null)
-  const unsentEdits = stored(
-    `${holdingKey}.bases`,
-    isRecord as (raw: unknown) => raw is Record<string, Unsent>,
-    {}
-  )
+  const unsentEdits = createUnsent(`${holdingKey}.bases`)
   const openAsks = stored(`${holdingKey}.asks`, Array.isArray as (raw: unknown) => raw is Ask[], [])
 
   const at = (id: string): number | undefined => holding.get()?.at[id]
@@ -147,30 +131,7 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
   }
 
   const queue = createQueue({
-    store: {
-      read: () =>
-        Object.entries(unsentEdits.get())
-          .flatMap(([, { from, ops = [] }]) => {
-            let was = from ?? {}
-            return ops.map(w => {
-              const waiting = { ...w, was }
-              was = patched(was, w.op)
-              return waiting
-            })
-          })
-          .sort((a, b) => a.made - b.made),
-      write(id, next) {
-        const rest = without(unsentEdits.get(), id)
-        const [first] = next
-        if (first) {
-          const ops = next.map(({ was: _, ...w }) => w)
-          // An item new to the account started from nothing.
-          const from = 'id' in first.was ? { from: first.was } : {}
-          rest[id] = { ...from, sent: [], ops }
-        }
-        unsentEdits.set(Object.keys(rest).length ? rest : null)
-      }
-    },
+    store: unsentEdits,
     async send(op) {
       notYet.delete(op.unitId)
       const res = await request(api, {
@@ -189,6 +150,7 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
       const { items } = (await res.json()) as { items: T[] }
       const item = items.find(each => each.id === op.unitId)
       if (!item) throw new Error('save answered without the item')
+      unsentEdits.landed(body(item))
       return { is: res.ok ? 'applied' : 'conflict', unit: asKept(item) }
     },
     settled(id, kept, shown) {
@@ -244,8 +206,17 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
   async function send(id: string): Promise<void> {
     const now = here(id)
     if (!now || !isUnsent(now)) return
-    if (queue.waiting(id).length === 0) {
-      const from = unsentEdits.get()[id]?.from
+    const last = queue.waiting(id).at(-1)
+    if (last) {
+      // A page from before edits, in another tab or after a rollback, changed it past what waits.
+      // An item older than the edit, or than the copy it was last put on (`settled`), is only this
+      // tab's late copy of the list.
+      const end = patched(last.was, last.op)
+      const more = opOf(end, now, last.op.baseSeq)
+      const shown = Math.max(last.op.at, (last.op.baseSeq ?? 0) + 1)
+      if (now.updatedAt > shown && !isEmptyOp(more)) queue.add(more, end)
+    } else {
+      const from = unsentEdits.from(id)
       // An edit a page before this one kept; or new to the account, or what it started from is not
       // known, when the whole item goes and the newer copy stands.
       if (from) queue.add(opOf(from, now, Number(from.updatedAt)), from)
@@ -266,7 +237,7 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
     removals++
     stopTimers()
     deletes.stopHolding()
-    unsentEdits.set(null)
+    unsentEdits.clear()
     openAsks.set(null)
     const gone = new Set(ids)
     replace(all().filter(item => !gone.has(item.id)))
@@ -377,6 +348,7 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
       const held: Record<string, number> = {}
       const list: T[] = []
       for (const item of theirs) {
+        unsentEdits.landed(body(item))
         const mine = here(item.id)
         if (deletedMeanwhile.has(item.id) || toDelete.includes(item.id)) {
           // It may be put back yet, on the copy it was deleted from.
@@ -496,7 +468,7 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
       removals++
       stopTimers()
       deletes.stopHolding()
-      unsentEdits.set(null)
+      unsentEdits.clear()
       // This tab's own notes on what is gone go with it.
       try {
         const old = JSON.parse(event.oldValue ?? 'null') as Holding | null
@@ -582,7 +554,10 @@ export function createSavedList<T extends SavedItem>(options: SavedListOptions<T
         ]
       },
       send: async () => {
+        const asked = removals
         await options.settle?.()
+        // Signing out does not wait for a slow one.
+        if (asked !== removals) return
         stopTimers()
         deletes.stopHolding()
         await pull()

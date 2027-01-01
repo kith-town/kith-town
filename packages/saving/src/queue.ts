@@ -231,7 +231,7 @@ export function createQueue(options: QueueOptions): Queue {
       }
       const { unit } = answer
       const asks: Ask[] = []
-      const left = follow(answer.is === 'applied' ? rest : [unsent(going), ...rest], unit, asks)
+      const left = follow(answer.is === 'applied' ? rest : [unsent(now[0]), ...rest], unit, asks)
       store.write(unitId, left)
       settled(unitId, unit, shownOn(unit.body, left))
       if (asks.length > 0) options.ask?.(asks)

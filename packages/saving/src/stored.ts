@@ -1,3 +1,6 @@
+export const isRecord = (raw: unknown): raw is Record<string, unknown> =>
+  typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+
 /** A JSON value in localStorage, and in memory alone while the browser won't take it. */
 export function stored<T>(
   key: string,
