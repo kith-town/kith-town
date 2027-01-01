@@ -14,6 +14,8 @@ import { discordOf } from '../db/users.ts'
 import { type DiscordId, type PersonId, personIdFor } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 import { nextInQueue } from '../campaigns/forming-signup.ts'
+import { campaignsIn, lookForNobody } from '../campaigns/nobody-left.ts'
+import { myCampaignsLeftEmpty } from '../circles/own.ts'
 import { signInAccountOf } from '../console/session.ts'
 import { PLACE_JOB } from '../jobs/place.ts'
 import { settleCampaigns } from './switch-off.ts'
@@ -40,6 +42,11 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   const d = db(env)
   // Read now: the sign-in accounts are found by it once the row is gone.
   const discordId = await discordOf(env, person)
+
+  // Each campaign they were in or ran is looked at once they are gone, in case nobody is left in
+  // it. Armed before anything goes, for a deletion that fails partway, and brought forward below.
+  const theirs = await campaignsIn(env, person)
+  await lookForNobody(env, person, theirs, 3600).run()
 
   // All of these would cascade off the user row anyway, but a receipt that says
   // only "users (1)" is a receipt that does not tell someone what they just
@@ -236,22 +243,9 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     d.delete(schema.siteBackports).where(eq(schema.siteBackports.gmUserId, person))
   ])
 
-  // The circles made for them to hold those tables ("My campaigns", slug `tables-…`, made by
-  // src/sites/campaigns.ts and the back-port run), once nothing is left in them. A circle
+  // The circles made for them to hold those tables, once nothing is left in them. A circle
   // they started themselves, or one with pages or organisers, outlives them.
-  const emptyCircles = await env.DB.prepare(
-    `DELETE FROM circles
-     WHERE owner_user_id = ?1 AND guild_id IS NULL
-       AND name IN ('My campaigns', 'My tables') AND slug LIKE 'tables-%'
-       AND NOT EXISTS (SELECT 1 FROM words WHERE circle_id = circles.id)
-       AND NOT EXISTS (SELECT 1 FROM server_requests WHERE circle_id = circles.id)
-       AND NOT EXISTS (SELECT 1 FROM campaigns WHERE circle_id = circles.id)
-       AND NOT EXISTS (SELECT 1 FROM date_polls WHERE circle_id = circles.id)
-       AND NOT EXISTS (SELECT 1 FROM surveys WHERE circle_id = circles.id)
-     RETURNING id`
-  )
-    .bind(person)
-    .all()
+  const emptyCircles = await myCampaignsLeftEmpty(env, person)
 
   // Every circle they still run passes to the GM of one of its live tables
   // who has been there longest, a person and never a bot: a circle is run by
@@ -281,6 +275,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   // return, and a table whose GM took them off still refuses them.
   const [users] = await env.DB.batch<{ id: string }>([
     env.DB.prepare('DELETE FROM users WHERE person_id = ? RETURNING person_id AS id').bind(person),
+    lookForNobody(env, person, theirs, 0),
     ...(discordId === null ? [] : renamePerson(env, person, personIdFor(discordId)))
   ])
   const raced = await forgetSignIn(env, person, discordId)
@@ -317,7 +312,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       person_conduct: conduct.length,
       person_availability: availability.length,
       site_backports: backports.length,
-      empty_circles: emptyCircles.results.length
+      empty_circles: emptyCircles
     },
     deletedAt: new Date().toISOString()
   }

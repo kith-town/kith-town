@@ -7,6 +7,7 @@
 import type { z } from '@hono/zod-openapi'
 import type { InboxItem } from '../api/v1/inbox-schemas.ts'
 import { transition } from '../campaigns/lifecycle.ts'
+import { SAID_SOMETHING } from '../cms/game-words.ts'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
@@ -67,29 +68,7 @@ export async function siteCampaignGone(
     if (letGo.length > 0) await env.DB.batch(letGo)
     return { outcome: 'kept' }
   }
-  // In one batch, and each only while it is still empty: something put in meanwhile keeps it all.
-  const run = (sql: string, ...more: string[]) =>
-    env.DB.prepare(`${sql} AND ${EMPTY}`).bind(campaignId, ...more)
-  const gone = await env.DB.batch([
-    run(
-      `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail)
-         SELECT ?2, ?3, 'campaign.remove', 'campaign', id, json_object('site', ?4)
-         FROM campaigns WHERE id = ?1`,
-      crypto.randomUUID(),
-      viewer,
-      site
-    ),
-    // Kept by its id alone, which the next campaign of that name may take.
-    run("DELETE FROM signups WHERE target_type = 'campaign_forming' AND target_id = ?1"),
-    run("DELETE FROM links WHERE target_type = 'campaign' AND target_id = ?1"),
-    run('DELETE FROM site_gone WHERE campaign_id = ?1'),
-    run('DELETE FROM site_stops WHERE campaign_id = ?1'),
-    run(
-      `DELETE FROM jobs WHERE kind = '${PLACE_JOB}' AND json_extract(payload, '$.campaignId') = ?1`
-    ),
-    run('DELETE FROM campaigns WHERE id = ?1')
-  ])
-  if (gone.at(-1)?.meta.changes) return { outcome: 'removed' }
+  if (await removeIfEmpty(env, campaignId, viewer, { site })) return { outcome: 'removed' }
   // Who played whom, while the site still has it: its GM may conclude the campaign yet.
   if (link !== undefined) await keepOrRefuse(env, campaignId, site)
   // The question names one site: asked before of another, that one's waits for the same answer.
@@ -106,6 +85,44 @@ export async function siteCampaignGone(
     ).bind(campaignId, site)
   ])
   return { outcome: 'asked' }
+}
+
+/**
+ * Takes a campaign off Kith if it is empty (`EMPTY`), and says whether it did. In one batch, and
+ * each only while it is still empty (and `also`, of the campaign `?1`): something put in meanwhile
+ * keeps it all.
+ */
+export async function removeIfEmpty(
+  env: Env,
+  campaignId: string,
+  actor: PersonId | null,
+  /** Why it went, kept in its history. */
+  why: Record<string, unknown>,
+  also = 'true'
+): Promise<boolean> {
+  const run = (sql: string, ...more: (string | null)[]) =>
+    env.DB.prepare(`${sql} AND ${EMPTY} AND ${also}`).bind(campaignId, ...more)
+  const gone = await env.DB.batch([
+    run(
+      `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail)
+         SELECT ?2, ?3, 'campaign.remove', 'campaign', id, json(?4)
+         FROM campaigns WHERE id = ?1`,
+      crypto.randomUUID(),
+      actor,
+      JSON.stringify(why)
+    ),
+    // Kept by its id alone, which the next campaign of that name may take.
+    run("DELETE FROM signups WHERE target_type = 'campaign_forming' AND target_id = ?1"),
+    run("DELETE FROM links WHERE target_type = 'campaign' AND target_id = ?1"),
+    run('DELETE FROM site_gone WHERE campaign_id = ?1'),
+    run('DELETE FROM site_stops WHERE campaign_id = ?1'),
+    run(
+      `DELETE FROM jobs WHERE kind = '${PLACE_JOB}' AND json_extract(payload, '$.campaignId') = ?1`
+    ),
+    run("DELETE FROM words WHERE collection = 'games' AND slug = ?1"),
+    run('DELETE FROM campaigns WHERE id = ?1')
+  ])
+  return Boolean(gone.at(-1)?.meta.changes)
 }
 
 async function keepOrRefuse(env: Env, campaignId: string, site: Site): Promise<void> {
@@ -202,7 +219,7 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
   AND NOT EXISTS (SELECT 1 FROM join_requests WHERE campaign_id = ?1 AND state = 'pending')
   AND NOT EXISTS (SELECT 1 FROM wiki_pages WHERE campaign_id = ?1
     AND (changed_at IS NOT NULL OR gm_notes != ''))
-  AND NOT EXISTS (SELECT 1 FROM words WHERE collection = 'games' AND slug = ?1)
+  AND NOT ${SAID_SOMETHING}
   AND NOT EXISTS (SELECT 1 FROM suggestions WHERE game_kind = 'campaign' AND game_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM campaign_lines WHERE campaign_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM campaign_conduct WHERE campaign_id = ?1)
@@ -281,7 +298,17 @@ export async function answerGone(
     else await settled
     return true
   }
-  await transition(env, campaignId, 'CONCLUDED', person)
+  await concludeNow(env, campaignId, person)
+  return true
+}
+
+/** Concludes a campaign, with its dates still to come. One that failed partway can be run again. */
+export async function concludeNow(
+  env: Env,
+  campaignId: string,
+  actor: PersonId | null
+): Promise<void> {
+  await transition(env, campaignId, 'CONCLUDED', actor)
   // Over, so its dates still to come are off, and nobody is reminded of one or asked about it.
   const { results: toCome } = await env.DB.prepare(`SELECT id FROM sessions WHERE ${TO_COME}`)
     .bind(campaignId)
@@ -293,7 +320,7 @@ export async function answerGone(
        SELECT lower(hex(randomblob(16))), ?2, 'session.cancel', 'session', id,
          json_object('before', state, 'after', 'CANCELLED')
        FROM sessions WHERE ${TO_COME}`
-    ).bind(campaignId, person),
+    ).bind(campaignId, actor),
     // Nor is another date still voted on for one (`closePollsFor`).
     env.DB.prepare(`UPDATE poll_dates SET outcome = 'lost' WHERE poll_id IN (${MOVING})`).bind(
       campaignId
@@ -306,7 +333,6 @@ export async function answerGone(
     ).bind(campaignId),
     env.DB.prepare('DELETE FROM site_gone WHERE campaign_id = ?').bind(campaignId)
   ])
-  return true
 }
 
 /**

@@ -80,3 +80,21 @@ export async function myCampaigns(env: Env, gm: string, site?: Site): Promise<st
   })
   return id
 }
+
+/** Deletes the "My campaigns" circles of somebody who is gone, once nothing is left in them, and answers how many. */
+export async function myCampaignsLeftEmpty(env: Env, person: string): Promise<number> {
+  const { results } = await env.DB.prepare(
+    `DELETE FROM circles
+     WHERE owner_user_id = ?1 AND guild_id IS NULL
+       AND name IN ('My campaigns', 'My tables') AND slug LIKE 'tables-%'
+       AND NOT EXISTS (SELECT 1 FROM words WHERE circle_id = circles.id)
+       AND NOT EXISTS (SELECT 1 FROM server_requests WHERE circle_id = circles.id)
+       AND NOT EXISTS (SELECT 1 FROM campaigns WHERE circle_id = circles.id)
+       AND NOT EXISTS (SELECT 1 FROM date_polls WHERE circle_id = circles.id)
+       AND NOT EXISTS (SELECT 1 FROM surveys WHERE circle_id = circles.id)
+     RETURNING id`
+  )
+    .bind(person)
+    .all()
+  return results.length
+}
