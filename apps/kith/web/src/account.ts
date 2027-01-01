@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAvailability } from './availability.ts'
 import { api, type Me } from './api.ts'
+import { useBlocked } from './blocks.ts'
 import { useYourConduct } from './conduct.ts'
 
 /** What the Account page reads: one query a panel, and whether they have all answered. */
@@ -171,6 +172,7 @@ export function useAccountSettled(discord: boolean | undefined): boolean {
     useBotDms(discord === true),
     useFeeds(),
     useYourConduct(),
+    useBlocked(),
     useSiteAccounts()
   ].some(query => query.isLoading)
   if (!settled && discord !== undefined && !loading) setSettled(true)

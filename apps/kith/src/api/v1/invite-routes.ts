@@ -7,6 +7,7 @@ import {
   inviteTarget,
   redeemInvite,
   resetInvite,
+  shutByBlock,
   type Refusal
 } from '../../campaigns/invites.ts'
 import type { Context } from 'hono'
@@ -99,7 +100,7 @@ const previewRoute = createRoute({
     200: json(InvitePreview, 'Its campaign'),
     400: refusal('Not an invite code'),
     404: refusal('No such invite, or one that was replaced'),
-    409: refusal('Its campaign has ended')
+    409: refusal('Its campaign has ended, or isn’t one you can join')
   }
 })
 
@@ -115,7 +116,9 @@ const joinRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith'),
     404: refusal('No such invite, or one that was replaced'),
-    409: refusal('Its campaign has ended or is full, or you were taken off it'),
+    409: refusal(
+      'Its campaign has ended or is full, you were taken off it, or it isn’t one you can join'
+    ),
     415: refusal('Not JSON')
   }
 })
@@ -146,7 +149,10 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(previewRoute, async c => {
     const target = await inviteTarget(c.env, c.req.valid('param').code)
     if (!target.ok) return refuseInvite(c, target.why)
-    const facts = await inviteFacts(c.env, target.campaign.id, c.get('userId') ?? undefined)
+    const reader = c.get('userId')
+    const shut = reader && (await shutByBlock(c.env, target.campaign.id, reader))
+    if (shut) return refuseInvite(c, shut)
+    const facts = await inviteFacts(c.env, target.campaign.id, reader ?? undefined)
     if (!facts) return refuseInvite(c, 'unknown')
     return c.json({ campaign: target.campaign, gm: target.gm, ...facts }, 200)
   })

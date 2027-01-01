@@ -7,6 +7,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { funnelEvents as funnelTable } from '../db/retired-tables.ts'
 import { discordOf } from '../db/users.ts'
+import { blockedBy } from '../hub/blocks.ts'
 import { conductOf } from '../hub/conduct.ts'
 import type { PersonId } from '../people.ts'
 import { signInAccountOf } from '../console/session.ts'
@@ -190,6 +191,8 @@ export async function exportUserData(
     funnelEvents,
     surveyAnswers,
     surveyTemplates,
+    // Whom they blocked, never who blocked them: that is private to whoever did.
+    blocked: (await blockedBy(env, person)).map(row => row.person),
     codeOfConduct: await conductOf(env, person),
     whenYouCanPlay: whenYouCanPlay ?? null,
     circleVisits,

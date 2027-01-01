@@ -207,6 +207,8 @@ describe('delete-my-data', () => {
     await env.DB.prepare(
       "INSERT INTO person_conduct (user_id, body) VALUES ('1001', 'Be kind.')"
     ).run()
+    // Somebody they blocked.
+    await env.DB.prepare("INSERT INTO blocks (user_id, blocked_id) VALUES ('1001', '1009')").run()
     // When they can play.
     await env.DB.prepare(
       "INSERT INTO person_availability (user_id, days, timezone) VALUES ('1001', '[5]', 'UTC')"
@@ -235,6 +237,7 @@ describe('delete-my-data', () => {
     const receipt = await deleteUserData(env, '1001')
     expect(Object.keys(receipt.removed).sort()).toEqual([
       'attendance',
+      'blocks',
       'campaign_members',
       'circle_visits',
       'empty_circles',
@@ -273,6 +276,7 @@ describe('delete-my-data', () => {
       survey_answers: 1,
       survey_templates: 1,
       person_conduct: 1,
+      blocks: 1,
       person_availability: 1,
       site_backports: 1,
       feedback: 1,
@@ -296,6 +300,7 @@ describe('delete-my-data', () => {
       'survey_answers',
       'survey_templates',
       'attendance',
+      'blocks',
       'campaign_members',
       'signups',
       'sign_in_sessions',
@@ -488,6 +493,7 @@ describe('delete my data, from the console', () => {
     // 6 added none; phase 7 adds `session_logs`.
     expect(Object.keys(body.receipt.removed).sort()).toEqual([
       'attendance',
+      'blocks',
       'campaign_members',
       'circle_visits',
       'empty_circles',

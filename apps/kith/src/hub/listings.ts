@@ -10,6 +10,7 @@ import { circleZones } from '../campaigns/clock.ts'
 import { nextEvening } from '../campaigns/recurrence.ts'
 import type { Visibility } from '../db/schema.ts'
 import { personFrom, type Person } from './people.ts'
+import { keptApart } from './kept-apart.ts'
 import { canSee, runsCircle, type Viewer } from './visibility.ts'
 import { isQuiet } from '../circles/own.ts'
 import { wordsOfCampaigns } from '../cms/game-words.ts'
@@ -137,7 +138,7 @@ export interface SeenCampaign {
 async function seatsAt(env: Env, campaignIds: string[], { userId }: Viewer) {
   const d = db(env)
   const { campaignMembers, campaigns, signups, users } = schema
-  const [seated, groups, asks] = await Promise.all([
+  const [seated, groups, asks, apart] = await Promise.all([
     // Not in the batch: its two tables share names of columns, which Drizzle mixes up there.
     Promise.all(
       chunks(campaignIds).map(ids =>
@@ -174,13 +175,15 @@ async function seatsAt(env: Env, campaignIds: string[], { userId }: Viewer) {
         ])
       )
     ),
-    userId ? asksOf(env, userId) : undefined
+    userId ? asksOf(env, userId) : undefined,
+    userId ? keptApart(env, userId) : undefined
   ])
   return {
     claims: groups.flatMap(([claims]) => claims),
     members: seated.flat(),
     rooms: groups.flatMap(([, rooms]) => rooms),
-    asks
+    asks,
+    apart
   }
 }
 
@@ -204,7 +207,8 @@ async function seenRows(
     claims,
     members: seated,
     rooms,
-    asks
+    asks,
+    apart
   } = await (asked ??
     seatsAt(
       env,
@@ -224,6 +228,8 @@ async function seenRows(
     const member =
       mySeat !== undefined || (mineClaim !== undefined && mineClaim.state !== 'interested')
     if (!canSee(campaign.visibility, viewer, member, circleOf(campaign))) return []
+    // Run by somebody they blocked, or who blocked them: not theirs to see, unless they are in it or run its circle.
+    if (!member && apart?.has(campaign.id) && !runsCircle(viewer, circleOf(campaign))) return []
     const forming = campaign.state === 'FORMING'
     const capacity = takes.get(campaign.id) ?? null
     const signedUp = signedUpTo(

@@ -9,6 +9,7 @@ import { takesIntent } from '../sessions/takes-intent.ts'
 import { canSee, runsCircle, type Viewer } from './visibility.ts'
 import { personFrom } from './people.ts'
 import { placesOf } from '../campaigns/claims.ts'
+import { keptApart } from './kept-apart.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
 
 /**
@@ -48,7 +49,7 @@ export async function agendaFor(
   const { userId } = viewer
   const d = db(env)
   // None of the three needs another's answer, so they are asked at once.
-  const [agenda, seats, places] = await Promise.all([
+  const [agenda, seats, places, apart] = await Promise.all([
     agendaRead(env, window.from, window.to, asOf, circleZone(env, HOME_CIRCLE), of),
     userId
       ? d
@@ -61,7 +62,9 @@ export async function agendaFor(
           .where(eq(schema.campaignMembers.userId, userId))
           .all()
       : [],
-    userId ? placesOf(env, userId) : []
+    userId ? placesOf(env, userId) : [],
+    // One campaign's page was shown by its listing, which asked this.
+    userId && scope === 'public' && !of.campaignId ? keptApart(env, userId) : undefined
   ])
   if (agenda.rows.length === 0) return { asOf: agenda.asOf, rows: [] }
 
@@ -91,7 +94,9 @@ export async function agendaFor(
     const circleId = campaign ? circleOf(campaign) : HOME_CIRCLE
     const wanted =
       mine ||
-      (scope === 'public' && canSee(campaign?.visibility ?? 'members', viewer, mine, circleId))
+      (scope === 'public' &&
+        canSee(campaign?.visibility ?? 'members', viewer, mine, circleId) &&
+        (!apart?.has(row.campaignId) || runsCircle(viewer, circleId)))
     if (!wanted) continue
     const answer = agenda.answers.get(row.sessionId)?.find(said => said.userId === userId)
     const role = myCampaigns.get(row.campaignId) ?? null

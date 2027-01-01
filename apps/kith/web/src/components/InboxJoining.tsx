@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { StatusTone } from '@kithtown/ui/react/status'
 import { type InboxItem, useAskAnswer, usePlaceSeen } from '../inbox.ts'
+import { BlockPerson } from './BlockPerson.tsx'
 import { DeclineAsk } from './DeclineAsk.tsx'
 import { type EntryProps, refused } from './InboxEntry.tsx'
 import { ToCampaign } from './To.tsx'
@@ -40,6 +41,7 @@ export const ANSWERED: Record<
 export function Ask({ item, shell, onDone }: EntryProps<'ask'>) {
   const ask = useAskAnswer()
   const [declining, setDeclining] = useState(false)
+  const [blocking, setBlocking] = useState(false)
   const answer = (value: 'let-in' | 'decline') => {
     onDone(null)
     ask.mutate(
@@ -71,12 +73,28 @@ export function Ask({ item, shell, onDone }: EntryProps<'ask'>) {
       >
         Not this time
       </SendButton>
+      <SendButton
+        slot="actions"
+        variant="quiet"
+        label={`Block ${item.person.name}`}
+        sending={ask.isPending}
+        onClick={() => setBlocking(true)}
+      >
+        Block
+      </SendButton>
     </>,
-    <DeclineAsk
-      name={declining ? item.person.name : null}
-      onClose={() => setDeclining(false)}
-      onDecline={() => answer('decline')}
-    />
+    <>
+      <DeclineAsk
+        name={declining ? item.person.name : null}
+        onClose={() => setDeclining(false)}
+        onDecline={() => answer('decline')}
+      />
+      <BlockPerson
+        person={blocking ? item.person : null}
+        onClose={() => setBlocking(false)}
+        onDone={onDone}
+      />
+    </>
   )
 }
 

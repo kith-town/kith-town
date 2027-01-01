@@ -265,6 +265,8 @@ export const HOW_TO: HowTo = {
       ],
       notes: [
         'You can [write your own code of conduct](/account#conduct), shown on every campaign you run. A campaign can have one of its own too, under “Code of conduct” in its Settings.',
+        'To keep away from somebody, block them: from the campaign’s page if they run it, or from your Inbox, Party tab or People page if you do. You won’t see or join each other’s campaigns, and they aren’t told. Campaigns you’re both in stay as they are. Unblock them on [your account](/account#blocked).',
+        'If a campaign shouldn’t be on Kith.town, press “Report this campaign” at the foot of its page. It goes to me, not its GM.',
         'A GM can also ask players privately, with the Session Zero Checklist on the Surveys tab.',
         `These come from the ${credit('safety-toolkit')}, which has many more, and ${credit('daggerheart')}.`
       ],

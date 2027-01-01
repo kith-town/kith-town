@@ -213,6 +213,8 @@ const SINCE = [
   'survey_templates.user_id',
   'person_conduct.user_id',
   'person_availability.user_id',
+  'blocks.user_id',
+  'blocks.blocked_id',
   'stop_signs.gm_user_id',
   'unread_news.user_id',
   'join_requests.user_id',

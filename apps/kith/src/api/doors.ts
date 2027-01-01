@@ -39,6 +39,7 @@ const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
     /^\/(me|campaigns\/[^/]+)\/availability$/,
     'When people can play is said, and read by their GMs, on kith.town.'
   ],
+  [/^\/me\/blocks$/, 'Who you blocked is read on kith.town.'],
   [/^\/me\/email-reminders$/, 'Email reminders are set on kith.town.'],
   [/^\/campaigns\/[^/]+\/invite$/, 'A campaign’s invite link is read and replaced on kith.town.']
 ]

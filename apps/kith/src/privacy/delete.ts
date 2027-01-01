@@ -7,6 +7,7 @@ import type { Env } from '../env.ts'
 import { ALERTED, oweSites, resumedLater } from '../hub/stop-now.ts'
 import { PERSON_NO_EMAIL } from '../db/audit.ts'
 import { personAvailability } from '../db/availability-table.ts'
+import { blocks } from '../db/block-table.ts'
 import { personConduct } from '../db/conduct-tables.ts'
 import { db, schema } from '../db/index.ts'
 import { funnelEvents } from '../db/retired-tables.ts'
@@ -209,6 +210,14 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .bind(PERSON_NO_EMAIL, person)
     .run()
 
+  // Whom they blocked. Another person's block of them is that person's, and stays by id alone as
+  // their removals do, unless nothing could bring them back under it.
+  const blocked = await d
+    .delete(blocks)
+    .where(eq(blocks.userId, person))
+    .returning({ blockedId: blocks.blockedId })
+  if (discordId === null) await d.delete(blocks).where(eq(blocks.blockedId, person))
+
   // The servers Kith has seen them act in.
   const visits = await d
     .delete(schema.circleVisits)
@@ -310,6 +319,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       survey_answers: surveyAnswers.length,
       survey_templates: surveyTemplates.length,
       person_conduct: conduct.length,
+      blocks: blocked.length,
       person_availability: availability.length,
       site_backports: backports.length,
       empty_circles: emptyCircles

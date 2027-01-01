@@ -5,9 +5,11 @@ import { Dialog } from '@kithtown/ui/react/dialog'
 import { Menu } from '@kithtown/ui/react/menu'
 import { Status } from '@kithtown/ui/react/status'
 import { CampaignsSide } from '../components/CampaignsSide.tsx'
+import { BlockPerson } from '../components/BlockPerson.tsx'
 import { Face } from '../components/Face.tsx'
 import { GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
+import { useMe } from '../api.ts'
 import { usePeople, type PersonAtYourTables } from '../people.ts'
 import { useInTurn } from '../in-turn.ts'
 import { peopleAfter, useSeatChange, useSeatChanges } from '../roster.ts'
@@ -31,6 +33,9 @@ export function People() {
   const now = peopleAfter(everybody.data ?? [], useSeatChanges())
   const [find, setFind] = useState('')
   const [said, setSaid] = useState<{ words: string; undo?: () => void } | null>(null)
+  const [blocking, setBlocking] = useState<PersonAtYourTables['person'] | null>(null)
+  const me = useMe().data
+  const myId = me?.signedIn ? me.user.id : undefined
   const together = useTogether()
   const query = find.trim().toLowerCase()
   const found = now.filter(
@@ -112,6 +117,7 @@ export function People() {
                   key={row.person.id}
                   row={row}
                   makeGhost={table => setGhost(row.person, table, true)}
+                  {...(row.person.id === myId ? {} : { block: () => setBlocking(row.person) })}
                 />
               ))}
             </ul>
@@ -158,6 +164,11 @@ export function People() {
             </ul>
           </section>
         ) : null}
+        <BlockPerson
+          person={blocking}
+          onClose={() => setBlocking(null)}
+          onDone={words => setSaid({ words })}
+        />
       </div>
     </PeopleFrame>
   )
@@ -189,10 +200,13 @@ function playing({ characters, charactersAway }: PersonAtYourTables, seats: Tabl
 
 function PersonRow({
   row,
-  makeGhost
+  makeGhost,
+  block
 }: {
   row: PersonAtYourTables
   makeGhost: (table: Table) => void
+  /** Left out on your own row. */
+  block?: () => void
 }) {
   const [asking, setAsking] = useState(false)
   const seats = row.tables.filter(table => !table.ghost)
@@ -223,18 +237,25 @@ function PersonRow({
         {row.played ? `Came to ${row.attended} of ${row.played}` : 'Nothing played yet'}
       </span>
       <div className="short-row-acts">
-        {players.length ? (
+        {players.length || block ? (
           <Menu label={`More for ${row.person.name}`}>
-            <button
-              type="button"
-              className="explained"
-              onClick={() => (players.length === 1 ? makeGhost(players[0]!) : setAsking(true))}
-            >
-              <span>
-                Make a ghost
-                <small>Keeps the seat. Not counted, asked or reminded.</small>
-              </span>
-            </button>
+            {players.length ? (
+              <button
+                type="button"
+                className="explained"
+                onClick={() => (players.length === 1 ? makeGhost(players[0]!) : setAsking(true))}
+              >
+                <span>
+                  Make a ghost
+                  <small>Keeps the seat. Not counted, asked or reminded.</small>
+                </span>
+              </button>
+            ) : null}
+            {block ? (
+              <button type="button" data-danger="" onClick={block}>
+                Block
+              </button>
+            ) : null}
           </Menu>
         ) : null}
         <Dialog

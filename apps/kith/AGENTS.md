@@ -41,6 +41,8 @@ Worker. It takes the kit from the workspace, so a kit change and Kith's use of i
   arms the invite to the circle's server (`src/hub/server-invite.ts`), then, or once they
   attach a Discord or the circle connects a server. Being only curious goes in the ask's
   optional message; the `interested` signups left from before are read, never written.
+- **A block is private and never told**, in a refusal or an export either. Whatever shows or
+  joins a campaign asks `src/hub/kept-apart.ts`.
 - **A row knows its circle.** Every campaign and date poll names its
   circle when it is made (`test/circle-inserts.test.ts` holds it), and reads only its own
   circle's settings: `circleOf(row)`, `targetCircle(target)`. A view with no row reads
