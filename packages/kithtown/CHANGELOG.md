@@ -1,5 +1,11 @@
 # kithtown
 
+## 9.1.0
+
+### Minor Changes
+
+- [#613](https://github.com/kith-town/kith-town/pull/613) [`0f1a503`](https://github.com/kith-town/kith-town/commit/0f1a503290d573bd17bb4c195484fbe01093784e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Joining a campaign that Kith.town keeps takes a game site far fewer trips to its database. A copy's people are looked up in one read, however many they are, and what doesn't wait on anything else is asked at once. `CampaignSite.waitUntil` is new and optional: with it, somebody's own change answers them once the campaign has it, and its Discord channel, and whether it shows, are written after. `comeIn` says whether any campaign was waiting for them.
+
 ## 9.0.0
 
 ### Major Changes
