@@ -14,7 +14,7 @@
  * with a socket its own.
  */
 import { type Clash, valueAt } from './merge'
-import { type Aligned, type Asked, meet, timeOf, without } from './meet'
+import { type Aligned, type Asked, meet, overlaps, timeOf, without } from './meet'
 import { type Body, fieldsOf, foldOps, type OpInput, patched, sameValue } from './op'
 
 /** One edit that waits. */
@@ -107,6 +107,12 @@ export interface QueueOptions {
   readonly asksAside?: boolean | undefined
   /** An edit goes on under another id: folded into a later one, or made again on a newer copy. */
   readonly renamed?: ((from: string, to: string) => void) | undefined
+  /**
+   * For an edit whose values go together, a payment and what it paid for: why it is set aside,
+   * whole, where another screen changed one of them too, rather than the rest saved without it.
+   * Such an edit folds with no other. One that did fold has `times`.
+   */
+  readonly together?: ((edit: Waiting) => string | undefined) | undefined
   /** Edits the site made by itself from this source are worked out again, never asked about. */
   readonly isAuto?: ((source: string) => boolean) | undefined
   readonly newId?: (() => string) | undefined
@@ -188,6 +194,9 @@ export function createQueue(options: QueueOptions): Queue {
   const shownOn = (body: Body, rest: readonly Waiting[]) =>
     rest.reduce((shown, w) => patched(shown, w.op), body)
 
+  /** Why an edit goes whole or not at all; undefined where its values are each their own. */
+  const whole = (w: Waiting) => (isOwn(w) ? undefined : options.together?.(w))
+
   /** An edit as one made on `kept`, what is to be asked noted; null where that copy has it all. */
   function onto(w: Waiting, kept: Kept, asked: Asked[]): Waiting | null {
     const met = meet(w, kept, rules)
@@ -201,10 +210,23 @@ export function createQueue(options: QueueOptions): Queue {
   }
 
   /** Every edit behind one that was answered, made on the copy it left. */
-  function follow(rest: readonly Waiting[], kept: Kept, asked: Asked[]): Waiting[] {
+  function follow(
+    edits: readonly Waiting[],
+    kept: Kept,
+    asked: Asked[],
+    declined: Waiting[]
+  ): Waiting[] {
     let { body } = kept
+    let rest = edits
     const out: Waiting[] = []
-    for (const w of rest) {
+    for (let w = rest[0]; w !== undefined; w = rest[0]) {
+      rest = rest.slice(1)
+      const why = w.sent ? undefined : whole(w)
+      if (why !== undefined && overlaps(w, body, rules)) {
+        declined.push({ ...w, aside: { why } })
+        rest = past(rest, w)
+        continue
+      }
       // Gone out already, it keeps its id: the keeper knows whether it landed.
       const next = w.sent ? w : onto(w, { ...kept, body }, asked)
       if (next === null) continue
@@ -217,12 +239,12 @@ export function createQueue(options: QueueOptions): Queue {
   /** One edit is the player's now; those behind it go on without what it changed. */
   function setAside(w: Waiting, rest: readonly Waiting[], why: string): void {
     const { refused: _, ...one } = w
-    write(
-      w.op.unitId,
-      rest.flatMap(each => (each.sent ? each : (without(each, w, rules) ?? []))),
-      [{ ...one, aside: { why } }]
-    )
+    write(w.op.unitId, past(rest, w), [{ ...one, aside: { why } }])
   }
+
+  /** The edits behind one that is not to be, as if it had never been. */
+  const past = (rest: readonly Waiting[], gone: Waiting) =>
+    rest.flatMap(each => (each.sent ? each : (without(each, gone, rules) ?? [])))
 
   async function run(unitId: string): Promise<void> {
     for (let merges = 0; ; ) {
@@ -272,8 +294,11 @@ export function createQueue(options: QueueOptions): Queue {
         continue
       }
       const asked: Asked[] = []
-      const left = follow(answer.is === 'applied' ? rest : [unsent(now[0]), ...rest], unit, asked)
-      write(unitId, left, options.asksAside ? asked.map(each => each.edit) : [])
+      const declined: Waiting[] = []
+      const edits = answer.is === 'applied' ? rest : [unsent(now[0]), ...rest]
+      const left = follow(edits, unit, asked, declined)
+      const questions = options.asksAside ? asked.map(each => each.edit) : []
+      write(unitId, left, [...declined, ...questions])
       settled(unitId, unit, shownOn(unit.body, left))
       if (asked.length > 0) options.ask?.(asked.map(each => each.ask))
       if (answer.is === 'applied') merges = 0
@@ -309,6 +334,20 @@ export function createQueue(options: QueueOptions): Queue {
     return { ...rest, was, op: isOwn(b) ? { ...op, source: a.op.source } : op, times }
   }
 
+  /** Whether an edit joins the one before it, rather than waiting behind it as its own. */
+  function foldsInto(last: Waiting, op: OpInput, was: Body): boolean {
+    if (isOwn(last) !== isOwn({ op })) return false
+    if ([last, { op, was, made: 0 }].some(each => whole(each) !== undefined)) return false
+    // Made on a copy without the one before it: a list or a record of its would be lost whole.
+    const left = patched(last.was, last.op)
+    return fieldsOf(last.op).every(
+      field =>
+        !(field in was) ||
+        sameValue(was[field], left[field]) ||
+        ![was[field], left[field]].some(value => typeof value === 'object' && value !== null)
+    )
+  }
+
   return {
     waiting,
     flush,
@@ -336,12 +375,7 @@ export function createQueue(options: QueueOptions): Queue {
       const last = own.at(-1)
       // The player's edit and the site's own stay apart, as only the first is theirs to undo; but
       // one that was refused goes nowhere until what follows is in it.
-      if (
-        last &&
-        !last.sent &&
-        !sent &&
-        (last.refused !== undefined || isOwn(last) === isOwn({ op }))
-      ) {
+      if (last && !last.sent && !sent && (last.refused !== undefined || foldsInto(last, op, was))) {
         write(op.unitId, [...own.slice(0, -1), folded(last, { op, was })])
         options.renamed?.(last.op.id, op.id)
         return

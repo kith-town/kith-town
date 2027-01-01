@@ -29,6 +29,27 @@ export function clashesOf(base: unknown, mine: unknown, theirs: unknown): Clash[
   return clashes
 }
 
+/**
+ * Whether both sides moved one value, be it to the same one: two payments of one coin leave the same
+ * purse, and only one is paid. So is a thing one side changed and the other took away.
+ */
+export function bothMoved(base: unknown, mine: unknown, theirs: unknown, isWhole = true): boolean {
+  if (sameValue(base, mine) || sameValue(base, theirs)) return false
+  const [b, m, t] = [base, mine, theirs].map(x => partsOf(x, isWhole))
+  if (!m || !t || (base !== undefined && !b)) return true
+  const keys = [...m.keys()].concat([...(b?.keys() ?? [])])
+  return keys.some(
+    key =>
+      !(isWhole && key === 'updatedAt') && bothMoved(b?.get(key), m.get(key), t.get(key), false)
+  )
+}
+
+/** What `merge3` merges one by one in a value, by name; undefined for a single value. */
+function partsOf(x: unknown, isWhole: boolean): Map<string, unknown> | undefined {
+  if (isEntries(x)) return new Map(x.map(e => [keyOf(e) as string, e]))
+  return isFields(x) && (isWhole || !isTagged(x)) ? new Map(Object.entries(x)) : undefined
+}
+
 type Fields = Record<string, unknown>
 
 const isFields = (x: unknown): x is Fields =>

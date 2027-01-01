@@ -64,6 +64,7 @@ A site that saves over a socket gives `createQueue` its own `store` (where the w
 - `send` answers `declined` for an edit that can never go in, whatever is added to it. That edit alone is set aside with why, and the ones after it carry on. `queue.aside()` lists those, and `madeAgain` is what one of them would change on the copy as it is now.
 - `asksAside` keeps each question in the same place, as the player's value in an edit set aside. Their next edit of that value answers it.
 - `align` is for a game that names things by their place: with two lasers, the second is `laser#2` until the first comes off. It gives the three copies names that stay put, for the merge and for the questions' paths, and the way back.
+- `together` is for an edit whose values belong together, as a payment and what it paid for: where one of them was changed elsewhere, the whole edit is set aside rather than half of it saved.
 - `renamed` says when an edit goes on under another id, for a page that knows its edits by id.
 
 On the server, `applyBatch` takes a group of edits whole or not at all, and `entityLog` turns the stored ones into rows, one for each field. `takenBack` is a change undone on the copy as it is now: what was changed since stays.
