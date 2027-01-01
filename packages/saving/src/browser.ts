@@ -19,3 +19,5 @@ export type {
   Waiting
 } from './queue'
 export { createQueue } from './queue'
+export type { GmCopy, GmCopyOptions, GmCopyState, GmCopyStatus } from './gm-copy'
+export { createGmCopy, readGmEdits } from './gm-copy'

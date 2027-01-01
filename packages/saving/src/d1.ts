@@ -7,14 +7,19 @@
  *   - `POST { ops }` applies a batch, all or none, and answers `{ items }`, each as it now stands.
  *     An op made on an older copy is answered 412 with the newer one, for its page to merge.
  *   - `DELETE <id>/`: gone, for every device.
+ *   - `GET <id>/gm-edits/` answers `{ edits }`: what the GM of its campaign changed on it.
+ *
+ * `handleGmEdit` is that GM's own door to one item, at whatever address the site gives it.
  *
  * A row's `updated_at` names the copy: it is the body's own `updatedAt`, and every writer, a bot
  * or a page from before this included, gives a later one and writes only over the copy it read.
  * Each op goes into `saved_ops` in the same transaction as the body it leaves.
  */
 import { applyBatch, type BatchResult } from './batch'
-import { type Body, createApplyOp, type Op, type OpInput, patched, type Unit } from './op'
-import { FOR_ACCOUNT, SAVED } from './wire'
+import { entityLog, type LogRow } from './history'
+import { valueAt, withValueAt } from './merge'
+import { type Body, createApplyOp, fieldsOf, type Op, type OpInput, patched, type Unit } from './op'
+import { FOR_ACCOUNT, GM_EDIT, GM_EDITS, SAVED } from './wire'
 
 /** One D1 statement, and the slice of a binding this uses. */
 export interface D1Statement {
@@ -109,7 +114,10 @@ export interface D1List<Me extends { readonly accountId: string }> {
 const ID = /^[a-z0-9-]{4,40}$/
 /** Edits one request may hold. */
 const MOST_OPS = 50
-/** Characters of log kept for one item: its newest ops, whatever they weigh, and older ones up to this. */
+/**
+ * Characters of log kept for one item: its newest ops, whatever they weigh, and older ones up to
+ * this. A GM's count apart, so a player's many marks don't push them out.
+ */
 const LOG_SIZE = 1_000_000
 /** How often a batch is tried again when another save lands between its read and its write. */
 const TRIES = 3
@@ -164,11 +172,115 @@ export async function handleSavedList<Me extends { readonly accountId: string }>
   const meant = request.headers.get(FOR_ACCOUNT)
   if (meant !== null && meant !== me.accountId)
     return refusal('Another account is signed in', SAVED.another)
-  const id = path.slice(base.length + 1)
+  const [id = '', log, ...more] = path.slice(base.length + 1).split('/')
+  if (log !== undefined)
+    return log === GM_EDITS && more.length === 0 && ID.test(id) && request.method === 'GET'
+      ? json({ edits: await gmEdits(db, list.table, me.accountId, id) })
+      : null
   if (id === '' && request.method === 'GET') return listed(db, list.table, me.accountId)
   if (id === '' && request.method === 'POST') return saveOps(request, db, me, list, now)
   if (ID.test(id) && request.method === 'DELETE') return deleteOne(db, me, list, id, now)
   return null
+}
+
+/** A GM at one of a player's items. The site has checked that they run the campaign it plays in. */
+export interface GmEdit<Me extends { readonly accountId: string }> {
+  /** The GM's account: each edit is theirs in the log. */
+  readonly gm: string
+  /** Whose item it is. */
+  readonly player: Me
+  readonly id: string
+  /**
+   * What is the player's alone, as a name in a field that holds an object: left out of every
+   * answer, and kept as it is by every edit.
+   */
+  readonly hidden?: readonly (readonly [field: string, name: string])[] | undefined
+  /** Fields a GM sees and may not change. */
+  readonly locked?: readonly string[] | undefined
+}
+
+/**
+ * A GM's edits of a player's item, saved to the player's account as the player's own are and under
+ * the same rules. `GET` answers `{ item, edits }`, `POST { ops }` as the list does, with the
+ * item's GM edits beside it. `null` for another method.
+ */
+export async function handleGmEdit<Me extends { readonly accountId: string }>(
+  request: Request,
+  db: D1Like,
+  list: D1List<Me>,
+  edit: GmEdit<Me>,
+  now: number = Date.now()
+): Promise<Response | null> {
+  named(list.table)
+  const { player, id } = edit
+  if (request.method === 'POST') return saveOps(request, db, player, list, now, edit)
+  if (request.method !== 'GET') return null
+  const [row] = await rowsOf(db, list.table, player.accountId, [id])
+  if (!row) return refusal(`No such ${list.one}`, 404)
+  if (row.deleted_at !== null) return refusal('Deleted', SAVED.gone)
+  return json({
+    item: shownTo(edit, bodyOf(row)),
+    edits: await gmEdits(db, list.table, player.accountId, id, edit)
+  })
+}
+
+type Hides = Pick<GmEdit<never>, 'hidden' | 'locked'>
+
+/** A body, or some fields of one, as a GM is shown it. */
+const shownTo = ({ hidden = [] }: Hides, body: Body): Body =>
+  hidden.reduce((shown, path) => withValueAt(shown, path, undefined), body)
+
+/** A GM's op as it is saved, with what they were not shown as `body` has it; or why it can't be. */
+function asGmEdit(
+  { hidden = [], locked = [] }: Hides,
+  op: OpInput,
+  body: Body,
+  now: number
+): OpInput | string {
+  const field = fieldsOf(op).find(each => locked.includes(each))
+  if (field !== undefined) return `A GM can’t change "${field}"`
+  let { patch } = op
+  for (const path of hidden) {
+    const [top] = path
+    if (op.unset?.includes(top) || (top in patch && !isBody(patch[top])))
+      return `A GM can’t change "${top}"`
+    if (top in patch) patch = withValueAt(patch, path, valueAt(body, path))
+  }
+  return { ...op, at: now, source: GM_EDIT, patch }
+}
+
+/** The newest GM edits of an item that its log reads: a page's worth. */
+const MOST_EDITS = 50
+
+async function gmEdits(
+  db: D1Like,
+  table: string,
+  accountId: string,
+  id: string,
+  hides: Hides = {}
+): Promise<LogRow[]> {
+  const { results } = await db
+    .prepare(
+      `select id, unit_id as unitId, seq, base_seq as baseSeq, author, at, kind, source, patch,
+         unset, before from saved_ops
+       where account_id = ? and list = ? and unit_id = ? and source = ? and author <> account_id
+       order by seq desc limit ${MOST_EDITS}`
+    )
+    .bind(accountId, table, id, GM_EDIT)
+    .all<
+      Omit<Op, 'patch' | 'unset' | 'before' | 'state'> &
+        Record<'patch' | 'before', string> & { unset: string | null }
+    >()
+  const ops = results.map(
+    ({ unset, ...row }): Op => ({
+      ...row,
+      state: 'applied',
+      patch: shownTo(hides, JSON.parse(row.patch) as Body),
+      before: shownTo(hides, JSON.parse(row.before) as Body),
+      ...(unset === null ? {} : { unset: JSON.parse(unset) as string[] })
+    })
+  )
+  return entityLog(ops)
 }
 
 async function listed(db: D1Like, table: string, accountId: string): Promise<Response> {
@@ -229,9 +341,20 @@ async function saveOps<Me extends { readonly accountId: string }>(
   db: D1Like,
   me: Me,
   list: D1List<Me>,
-  now: number
+  now: number,
+  edit?: GmEdit<Me>
 ): Promise<Response> {
   const { table, one } = list
+  const answer = async (items: Body[], status = 200) =>
+    edit
+      ? json(
+          {
+            items: items.map(item => shownTo(edit, item)),
+            edits: await gmEdits(db, table, me.accountId, edit.id, edit)
+          },
+          status
+        )
+      : json({ items }, status)
   const text = await request.text()
   // An op holds no more than the whole item, and the values it takes the place of are not sent.
   if (sizeOf(text) > list.maxBytes * 2)
@@ -244,12 +367,22 @@ async function saveOps<Me extends { readonly accountId: string }>(
   }
   const ops = Array.isArray(raw) && raw.length <= MOST_OPS ? raw.map(readOp) : []
   if (ops.length === 0 || ops.includes(null)) return refusal('Not an edit', 400)
-  const sent = ops as OpInput[]
+  let sent = ops as OpInput[]
+  if (edit && sent.some(op => op.unitId !== edit.id)) return refusal('Not an edit', 400)
   const ids = [...new Set(sent.map(op => op.unitId))]
 
   for (let tries = 1; ; tries++) {
     const rows = await rowsOf(db, table, me.accountId, ids)
     if (rows.some(row => row.deleted_at !== null)) return refusal('Deleted', SAVED.gone)
+    if (edit) {
+      const [row] = rows
+      // A GM starts nobody a new one.
+      if (!row) return refusal(`No such ${one}`, 404)
+      const mine = (ops as OpInput[]).map(op => asGmEdit(edit, op, bodyOf(row), now))
+      const no = mine.find(each => typeof each === 'string')
+      if (no !== undefined) return refusal(no, 400)
+      sent = mine as OpInput[]
+    }
     const seen = await seenOps(db, me.accountId, table, sent)
     const drafts = new Map<string, Draft>()
     for (const id of ids) {
@@ -262,14 +395,14 @@ async function saveOps<Me extends { readonly accountId: string }>(
         ops: []
       })
     }
-    const result = tried(list, me.accountId, sent, drafts, seen, now)
+    const result = tried(list, edit?.gm ?? me.accountId, sent, drafts, seen, now)
     if (!result.ok) {
       if (result.reason === 'invalid') return refusal(result.message, 400)
       const op = sent.find(each => each.id === result.opId) as OpInput
       const row = drafts.get(op.unitId)?.row
       // Made on a copy the account does not have at all: the page sends the whole item.
       if (!row) return refusal(`No such ${one}`, 404)
-      return json({ items: [bodyOf(row)] }, SAVED.conflict)
+      return answer([bodyOf(row)], SAVED.conflict)
     }
     const changed = [...drafts.values()].filter(draft => draft.ops.length > 0)
     for (const draft of changed) {
@@ -302,7 +435,7 @@ async function saveOps<Me extends { readonly accountId: string }>(
       }
     for (const { row, unit } of changed)
       await afterwards(list.saved?.(me, row?.body, JSON.stringify(unit.body)))
-    return json({ items: [...drafts.values()].map(draft => draft.unit.body) })
+    return answer([...drafts.values()].map(draft => draft.unit.body))
   }
 }
 
@@ -442,7 +575,8 @@ function writes(db: D1Like, table: string, accountId: string, draft: Draft): D1S
       .prepare(
         `delete from saved_ops where account_id = ?1 and id in (
            select id from (
-             select id, sum(length(patch) + length(before)) over (order by seq desc rows
+             select id, sum(length(patch) + length(before)) over (
+               partition by author = account_id order by seq desc rows
                between unbounded preceding and 1 preceding) as newer
              from saved_ops where account_id = ?1 and list = ?2 and unit_id = ?3)
            where newer > ${LOG_SIZE})`

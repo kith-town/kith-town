@@ -28,3 +28,4 @@ export {
   patched,
   sameValue
 } from './op'
+export { GM_EDIT } from './wire'

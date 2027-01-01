@@ -159,6 +159,24 @@ export function diffBodies(before: Body, after: Body): { patch: Body; unset: str
   return { patch, unset }
 }
 
+/** A page's edit as an op: what took `was` to `now`. The keeper stamps each copy itself. */
+export function opOf(
+  was: Body,
+  now: Body,
+  made: Pick<OpInput, 'unitId' | 'baseSeq' | 'at' | 'source'>
+): OpInput {
+  const { patch, unset } = diffBodies(was, now)
+  Reflect.deleteProperty(patch, 'updatedAt')
+  const gone = unset.filter(field => field !== 'updatedAt')
+  return {
+    id: crypto.randomUUID(),
+    ...made,
+    kind: 'manual',
+    patch,
+    ...(gone.length ? { unset: gone } : {})
+  }
+}
+
 /** Whether an op changes nothing a reader would see. */
 export const isEmptyOp = (op: Pick<OpInput, 'patch' | 'unset'>): boolean =>
   fieldsOf(op).every(isBookkeeping)
