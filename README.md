@@ -32,6 +32,7 @@ npm has two packages, on one version: `kithtown` and `create-kithtown`. The othe
 | [`@kithtown/rules`](packages/rules) | The private rules text: extract it, find a rule with its page, and check a site's data against it |
 | [`@kithtown/gates`](packages/gates) | The check runner: one registry for `check`, pre-push and CI, scan floors, rule sets, and the kit's hygiene gates |
 | [`@kithtown/api`](packages/api) | `/api/info.json` and the compat contract, the dataset API files, llms.txt |
+| [`@kithtown/saving`](packages/saving) | One way to save: each edit kept, sent once and merged with other devices’, in a browser and in D1 |
 | [`@kithtown/worker`](packages/worker) | The server half of a site: Discord sign-in, D1 helpers and a test harness, backups and share links, live tables, error reporting |
 | [`@kithtown/astro`](packages/astro) | The Astro integration: `/api/info.json`, llms.txt and dataset files, link previews, the sitemap, redirects, build refusals and page heads |
 | [`@kithtown/client`](packages/client) | Kith's `/v1` API for other products: its OpenAPI file, the type of every answer, and a typed client |

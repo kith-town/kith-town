@@ -208,6 +208,24 @@
         "default": "./dist/rules/pdf.js"
       }
     },
+    "./saving": {
+      "import": {
+        "types": "./dist/saving/index.d.ts",
+        "default": "./dist/saving/index.js"
+      }
+    },
+    "./saving/browser": {
+      "import": {
+        "types": "./dist/saving/browser.d.ts",
+        "default": "./dist/saving/browser.js"
+      }
+    },
+    "./saving/d1": {
+      "import": {
+        "types": "./dist/saving/d1.d.ts",
+        "default": "./dist/saving/d1.js"
+      }
+    },
     "./ui/account-menu": {
       "import": {
         "types": "./dist/ui/account-menu.d.ts",
@@ -971,6 +989,7 @@
     "@kithtown/core": "workspace:*",
     "@kithtown/gates": "workspace:*",
     "@kithtown/rules": "workspace:*",
+    "@kithtown/saving": "workspace:*",
     "@kithtown/ui": "workspace:*",
     "@kithtown/worker": "workspace:*"
   }

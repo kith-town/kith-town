@@ -1,0 +1,47 @@
+{
+  "name": "@kithtown/saving",
+  "description": "One way to save: edits, the queue they wait in on a device, how two are merged, and the D1 routes that keep them",
+  "version": "5.5.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kith-town/kith-town.git",
+    "directory": "packages/saving"
+  },
+  "homepage": "https://dev.kith.town",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "README.md"
+  ],
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./browser": {
+      "import": {
+        "types": "./dist/browser.d.ts",
+        "default": "./dist/browser.js"
+      }
+    },
+    "./d1": {
+      "import": {
+        "types": "./dist/d1.d.ts",
+        "default": "./dist/d1.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup",
+    "test": "bun test",
+    "typecheck": "bun check --no-script -p ."
+  }
+}
