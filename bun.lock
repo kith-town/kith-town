@@ -151,7 +151,7 @@
     },
     "packages/create-kithtown": {
       "name": "create-kithtown",
-      "version": "8.0.0",
+      "version": "9.1.0",
       "bin": {
         "create-kithtown": "./dist/bin.js",
       },
@@ -165,7 +165,7 @@
     },
     "packages/kithtown": {
       "name": "kithtown",
-      "version": "8.0.0",
+      "version": "9.1.0",
       "bin": {
         "kithtown": "./bin/kithtown.js",
       },
@@ -219,6 +219,10 @@
       "optionalPeers": [
         "mupdf",
       ],
+    },
+    "packages/saving": {
+      "name": "@kithtown/saving",
+      "version": "5.5.0",
     },
     "packages/ui": {
       "name": "@kithtown/ui",
@@ -613,6 +617,8 @@
     "@kithtown/gates": ["@kithtown/gates@workspace:packages/gates"],
 
     "@kithtown/rules": ["@kithtown/rules@workspace:packages/rules"],
+
+    "@kithtown/saving": ["@kithtown/saving@workspace:packages/saving"],
 
     "@kithtown/ui": ["@kithtown/ui@workspace:packages/ui"],
 
