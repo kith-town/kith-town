@@ -1,5 +1,5 @@
 /** An edit met by a newer copy of its unit: what of it still goes, and what the player has to settle. */
-import { type Clash, clashesOf, merge3, valueAt, withValueAt } from './merge'
+import { bothMoved, type Clash, clashesOf, merge3, valueAt, withValueAt } from './merge'
 import {
   type Body,
   diffBodies,
@@ -79,6 +79,16 @@ export function meet(w: Waiting, kept: Kept, rules: MeetRules): Met {
     }
   })
   return { edit: isEmptyOp(edit.op) ? null : edit, asked }
+}
+
+/** Whether the keeper's copy has had a value changed that the edit changes, even to the same. */
+export function overlaps(
+  w: Waiting,
+  body: Body,
+  { align = asStored }: Pick<MeetRules, 'align'>
+): boolean {
+  const { base, mine, theirs } = align(w.was, patched(w.was, w.op), onlyFields(body, w))
+  return bothMoved(base, mine, theirs)
 }
 
 /**

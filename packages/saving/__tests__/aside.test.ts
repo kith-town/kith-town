@@ -286,3 +286,65 @@ it('merges an edit made before the page knew its copy’s number, and takes noth
   expect(account.body).toEqual({ ...ship, name: 'Tern', hull: 5 })
   expect(queue.aside()).toMatchObject([{ aside: { ask: { mine: 'Swift', theirs: 'Tern' } } }])
 })
+
+it('saves a payment whole or not at all', async () => {
+  queue = open({ together: ({ op }) => (op.kind === 'buy' ? 'Changed elsewhere.' : undefined) })
+  account = { ...account, body: { ...ship, coins: 5, sails: 1 } }
+  theirs({ coins: 4 })
+  const buy = { ...edit({ coins: 0, sails: 2 }), kind: 'buy' }
+  queue.add(edit({ name: 'Tern' }), { name: 'Gull' })
+  queue.add(buy, { coins: 5, sails: 1 })
+  // Made on top of it, and its own.
+  queue.add(edit({ hull: 8 }), { hull: 9 })
+  expect(queue.waiting()).toHaveLength(3)
+  await queue.flush('ship')
+  expect(account.body).toMatchObject({ coins: 4, sails: 1, name: 'Tern', hull: 8 })
+  expect(queue.aside()).toMatchObject([
+    { op: { patch: { coins: 0, sails: 2 } }, aside: { why: 'Changed elsewhere.' } }
+  ])
+  // Beside another's change, it goes.
+  theirs({ hull: 3 })
+  queue.add({ ...edit({ coins: 2, sails: 3 }, 100, 0), kind: 'buy' }, { coins: 4, sails: 1 })
+  await queue.flush('ship')
+  expect(account.body).toMatchObject({ coins: 2, sails: 3, hull: 3 })
+})
+
+it('keeps an edit made on a copy without the one that waits apart from it, and loses neither', async () => {
+  const crew = (...ids: string[]) => ids.map(id => ({ id }))
+  account = { ...account, body: { ...ship, crew: [] } }
+  queue.add(edit({ crew: crew('ana') }), { crew: [] })
+  // The page comes back: the keeper's copy is shown before the edit has gone up.
+  theirs({ crew: crew('bo') })
+  queue.add(edit({ crew: crew('bo', 'cy') }, 100, account.headSeq), { crew: crew('bo') })
+  expect(queue.waiting()).toHaveLength(2)
+  await queue.flush('ship')
+  expect((account.body.crew as { id: string }[]).map(({ id }) => id).sort()).toEqual([
+    'ana',
+    'bo',
+    'cy'
+  ])
+  expect(queue.aside()).toEqual([])
+})
+
+it('sets a payment aside where another was made of the same coins, or its thing is gone', async () => {
+  const start = { ...ship, coins: 5, sails: 1, crew: [{ id: 'ana', rank: 1 }] }
+  const buys = [
+    // One coin each: the purse reads the same after either.
+    [
+      { coins: 4, sails: 2 },
+      { coins: 4, flags: 1 }
+    ],
+    [{ coins: 4, crew: [{ id: 'ana', rank: 2 }] }, { crew: [] }]
+  ] as const
+  for (const [patch, other] of buys) {
+    queue = open({ together: () => 'Changed elsewhere.' })
+    account = { ...account, body: start }
+    const made = edit({ ...patch })
+    theirs({ ...other })
+    queue.add(made, Object.fromEntries(Object.keys(patch).map(key => [key, start[key as 'crew']])))
+    await queue.flush('ship')
+    expect(account.body).toEqual({ ...start, ...other })
+    expect(queue.aside().at(-1)?.op.patch).toEqual(patch)
+    for (const { op } of queue.aside()) queue.drop(op.id)
+  }
+})
