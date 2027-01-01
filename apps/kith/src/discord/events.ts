@@ -166,7 +166,7 @@ async function upsert(env: Env, target: ProjectionTarget, guildId: string): Prom
       return await modifyScheduledEvent(env, guildId, known, body)
     } catch (error) {
       // The session still wants an event, so make one rather than retrying
-      // into the DLQ.
+      // until the message is dropped.
       // Someone deleted it, or it lapsed out from under us, or its old start
       // time has passed and Discord has already marked it COMPLETED — which
       // cannot be moved, only replaced.

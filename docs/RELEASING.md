@@ -41,6 +41,9 @@ ship without asking (Jrvs, 22 Dec 2026).
    or tested a newer commit, or a usual page of staging's is broken in a browser on GitHub
    (`look.yml`). It waits for the run (up to 10 minutes), says `Live: <sha>` once the site does,
    and opens the live site's pages the same way. If Kith.town's fails, don't ship the game sites.
+   Each run then publishes a GitHub release of what went live, with its pull requests:
+   `kith-vYYYY.MM.DD` for Kith.town, `vYYYY.MM.DD` for the game sites. Nothing else makes one for
+   a site, so its newest release is what players have.
 7. **Look at the live sites** too, one changed page each: `bun scripts/look.ts <site> production /page/`. After a sign-in change, check
    that both Discord and Google sign-in reach their own pages, on every site. Only read: never
    change data on a live site to test it.

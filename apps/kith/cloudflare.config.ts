@@ -18,8 +18,6 @@ interface Target {
   /** The nightly database copies' bucket, where the site watches for a missing night. */
   readonly copies?: string
   readonly queue: string
-  /** Where messages go once the queue's retries are spent. */
-  readonly deadLetterQueue: string
   /** Any integer unique on the account; the game sites have their own. */
   readonly rateLimitNamespace: string
   readonly salvageunion: string
@@ -42,7 +40,6 @@ const PRODUCTION: Target = {
   bucket: 'kith-emdash-media',
   copies: 'db-copies',
   queue: 'kith-outbox',
-  deadLetterQueue: 'kith-outbox-dlq',
   rateLimitNamespace: '1003',
   salvageunion: 'su-srd',
   dualityTown: 'duality-town',
@@ -66,7 +63,6 @@ const STAGING: Target = {
   near: 'aws:us-east-1',
   bucket: 'kith-media-staging',
   queue: 'kith-outbox-staging',
-  deadLetterQueue: 'kith-outbox-staging-dlq',
   rateLimitNamespace: '2003',
   salvageunion: 'su-srd-staging',
   dualityTown: 'duality-town-staging',
@@ -153,7 +149,6 @@ export default defineConfig((ctx: ConfigContext) => {
         triggers.scheduled({ schedule: '* * * * *' }),
         triggers.queue({
           name: target.queue,
-          deadLetterQueue: target.deadLetterQueue,
           maxBatchSize: 10,
           maxBatchTimeout: 10,
           maxRetries: MAX_RETRIES,
