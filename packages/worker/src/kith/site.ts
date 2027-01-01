@@ -75,6 +75,11 @@ export interface CampaignSite {
   readonly nameMax: number
   /** A new campaign's id, as its address has it. Default a UUID. */
   newId?(): string
+  /**
+   * The request's `waitUntil`, where there is one: a change somebody here asked Kith for answers
+   * them once the campaign has it, and its channel, and whether it shows, are written after.
+   */
+  waitUntil?(work: Promise<unknown>): void
   /** A campaign's page. */
   url(siteCampaignId: string): string
 
@@ -225,8 +230,11 @@ export interface HeldCopy {
   readonly waiting: readonly CampaignPerson[]
 }
 
-export async function heldOf(sql: Sql, id: string): Promise<HeldCopy | null> {
-  const row = await rowOf(sql, id)
+export const heldOf = async (sql: Sql, id: string): Promise<HeldCopy | null> =>
+  heldIn(await rowOf(sql, id))
+
+/** The copy in a campaign's row, or null. */
+export function heldIn(row: KithRow | null): HeldCopy | null {
   if (row === null || row.link === null || row.copy === null) return null
   return {
     link: row.link,

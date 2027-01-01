@@ -19,9 +19,8 @@ export async function keepChannel(
 ): Promise<void> {
   if (channels === undefined) return
   try {
-    const row = await rowOf(sql, id)
+    const [row, was] = await Promise.all([rowOf(sql, id), channels.ofKith(id)])
     if (row === null || row.kith_campaign_id === null) return
-    const was = await channels.ofKith(id)
     if (channel === null) {
       if (was !== null) await channels.unbind(id, was)
       await sql.run(

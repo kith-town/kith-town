@@ -12,8 +12,11 @@ import {
   linkOnKith,
   personOnCopy
 } from '@kithtown/worker/kith'
-import { HAND_OFF_TIE_SQL, SIGN_IN_SQL } from '../src/d1'
+import { accountIdOfPerson } from '../src/auth'
+import { HAND_OFF_TIE_SQL, linkedDiscordSql, SIGN_IN_SQL } from '../src/d1'
 import { testDatabase } from '../src/d1/testing'
+import { accountsOfEach } from '../src/kith/accounts'
+import { kithNames, kithNamesHere } from '../src/kith/names'
 
 const HAND_OFF = { trusts: 'kith', centralNames: true }
 const people = () => testDatabase({ sql: [SIGN_IN_SQL, HAND_OFF_TIE_SQL] })
@@ -422,6 +425,68 @@ describe('whose account somebody Kith names is', () => {
     const who = rook({ discordId: '100000000000000001', username: 'rook' })
     expect(await accountsOfKith(sql, who, HAND_OFF)).toEqual([])
     expect(await accountsOfKith(sql, who, { ...HAND_OFF, claimWaiting: true })).toEqual(['ahead'])
+  })
+
+  it('finds several people in one read, as sign-in finds each', async () => {
+    for (const attached of [true, false]) {
+      const sql = testDatabase({
+        sql: [SIGN_IN_SQL, HAND_OFF_TIE_SQL, ...(attached ? [linkedDiscordSql()] : [])]
+      })
+      const add = (id: string, discord: string | null, central: string | null = null) =>
+        sql.run(
+          `insert into accounts (account_id, discord_id, central_id, created_at, updated_at)
+           values (?, ?, ?, 0, 0)`,
+          id,
+          discord,
+          central
+        )
+      await add('by-discord', '1')
+      await add('by-tie', null, 'kith:k1')
+      await add('both', '2', 'kith:k2')
+      await add('own', null)
+      await add('k3', '3')
+      await add('ahead', 'pending:rook')
+      await add('elsewhere', null, 'other:k1')
+      if (attached) {
+        await add('born-here', null, 'kith:k4')
+        await sql.run("update accounts set linked_discord_id = '1' where account_id = 'born-here'")
+      }
+      const naming = { ...HAND_OFF, claimWaiting: true }
+      const discords = [undefined, '1', '2', '3', '9']
+      const asked = discords.flatMap(discordId =>
+        [undefined, 'k1', 'k2', 'k3', 'k4', 'own', 'nobody'].flatMap(accountId =>
+          discords.flatMap(attachedDiscord =>
+            [undefined, 'rook'].map(username => ({
+              ...(discordId && { discordId }),
+              ...(accountId && { accountId }),
+              ...(attachedDiscord && { attachedDiscord }),
+              ...(username && { username })
+            }))
+          )
+        )
+      )
+      const one = async (who: (typeof asked)[number]) => {
+        const names = await kithNamesHere(sql, kithNames(who))
+        const found = []
+        for (const tried of names.length === 0 ? [] : [names, ...names])
+          found.push(
+            await accountIdOfPerson(sql, tried, naming, undefined, undefined, who.username)
+          )
+        return [...new Set(found.filter(id => id !== null))]
+      }
+      const each = await Promise.all(asked.map(one))
+      let reads = 0
+      const counted = {
+        ...sql,
+        all: (query: string, ...values: (string | number | null)[]) => {
+          reads++
+          return sql.all(query, ...values)
+        }
+      } as typeof sql
+      expect(await accountsOfEach(counted, asked, naming)).toEqual(each)
+      // Once more where the site has no column for an attached Discord.
+      expect(reads).toBe(attached ? 1 : 2)
+    }
   })
 
   it('knows whom Kith can name', async () => {

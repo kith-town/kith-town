@@ -46,6 +46,12 @@ export interface Env {
   SALVAGEUNION?: KithSiteBinding
   DUALITY_TOWN?: KithSiteBinding
 
+  /**
+   * This Worker's own default entrypoint, where `placement` holds (`src/gateway/near.ts`).
+   * Optional: unbound, `KithGateway` answers where it was asked.
+   */
+  SELF?: Fetcher
+
   // Vars
   ENVIRONMENT: 'development' | 'staging' | 'production'
   /**

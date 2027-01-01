@@ -1,12 +1,12 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { KITH_VIEWER_HEADER } from '../../../packages/client/src/index.ts'
 import { otherDoorRefusal } from '../src/api/doors.ts'
 import { VIEWER_HEADER, gatewayRefusal, gatewayFetch, siteOf } from '../src/gateway/index.ts'
-import { KithGateway } from '../src/index.ts'
+import worker, { KithGateway } from '../src/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { bothIds } from './rows.ts'
 
@@ -313,6 +313,77 @@ describe('who may come through', () => {
     })
     expect(wrong.status).toBe(401)
     expect((await relay('no-such-route', wren)).status).toBe(404)
+  })
+
+  it('answers the same when asked again beside the database, and nobody else there', async () => {
+    const seen: Request[] = []
+    const ctx = createExecutionContext()
+    const here = { ...gwEnv(), CONSOLE_SESSION_SECRET: 'secret' }
+    const withSelf = (self: (request: Request) => Response | Promise<Response>) =>
+      ({ ...here, SELF: { fetch: self } }) as unknown as typeof env
+    const site = withSelf(request => {
+      seen.push(request.clone() as Request)
+      return worker.fetch(request, here, ctx)
+    })
+    const ask = (on: typeof env, init: RequestInit = {}, path = '/v1/session') =>
+      KithGateway.prototype.fetch.call(
+        { env: on, ctx: { props: { site: 'salvageunion' }, waitUntil: () => {} } },
+        new Request(`https://kith${path}`, { headers: { [VIEWER_HEADER]: ROWAN }, ...init })
+      )
+    const plain = await call('/session', { viewer: ROWAN })
+    expect(await (await ask(site)).text()).toBe(await plain.text())
+    expect(new URL(seen[0]!.url).pathname).toBe('/api/near/v1/session')
+
+    // A write keeps its body, and a refusal its words.
+    const body = JSON.stringify({ name: '' })
+    const headers = { [VIEWER_HEADER]: ROWAN, 'content-type': 'application/json' }
+    const refused = await ask(site, { method: 'POST', headers, body }, '/v1/site-campaigns')
+    const direct = await call('/site-campaigns', { method: 'POST', viewer: ROWAN, body })
+    expect([refused.status, await refused.text()]).toEqual([direct.status, await direct.text()])
+    const wrote = seen[1]
+    expect(wrote?.url).toContain('/api/near/')
+
+    // One with no body still has none: a stop sign pressed by an older client.
+    const press = '/homes/no-such-home/stop'
+    const bare = await ask(site, { method: 'POST' }, `/v1${press}`)
+    const pressed = await call(press, { method: 'POST', viewer: ROWAN })
+    expect([bare.status, await bare.text()]).toEqual([pressed.status, await pressed.text()])
+    seen.splice(1)
+
+    // Changed in any part, late or made up, it is nobody's.
+    const sent = seen[0]!
+    const changed = (to: Record<string, string>, url = sent.url) =>
+      new Request(url, { headers: { ...Object.fromEntries(sent.headers), ...to } })
+    const [at, mac] = sent.headers.get('kith-near-mac')!.split('.')
+    for (const forged of [
+      changed({ [VIEWER_HEADER]: ADA }),
+      changed({ 'kith-near-site': 'duality-town' }),
+      changed({}, `${sent.url}?x=1`),
+      changed({ 'kith-near-mac': `${Number(at) + 1}.${mac}` }),
+      changed({ 'kith-near-mac': '' }),
+      new Request('https://kith.town/api/near/v1/session', { headers: { [VIEWER_HEADER]: ROWAN } })
+    ])
+      expect((await worker.fetch(forged, here, ctx)).status).toBe(404)
+    vi.useFakeTimers({ now: Date.now() + 61_000, toFake: ['Date'] })
+    expect((await worker.fetch(changed({}), here, ctx)).status).toBe(404)
+    vi.useRealTimers()
+
+    const swapped = new Request('https://kith/api/near/v1/site-campaigns', {
+      method: 'POST',
+      headers: wrote!.headers,
+      body: JSON.stringify({ name: 'Other' })
+    })
+    expect((await worker.fetch(swapped, here, ctx)).status).toBe(404)
+
+    // Not let in there, or asked of a version without it, it is answered where it was asked.
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const other = withSelf(request =>
+      worker.fetch(request, { ...gwEnv(), CONSOLE_SESSION_SECRET: 'another' }, ctx)
+    )
+    expect((await ask(other)).status).toBe(200)
+    expect((await ask(withSelf(() => new Response('{}', { status: 404 })))).status).toBe(200)
+    expect(said).toHaveBeenCalledTimes(2)
+    said.mockRestore()
   })
 
   it("is the Worker's KithGateway entrypoint", () => {

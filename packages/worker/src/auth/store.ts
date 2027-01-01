@@ -473,7 +473,7 @@ export interface CentralNaming {
 }
 
 /** The central site's name, or a throw: a site's sign-in would name people otherwise. */
-function centralOf(handOff: CentralNaming): string {
+export function centralOf(handOff: CentralNaming): string {
   if (!handOff.centralNames || !handOff.trusts)
     throw new Error('Needs handOff.centralNames and handOff.trusts: sign-in names people otherwise')
   return handOff.trusts

@@ -2,7 +2,14 @@
 import type { CampaignCopy, CampaignPerson } from '@kithtown/client'
 import { isDiscordId } from '../auth/auth-config'
 import type { CentralNaming } from '../auth/store'
-import { accountForPerson, accountIdOfPerson, refreshProfile } from '../auth/store'
+import {
+  ACCOUNT_SUBJECT,
+  accountForPerson,
+  centralOf,
+  refreshProfile,
+  TEST_SUBJECT,
+  waitingFor
+} from '../auth/store'
 import type { Sql } from '../d1/sql'
 import type { KithPersonInput } from './names'
 import { DISCORD_ID, kithNames, kithNamesHere } from './names'
@@ -49,15 +56,91 @@ export async function accountsOfKith(
   who: KithNamed | readonly string[],
   naming: SiteNaming
 ): Promise<string[]> {
-  const names = await kithNamesHere(sql, isNames(who) ? who : kithNames(who))
-  if (names.length === 0) return []
-  const username = isNames(who) ? undefined : usernameOf(who, naming)
-  const found = new Set<string>()
-  for (const tried of [names, ...names]) {
-    const id = await accountIdOfPerson(sql, tried, naming, undefined, undefined, username)
-    if (id !== null) found.add(id)
-  }
-  return [...found]
+  const [found] = await accountsOfEach(sql, [who], naming)
+  return found ?? []
+}
+
+/** An account as {@link accountsOfEach} looks for one. */
+interface Found {
+  readonly account_id: string
+  readonly discord_id: string | null
+  readonly central_id: string | null
+  readonly linked_discord_id?: string | null
+}
+
+/**
+ * {@link accountsOfKith} for several people, in the order given and in one read however many they
+ * are: a database far from its Worker answers each read only after the trip there and back.
+ * It picks as `accountIdOfPerson` does (`kithtown/worker/auth`).
+ */
+export async function accountsOfEach(
+  sql: Sql,
+  people: readonly (KithNamed | readonly string[])[],
+  naming: SiteNaming
+): Promise<string[][]> {
+  const asked = people.map(who => ({
+    names: isNames(who) ? who : kithNames(who),
+    username: isNames(who) ? undefined : usernameOf(who, naming)
+  }))
+  const named = new Set(asked.flatMap(({ names }) => names))
+  if (named.size === 0) return people.map(() => [])
+  const central = centralOf(naming)
+  const discords: string[] = []
+  const ids: string[] = []
+  for (const name of named)
+    if (name.startsWith(ACCOUNT_SUBJECT)) ids.push(name.slice(ACCOUNT_SUBJECT.length))
+    else if (name !== '' && !name.startsWith(TEST_SUBJECT)) discords.push(name)
+  const ahead = asked.flatMap(({ username }) =>
+    username === undefined ? [] : waitingFor(username)
+  )
+
+  const rows = (attached: boolean): Promise<Found[]> =>
+    sql.all<Found>(
+      `select account_id, discord_id, central_id${attached ? ', linked_discord_id' : ''} from accounts
+       where discord_id in (select value from json_each(?1))
+         or account_id in (select value from json_each(?2))
+         or central_id in (select value from json_each(?3))
+         ${attached ? 'or linked_discord_id in (select value from json_each(?4))' : ''}`,
+      JSON.stringify([...discords, ...ahead]),
+      JSON.stringify(ids),
+      JSON.stringify(ids.map(id => `${central}:${id}`)),
+      ...(attached ? [JSON.stringify(discords)] : [])
+    )
+  const found = await rows(true).catch((error: unknown) => {
+    // A site without the column has nobody's Discord attached.
+    if (/no such column/i.test(String(error))) return rows(false)
+    throw error
+  })
+
+  const by = (of: (row: Found) => string | null | undefined) =>
+    new Map(found.flatMap(row => (of(row) ? [[of(row), row.account_id] as const] : [])))
+  const byDiscord = by(row => row.discord_id)
+  const byAttached = by(row => row.linked_discord_id)
+  const byTie = by(row => row.central_id)
+  // This site's own account under an id Kith gave another: never whom Kith means (`kithNamesHere`).
+  const own = new Set(
+    found
+      .filter(row => row.discord_id === null && row.central_id === null)
+      .map(row => row.account_id)
+  )
+  return asked.map(({ names, username }) => {
+    const signsIn = (name: string): string | undefined => {
+      if (!name.startsWith(ACCOUNT_SUBJECT))
+        return (
+          byAttached.get(name) ??
+          byDiscord.get(name) ??
+          (username === undefined ? undefined : byDiscord.get(waitingFor(username)))
+        )
+      const id = name.slice(ACCOUNT_SUBJECT.length)
+      return own.has(id) ? undefined : byTie.get(`${central}:${id}`)
+    }
+    const ties = names.filter(name => name.startsWith(ACCOUNT_SUBJECT))
+    const others = names.filter(name => !name.startsWith(ACCOUNT_SUBJECT))
+    // Where their sign-in lands is by a tie first, then whatever else they have, as named.
+    const first = [...ties, ...others].map(signsIn).find(id => id !== undefined)
+    const all = [first, ...names.map(signsIn)].filter(id => id !== undefined)
+    return [...new Set(all)]
+  })
 }
 
 /**
@@ -101,13 +184,11 @@ export async function personOnCopy(
   accountId: string,
   naming: SiteNaming
 ): Promise<string | null> {
-  for (const player of copy.players)
-    if (
-      player.person === accountId ||
-      (await accountsOfKith(sql, player, naming)).includes(accountId)
-    )
-      return player.person
-  return null
+  const accounts = await accountsOfEach(sql, copy.players, naming)
+  const theirs = copy.players.find(
+    (player, n) => player.person === accountId || accounts[n]?.includes(accountId)
+  )
+  return theirs?.person ?? null
 }
 
 /**
