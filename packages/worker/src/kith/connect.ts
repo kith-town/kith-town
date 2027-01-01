@@ -313,9 +313,10 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     link: parts.link,
 
     async invited(code, me) {
-      const { id } = await ofInvite(code)
-      const campaign = id === null ? null : await site.read(id)
-      if (campaign === null) throw no('badInvite')
+      const { id } = await codeOf(code)
+      const [campaign, away] =
+        id === null ? [null, false] : await Promise.all([site.read(id), parts.isAway(id)])
+      if (campaign === null || away) throw no('badInvite')
       const gm = campaign.gm === null ? null : (await namedAccount(site, campaign.gm)).name
       return {
         name: campaign.name,
@@ -325,20 +326,27 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     },
     async join(me, raw) {
       const code = raw.trim()
-      const { id, own } = await ofInvite(code)
+      const { id, own } = await codeOf(code)
       if (id === null) throw no('badInvite')
       const here = async () => isIn(await site.read(id), me)
-      const [link, campaign] = await Promise.all([parts.linkOf(id), site.read(id)])
+      const [away, link, campaign] = await Promise.all([
+        parts.isAway(id),
+        parts.linkOf(id),
+        site.read(id)
+      ])
+      if (away) throw no('badInvite')
       const already = isIn(campaign, me)
       if (already && (link !== null || campaign?.gm === me.accountId)) return { id, joined: false }
       const work = async () => {
         // The site's own code is not one Kith knows: it takes the site's word for it.
         const join = { change: 'join', ...(own ? {} : { invite: code }) } as const
-        if ((await ask(me, id, () => join)) === 'alone') {
+        if (link === null || (await ask(me, id, () => join)) === 'alone') {
           if (site.invites === undefined) throw no('badInvite')
-          await site.invites.seat(id, me)
-          // A removal here no longer stands.
-          await noteOff(id, me.accountId, 'back')
+          await site.invites.seat(id, me, own ? code : null)
+          // A removal here no longer stands: after the answer, where the site can.
+          const back = noteOff(id, me.accountId, 'back')
+          if (site.waitUntil) site.waitUntil(back)
+          else await back
           return { id, joined: !already }
         }
         // In it there all along, but not here (a new account, say): the copy is the one held already.
@@ -462,7 +470,8 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
       // Kith may have been away when it was asked for: asked again as its GM looks.
       if (gm && (row === null || (row.kith_campaign_id ?? row.asked_id) === null)) {
         if (!(await site.stillNaming?.(id)))
-          await later(parts.link(id, waitUntil === undefined ? { retry: null } : {}))
+          // Once: its page asks again as long as it is open.
+          await later(parts.link(id, { retry: null }))
         if (waitUntil === undefined) row = await rowOf(sql, id)
       }
       const campaignId = row?.kith_campaign_id ?? null
@@ -538,11 +547,9 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     check: parts.check
   }
 
-  /** The campaign a code is to, unless it is hidden, and whether the code is the site's `own`. */
-  async function ofInvite(code: string): Promise<{ id: string | null; own: boolean }> {
+  /** The campaign a code is to, hidden or not, and whether the code is the site's `own`. */
+  async function codeOf(code: string): Promise<{ id: string | null; own: boolean }> {
     const [ours, theirs] = await Promise.all([site.invites?.of(code), parts.ofInvite(code)])
-    // Kith's are never of one that is hidden.
-    const id = ours == null ? theirs : (await parts.isAway(ours)) ? null : ours
-    return { id, own: ours != null }
+    return { id: ours ?? theirs, own: ours != null }
   }
 }

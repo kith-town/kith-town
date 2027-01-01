@@ -288,6 +288,7 @@ describe('a site’s campaigns over HTTP', () => {
 
 describe('a site’s campaigns', () => {
   test('one Kith doesn’t keep is the site’s own, its invites too', async () => {
+    const followed: (string | null)[] = []
     const invites = new Map([['mine1', 'row-g1']])
     const { own, campaigns, add, kith, sql } = await pages({
       kith: undefined,
@@ -299,7 +300,8 @@ describe('a site’s campaigns', () => {
           invites.set('mine2', id)
           return 'mine2'
         },
-        async seat(id, { accountId }) {
+        async seat(id, { accountId }, code) {
+          followed.push(code)
           await sql.run('insert into seats values (?, ?) on conflict do nothing', id, accountId)
         }
       }
@@ -307,6 +309,7 @@ describe('a site’s campaigns', () => {
     const id = await add('g1')
     expect(await campaigns.invite(gia, id)).toBe('mine1')
     expect(await campaigns.join(pat, 'mine1')).toEqual({ id, joined: true })
+    expect(followed).toEqual(['mine1'])
     expect(await campaigns.newInvite(gia, id)).toBe('mine2')
     await expect(campaigns.join(oz, 'mine1')).rejects.toMatchObject({ code: 'badInvite' })
     await campaigns.rename(gia, id, 'Iron Coast')

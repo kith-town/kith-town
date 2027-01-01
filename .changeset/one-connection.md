@@ -6,7 +6,7 @@ One Kith.town connection for every game site, and nothing in the kit that no sit
 
 **A site's campaigns go through `kithCampaigns(site)`** (`kithtown/kith/worker`), which now does all of it: joining, leaving, renaming, invites, taking a player off, deleting, a campaign's Kith.town side, safety tools and wiki, and an account that goes. It takes whoever asks as `{ accountId, discordId, name }` (sign-in's identity) and throws one error, `CampaignRefusal`, with words for the reader that a site may replace (`CampaignSite.words`). `answerCampaigns` answers the same over HTTP, and `kithEntrypoint` is the class a site's `KithSite` extends. `stopsInD1` keeps the stop sign on a site with no live rooms, over the new `KITH_STOPS_SQL` table.
 
-A `CampaignSite` needs four more functions, `rename`, `unseat` and `end` for a campaign Kith.town doesn't keep, and `stops`. New and optional: `runner`, `words`, `unnamed`, `invites`, `stillNaming`, `waitUntil`.
+A `CampaignSite` needs four more functions, `rename`, `unseat` and `end` for a campaign Kith.town doesn't keep, and `stops`. New and optional: `runner`, `words`, `unnamed`, `invites` (whose `seat` is told the site's own code they followed, or null for Kith.town's), `stillNaming`, `waitUntil`.
 
 | Gone | Instead |
 | --- | --- |
