@@ -134,6 +134,14 @@ export async function settleCopy(
       return done !== null
     }
     if (after !== undefined) {
+      // Who waits for an account shows with who is in it: whoever asked for this may have changed it.
+      if (JSON.stringify(waiting) !== JSON.stringify(held.waiting))
+        await site.sql.run(
+          'update kith_campaigns set waiting = ? where id = ? and number = ? and link is not null',
+          JSON.stringify(waiting),
+          id,
+          number
+        )
       const rest = async () => {
         if (!(await finish())) await settleCopy(site, id, now)
       }

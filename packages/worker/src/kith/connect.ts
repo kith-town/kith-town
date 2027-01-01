@@ -313,7 +313,7 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     link: parts.link,
 
     async invited(code, me) {
-      const id = await ofInvite(code)
+      const { id } = await ofInvite(code)
       const campaign = id === null ? null : await site.read(id)
       if (campaign === null) throw no('badInvite')
       const gm = campaign.gm === null ? null : (await namedAccount(site, campaign.gm)).name
@@ -325,9 +325,8 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     },
     async join(me, raw) {
       const code = raw.trim()
-      const id = await ofInvite(code)
+      const { id, own } = await ofInvite(code)
       if (id === null) throw no('badInvite')
-      const own = (await site.invites?.of(code)) === id
       const here = async () => isIn(await site.read(id), me)
       const [link, campaign] = await Promise.all([parts.linkOf(id), site.read(id)])
       const already = isIn(campaign, me)
@@ -435,7 +434,9 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
       return finished(work())
     },
     async end(me, id) {
-      await runs(me, id)
+      const { gm } = await inIt(me, id)
+      // Its players are told nothing of a hidden one.
+      if (gm !== me.accountId) throw no((await parts.isAway(id)) ? 'missing' : 'notGm')
       const work = async () => {
         // The site's own from here, so an ending cut short is tried again without Kith.
         if ((await ask(me, id, () => ({ change: 'delete' }))) === 'done') await parts.letGo(id)
@@ -537,10 +538,11 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     check: parts.check
   }
 
-  /** The campaign a code is to, the site's own or Kith's, unless it is hidden. */
-  async function ofInvite(code: string): Promise<string | null> {
-    const [own, theirs] = await Promise.all([site.invites?.of(code), parts.ofInvite(code)])
-    const id = own ?? theirs
-    return id === null || (await parts.isAway(id)) ? null : id
+  /** The campaign a code is to, unless it is hidden, and whether the code is the site's `own`. */
+  async function ofInvite(code: string): Promise<{ id: string | null; own: boolean }> {
+    const [ours, theirs] = await Promise.all([site.invites?.of(code), parts.ofInvite(code)])
+    // Kith's are never of one that is hidden.
+    const id = ours == null ? theirs : (await parts.isAway(ours)) ? null : ours
+    return { id, own: ours != null }
   }
 }

@@ -46,8 +46,11 @@ try {
     }
     pkg.workspaces.catalog['kithtown'] = `file:${kit}`
     await Bun.write(manifest, `${JSON.stringify(pkg, null, 2)}\n`)
-    // Its gates read what git tracks.
+    // Its gates read what git tracks, and the migrations one compares with what GitHub's main has.
     await $`git init -q -b main && git add -A`.cwd(site).quiet()
+    await $`git -c user.name=starter -c user.email=starter@localhost commit -q --no-verify -m new && git update-ref refs/remotes/origin/main HEAD`
+      .cwd(site)
+      .quiet()
     const { exitCode } = await $`bun install && bun run check`.cwd(site).nothrow()
     if (exitCode !== 0) {
       console.error(`FAIL ${domain}: a new site does not pass its own gates`)

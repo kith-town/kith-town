@@ -110,9 +110,10 @@ async function answered(
 
   if (first === undefined) {
     if (request.method !== 'GET' || routes.list === undefined) return null
-    // Joined on Kith before they had an account here: they are in it from now.
-    await campaigns.comeIn(me.accountId)
-    return json(await routes.list(me))
+    // Joined on Kith before they had an account here: they are in it from now. Asked at once, as
+    // hardly anybody has.
+    const [cameIn, listed] = await Promise.all([campaigns.comeIn(me.accountId), routes.list(me)])
+    return json(cameIn ? await routes.list(me) : listed)
   }
   if (ask === 'GET start ') return json(await campaigns.look(me))
   if (ask === 'POST start ') {

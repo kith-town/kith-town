@@ -40,7 +40,11 @@ async function pages(more: Partial<CampaignSite> = {}, linked = true) {
           return campaign && { id, ...campaign, runs: campaign.gm === accountId }
         },
         list: async ({ accountId }) => ({
-          ids: await here.sql.all('select id from campaigns where gm = ?', accountId)
+          ids: await here.sql.all(
+            'select id from campaigns where gm = ? or id in (select id from seats where account_id = ?)',
+            accountId,
+            accountId
+          )
         })
       }
     )
@@ -156,6 +160,45 @@ describe('a site’s campaigns over HTTP', () => {
     expect(kith.state.changes.at(-1)?.body).toEqual({ change: 'delete' })
     expect(did).toContain('end row-g1')
     expect(await ask(gia, 'GET row-g1/')).toMatchObject({ status: 404 })
+  })
+
+  test('who joined on Kith first is listed in it as they sign in', async () => {
+    const { ask, started, sql, calls, kith } = await pages()
+    await started()
+    const zed = '400000000000000004'
+    const number = (kith.state.copy?.number ?? 0) + 1
+    const players = [person(zed, 'Zed')]
+    await calls.campaign({ ...copyOf(kith.state.copy ?? {}), number, players })
+    seedAccounts(sql, { accountId: 'zed', discordId: zed, name: 'Zed' })
+    const listed = await ask({ accountId: 'zed', discordId: zed, name: 'Zed' }, 'GET ')
+    expect(listed?.said).toEqual({ ids: [{ id: 'row-g1' }] })
+  })
+
+  test('a player with no account here yet comes off it at once', async () => {
+    const later: Promise<unknown>[] = []
+    const { campaigns, started, calls, kith } = await pages({ waitUntil: work => later.push(work) })
+    await started()
+    await Promise.all(later)
+    const zed = person('400000000000000004', 'Zed')
+    const number = (kith.state.copy?.number ?? 0) + 1
+    const copy = { ...copyOf(kith.state.copy ?? {}), number, players: [zed] }
+    kith.state.copy = copy
+    await calls.campaign(copy)
+    expect(await campaigns.waiting('row-g1')).toEqual([{ person: zed.person, name: 'Zed' }])
+    await campaigns.remove(gia, 'row-g1', zed.person)
+    expect(await campaigns.waiting('row-g1')).toEqual([])
+    await Promise.all(later)
+  })
+
+  test('a hidden one is its GM’s to delete, and not there for its players', async () => {
+    const { ask, campaigns, started, calls, kith, did } = await pages()
+    await ask(pat, 'POST join/', { invite: await started() })
+    await expect(campaigns.end(pat, 'row-g1')).rejects.toMatchObject({ code: 'notGm' })
+    const number = (kith.state.copy?.number ?? 0) + 1
+    await calls.campaign({ ...copyOf(kith.state.copy ?? {}), number, shown: false })
+    await expect(campaigns.end(pat, 'row-g1')).rejects.toMatchObject({ code: 'missing' })
+    await campaigns.end(gia, 'row-g1')
+    expect(did).toContain('end row-g1')
   })
 
   test('its Kith side: the next session, the safety tools and the wiki', async () => {
