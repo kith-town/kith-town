@@ -27,7 +27,7 @@ const NONE: Record<Exclude<Show, 'run'>, string> = {
 export function Games() {
   const homes = useHomes()
   const lists = useCampaignLists()
-  const { gone, show: asked } = useSearch({ from: '/shell/games' })
+  const { gone, show: asked } = useSearch({ from: '/shell/campaigns' })
   // Somebody in none yet starts from what there is.
   const show = asked ?? (lists.yours?.length || !lists.others?.length ? 'yours' : 'others')
   // Held until it is known which list is shown, then list by list.
@@ -75,7 +75,7 @@ export function GamesBlank() {
 }
 
 const RunOne = () => (
-  <Link to="/games" search={{ show: 'run' }} className="btn">
+  <Link to="/campaigns" search={{ show: 'run' }} className="btn">
     Run a campaign
   </Link>
 )

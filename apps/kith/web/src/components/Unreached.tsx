@@ -25,7 +25,7 @@ export function unreached(me: ReturnType<typeof useMe>): boolean {
 const PAGES: Record<string, () => ReactNode> = {
   '': HomeBlank,
   agenda: AgendaBlank,
-  games: GamesBlank,
+  campaigns: GamesBlank,
   inbox: InboxBlank,
   people: PeopleBlank,
   account: AccountBlank,
@@ -38,20 +38,20 @@ const onCampaign = (path: string) => {
   const [, at, id, tab = '', under] = path.split('/')
   // A survey's answers are a page of their own.
   if (tab === 'surveys' && under) return false
-  return id ? at === 'tables' || (at === 'games' && TABS.includes(tab)) : false
+  return id ? at === 'tables' || (at === 'campaigns' && TABS.includes(tab)) : false
 }
 
 /** The page at this address as it stands before its answers, for whoever was signed in here last. */
 function Blank() {
   const path = useRouterState({ select: state => state.location.pathname })
   if (onCampaign(path)) return <CampaignBlank />
-  if (/^\/games\/[^/]+\/surveys\/[^/]/.test(path)) return <SurveyResultsBlank />
+  if (/^\/campaigns\/[^/]+\/surveys\/[^/]/.test(path)) return <SurveyResultsBlank />
   const [, at = '', under] = path.split('/')
   const Page = under && at !== 'surveys' ? undefined : PAGES[at]
   if (Page) return <Page />
   return (
     <SplitBlank
-      beside={/^\/(?:games|changelog|circles)(?:\/|$)/.test(path)}
+      beside={/^\/(?:campaigns|changelog|circles)(?:\/|$)/.test(path)}
       tabbed={path.startsWith('/circles/')}
     />
   )
@@ -68,7 +68,7 @@ export function Unreached({ me }: { me: ReturnType<typeof useMe> }) {
   if (!unreached(me))
     return accountWidth() === null ? (
       // Signed out, a campaign's page is its poster.
-      path.startsWith('/games/') && onCampaign(path) ? (
+      path.startsWith('/campaigns/') && onCampaign(path) ? (
         <PosterBlank />
       ) : (
         <>

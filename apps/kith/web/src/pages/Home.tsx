@@ -104,7 +104,7 @@ export function Home() {
                     ? 'Your campaigns'
                     : 'Your campaigns and the rest'}
               </h2>
-              <Link to="/games">All campaigns</Link>
+              <Link to="/campaigns">All campaigns</Link>
             </div>
             {/* A failed refresh keeps what is already here: the error shows only when there is nothing else to. */}
             {games.length === 0 ? (

@@ -20,7 +20,7 @@ export function SettingsSide({ slug }: { slug: string }) {
       {FIRST.map(([id, label]) => (
         <Link
           key={id}
-          to="/games/$slug/settings"
+          to="/campaigns/$slug/settings"
           params={{ slug }}
           hash={id}
           resetScroll={false}
@@ -35,7 +35,7 @@ export function SettingsSide({ slug }: { slug: string }) {
       {(Object.keys(PARTS) as Part[]).map(id => (
         <Link
           key={id}
-          to="/games/$slug/settings/$part"
+          to="/campaigns/$slug/settings/$part"
           params={{ slug, part: id }}
           resetScroll={false}
           {...(part === id ? { 'aria-current': 'page' as const } : {})}

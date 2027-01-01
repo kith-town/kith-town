@@ -2,7 +2,12 @@ import { expect, test } from '@playwright/test'
 import { SIGNED_IN, failed, standIn } from './stand-in'
 
 /** The session check failing is not being signed out: the page says so, holds its address and comes back. */
-for (const path of ['/games/abc/party', '/', '/games/hollowmere', '/invite/abcdefghijklmnop'])
+for (const path of [
+  '/campaigns/abc/party',
+  '/',
+  '/campaigns/hollowmere',
+  '/invite/abcdefghijklmnop'
+])
   test(`${path} says Kith.town can't be reached, and asks less and less often`, async ({
     page
   }) => {
@@ -32,11 +37,11 @@ test('a signed-in page opens where it was once the check answers', async ({ page
   await standIn(page, {
     'GET /session': route => (down ? failed(route) : route.fulfill({ json: SIGNED_IN }))
   })
-  await page.goto('/games/abc/party')
+  await page.goto('/campaigns/abc/party')
   await expect(page.getByRole('heading', { name: 'Kith.town can’t be reached' })).toBeVisible()
   down = false
   await expect(page.getByRole('button', { name: 'Ada' })).toBeVisible()
-  expect(new URL(page.url()).pathname).toBe('/games/abc/party')
+  expect(new URL(page.url()).pathname).toBe('/campaigns/abc/party')
 })
 
 test('an answer that is not JSON is said in words', async ({ page }) => {

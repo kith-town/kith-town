@@ -78,7 +78,7 @@ export function Agenda() {
             {scope === 'mine'
               ? 'Nothing in the next six weeks.'
               : 'Nothing public in the next six weeks.'}{' '}
-            <Link to="/games">See every campaign</Link>
+            <Link to="/campaigns">See every campaign</Link>
           </p>
         ) : null}
         {silence ? (

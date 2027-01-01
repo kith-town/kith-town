@@ -14,8 +14,8 @@ const KITH_HOSTS: ReadonlySet<string> = new Set([
 
 /**
  * The Kith campaign a pasted link names, for a game site's "Run on Kith" box:
- * `https://kith.town/games/<id>` (or its older `/tables/<id>` and `/table/campaign/<id>`, with or
- * without a page after it, the `https://` or the `www.`), or the bare id. Anything else is `undefined`.
+ * `https://kith.town/campaigns/<id>` (or its older `/games/<id>`, `/tables/<id>` and
+ * `/table/campaign/<id>`, with or without a page after it, the `https://` or the `www.`), or the bare id. Anything else is `undefined`.
  */
 export function kithCampaignId(link: string): string | undefined {
   const text = link.trim()
@@ -28,7 +28,7 @@ export function kithCampaignId(link: string): string | undefined {
   }
   if (!/^https?:$/.test(url.protocol) || !KITH_HOSTS.has(url.hostname) || url.port !== '')
     return undefined
-  const match = /^\/(?:games|tables|table\/campaign)\/([^/]+)/.exec(url.pathname)
+  const match = /^\/(?:campaigns|games|tables|table\/campaign)\/([^/]+)/.exec(url.pathname)
   // As it stands: no id has a character an address would escape.
   const id = match?.[1]
   return id !== undefined && CAMPAIGN_ID.test(id) ? id : undefined
@@ -61,7 +61,7 @@ const OVER: ReadonlySet<string> = new Set(['CANCELLED', 'PLAYED'])
 
 /** A campaign's page on kith.town. */
 export function kithCampaignUrl(campaignId: string): string {
-  return `${KITH_SITE}/table/campaign/${encodeURIComponent(campaignId)}`
+  return `${KITH_SITE}/campaigns/${encodeURIComponent(campaignId)}`
 }
 
 /** What a game site shows of a table managed on Kith, for the person it asked as. */
@@ -69,7 +69,7 @@ export interface ManagedTable {
   readonly campaignId: string
   /** The campaign's name on Kith. */
   readonly name: string
-  /** Its page on kith.town; for its GM, the one where they schedule. */
+  /** Its page on kith.town. */
   readonly url: string
   /** Whether the person has a seat at it. */
   readonly member: boolean
@@ -139,9 +139,7 @@ export async function readManagedTable(
   return {
     campaignId: campaign.id,
     name: campaign.listing.name,
-    url: gm
-      ? `${KITH_SITE}/tables/${encodeURIComponent(campaign.id)}`
-      : kithCampaignUrl(campaign.id),
+    url: kithCampaignUrl(campaign.id),
     member: campaign.member,
     runs: campaign.canEdit,
     gm,

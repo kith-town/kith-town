@@ -94,7 +94,7 @@ test('Find a date starts from the days that suit the party, and says who can’t
       clashes: []
     }
   })
-  await page.goto('/games/lantern-road#find-a-date')
+  await page.goto('/campaigns/lantern-road#find-a-date')
   const item = page.locator('#find-a-date')
   const offered = item.getByRole('button', { name: /suits everyone/ })
   await expect(offered).toHaveCount(4)
@@ -174,7 +174,7 @@ test('a GM sees who is away for a session to come', async ({ page }) => {
       ]
     }
   })
-  await page.goto('/games/lantern/sessions')
+  await page.goto('/campaigns/lantern/sessions')
   await expect(page.getByText('Cleo is away that day, with no answer yet.')).toBeVisible()
   await expect(page.locator('article.session-row')).toContainText('Cleo and Bram are away')
 })

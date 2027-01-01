@@ -931,7 +931,7 @@ describe('the public campaigns feed', () => {
         system: 'Daggerheart',
         tagline: null,
         description: null,
-        url: 'https://kith.test/games/ember',
+        url: 'https://kith.test/campaigns/ember',
         imageUrl: 'https://art.example/ember.jpg',
         logoUrl: null,
         next: later,

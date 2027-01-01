@@ -64,7 +64,7 @@ export async function publicCampaigns(
       system: g.label,
       tagline: g.tagline,
       description: plain(g.pitch),
-      url: new URL(`/games/${encodeURIComponent(g.slug)}`, origin).href,
+      url: new URL(`/campaigns/${encodeURIComponent(g.slug)}`, origin).href,
       imageUrl: absolute(g.imageUrl, origin, '/card'),
       logoUrl: absolute(g.logoUrl, origin, ''),
       next: g.next,

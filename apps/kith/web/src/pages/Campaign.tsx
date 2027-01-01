@@ -31,13 +31,13 @@ import { Poster, PosterBlank } from './Poster.tsx'
 
 /** A campaign's tabs, in order. Everybody in it has the first five; its GM has them all. */
 const TABS = [
-  { to: '/games/$slug', label: 'Overview', gm: false },
-  { to: '/games/$slug/party', label: 'Party', gm: false },
-  { to: '/games/$slug/sessions', label: 'Sessions', gm: false },
-  { to: '/games/$slug/wiki', label: 'Wiki', gm: false },
-  { to: '/games/$slug/safety', label: 'Safety', gm: false },
-  { to: '/games/$slug/surveys', label: 'Surveys', gm: true },
-  { to: '/games/$slug/settings', label: 'Settings', gm: true }
+  { to: '/campaigns/$slug', label: 'Overview', gm: false },
+  { to: '/campaigns/$slug/party', label: 'Party', gm: false },
+  { to: '/campaigns/$slug/sessions', label: 'Sessions', gm: false },
+  { to: '/campaigns/$slug/wiki', label: 'Wiki', gm: false },
+  { to: '/campaigns/$slug/safety', label: 'Safety', gm: false },
+  { to: '/campaigns/$slug/surveys', label: 'Surveys', gm: true },
+  { to: '/campaigns/$slug/settings', label: 'Settings', gm: true }
 ] as const
 
 /** Parts the Overview had before the Safety tab: the GM's notes about a new line still link to one. */
@@ -50,7 +50,7 @@ function useTab() {
   const path = useRouterState({ select: state => state.matches.at(-1)?.pathname ?? '' })
   // The campaign's own address is encoded in the path as the router writes it; what follows never is.
   const [, , , at = '', under = ''] = path.split('/')
-  const tab = TABS.find(one => one.to === `/games/$slug/${at}`) ?? TABS[0]
+  const tab = TABS.find(one => one.to === `/campaigns/$slug/${at}`) ?? TABS[0]
   return {
     slug,
     tab,
@@ -61,14 +61,14 @@ function useTab() {
 }
 
 /**
- * A campaign's one page: `/games/<slug>`, with a tab for each part of it. Its players and its GM
+ * A campaign's one page: `/campaigns/<slug>`, with a tab for each part of it. Its players and its GM
  * read the same page; only a GM has the last two tabs, and on the others what they can change.
  * It is the route its tabs share, so changing tab changes only what is under them: the keyboard's
  * place, the tab row's and the page's all hold. Signed out it is a poster (`Poster`).
  */
 export function CampaignFrame() {
-  const { slug } = useParams({ from: '/shell/games/$slug' })
-  const { as } = useSearch({ from: '/shell/games/$slug' })
+  const { slug } = useParams({ from: '/shell/campaigns/$slug' })
+  const { as } = useSearch({ from: '/shell/campaigns/$slug' })
   const signedIn = useMe().data?.signedIn === true
   const home = useHome(slug)
   const refused = home.error instanceof ApiError && home.error.status === 404
@@ -118,7 +118,7 @@ export function CampaignFrame() {
     if (tables.isLoading || plan.errorUpdateCount === 0) return <CampaignBlank />
     if (!refusedPlan) return <NotLoaded query={plan} />
     // Seen a moment ago, they have just left it: nothing to explain.
-    return <Navigate to="/games" search={home.data ? {} : { gone: true }} replace />
+    return <Navigate to="/campaigns" search={home.data ? {} : { gone: true }} replace />
   }
   if (!here && !kept) {
     if (home.errorUpdateCount === 0) return signedIn && !as ? <CampaignBlank /> : <PosterBlank />
@@ -135,14 +135,14 @@ export function CampaignFrame() {
       <Poster
         listing={here.listing}
         back={
-          <Link to="/games/$slug" params={{ slug }} className="btn">
+          <Link to="/campaigns/$slug" params={{ slug }} className="btn">
             Back to the campaign
           </Link>
         }
       />
     )
   // Somebody a GM sent their stranger's view to: it is only the GM's to look at.
-  if (as) return <Navigate to="/games/$slug" params={{ slug }} replace />
+  if (as) return <Navigate to="/campaigns/$slug" params={{ slug }} replace />
   return <Page name={here?.listing.name ?? kept?.name ?? 'A campaign'} />
 }
 
@@ -171,14 +171,15 @@ function Page({ name }: { name: string }) {
   const together = useTogetherInside()
   useHash(together['data-waiting'] !== 'held')
   // A player at a GM's address, and a GM whose campaign has no Overview for them: nothing of it is drawn on the way.
-  if (gmOnly && !runs) return <Navigate to="/games/$slug" params={{ slug }} replace />
+  if (gmOnly && !runs) return <Navigate to="/campaigns/$slug" params={{ slug }} replace />
   if (!home && tab === TABS[0])
-    return <Navigate to="/games/$slug/sessions" params={{ slug }} replace />
+    return <Navigate to="/campaigns/$slug/sessions" params={{ slug }} replace />
   if (tab.label === 'Safety' && !safety)
-    return <Navigate to="/games/$slug" params={{ slug }} replace />
-  if (tab.label === 'Wiki' && !wiki) return <Navigate to="/games/$slug" params={{ slug }} replace />
+    return <Navigate to="/campaigns/$slug" params={{ slug }} replace />
+  if (tab.label === 'Wiki' && !wiki)
+    return <Navigate to="/campaigns/$slug" params={{ slug }} replace />
   if (tab === TABS[0] && safety && NOW_SAFETY.includes(hash))
-    return <Navigate to="/games/$slug/safety" params={{ slug }} hash={hash} replace />
+    return <Navigate to="/campaigns/$slug/safety" params={{ slug }} hash={hash} replace />
   const listing = home?.listing
   // Once it runs, a player has their seat on the roster: here is only what is left to do.
   const wayIn =
@@ -304,7 +305,7 @@ export function CampaignBlank() {
 }
 
 const Back = (): ReactNode => (
-  <Link to="/games" className="halves-back">
+  <Link to="/campaigns" className="halves-back">
     Campaigns
   </Link>
 )

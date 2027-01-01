@@ -73,7 +73,7 @@ export function Invite() {
               <Button
                 variant="primary"
                 style={{ alignSelf: 'flex-start' }}
-                href="/games?show=others"
+                href="/campaigns?show=others"
               >
                 See open campaigns
               </Button>
@@ -84,7 +84,7 @@ export function Invite() {
             <>
               <p>{JOINED[join.data.outcome]}</p>
               {me.data.signedIn ? <HearHow /> : null}
-              <Link to="/games/$slug" params={{ slug: join.data.campaignId }}>
+              <Link to="/campaigns/$slug" params={{ slug: join.data.campaignId }}>
                 Open the campaign
               </Link>
             </>
@@ -118,7 +118,7 @@ function Preview({
       <>
         {known}
         <p>{MINE[invite.mine]}</p>
-        <Link to="/games/$slug" params={{ slug: invite.campaign.id }}>
+        <Link to="/campaigns/$slug" params={{ slug: invite.campaign.id }}>
           Open the campaign
         </Link>
       </>

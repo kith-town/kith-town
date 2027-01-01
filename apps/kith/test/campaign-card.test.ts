@@ -255,7 +255,7 @@ describe('the command', () => {
     expect(json.data.flags).toBe(MessageFlags.SUPPRESS_EMBEDS)
     expect(json.data.allowed_mentions).toEqual({ parse: [] })
     expect(json.data.content).toContain('Age of Umbra')
-    expect(json.data.components[0]?.components[0]?.url).toMatch(/\/games\/umbra$/)
+    expect(json.data.components[0]?.components[0]?.url).toMatch(/\/campaigns\/umbra$/)
   })
 
   it('refuses privately', async () => {

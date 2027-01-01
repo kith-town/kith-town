@@ -34,8 +34,8 @@ const GONE = 'That page isn’t here, or only a campaign’s players can see it.
 
 test('a campaign that isn’t there says why the list opened instead', async ({ page }) => {
   await standIn(page, signedIn())
-  await page.goto('/games/no-such-road')
-  await expect(page).toHaveURL(/\/games\?gone=true$/)
+  await page.goto('/campaigns/no-such-road')
+  await expect(page).toHaveURL(/\/campaigns\?gone=true$/)
   await expect(page.getByRole('status').filter({ hasText: GONE })).toBeVisible()
   await page.getByRole('link', { name: 'Campaigns', exact: true }).first().click()
   await expect(page.getByText(GONE)).toHaveCount(0)
@@ -59,10 +59,10 @@ test('leaving one only its players see isn’t said to be a wrong address', asyn
       }
     })
   )
-  await page.goto('/games/lantern-road/party')
+  await page.goto('/campaigns/lantern-road/party')
   await page.getByRole('button', { name: 'Leave campaign' }).click()
   await page.locator('st-confirm[open]').getByRole('button', { name: 'Leave campaign' }).click()
-  await expect(page).toHaveURL(/\/games$/)
+  await expect(page).toHaveURL(/\/campaigns$/)
   await expect(page.getByText(GONE)).toHaveCount(0)
 })
 
@@ -80,7 +80,7 @@ test('the list of campaigns opens with your own', async ({ page }) => {
       }
     })
   )
-  await page.goto('/games')
+  await page.goto('/campaigns')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Campaigns')
   const rows = page.locator('.halves-main .grid > *')
   const which = page.getByRole('navigation', { name: 'Which campaigns' })
@@ -120,7 +120,7 @@ for (const [who, session, circle] of [
     page
   }) => {
     await standIn(page, signedIn({ ...listing({}), ...session }))
-    await page.goto('/games/lantern-road')
+    await page.goto('/campaigns/lantern-road')
     await expect(page.getByRole('link', { name: circle })).toHaveAttribute('href', '/c/circle-a')
     await expect(page.locator('body')).toContainText(/Every other Friday.* (AM|PM) \S+/)
   })
@@ -128,20 +128,20 @@ for (const [who, session, circle] of [
 test('one still forming names the day it is set to begin', async ({ page }) => {
   const when = { startsAt: 4_000_000_000, endsAt: null, intervalWeeks: null }
   await standIn(page, signedIn({ ...listing({ state: 'FORMING', when }), ...OUT }))
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   await expect(page.locator('body')).toContainText(/\d, \d+:\d\d (AM|PM) \S+/)
 })
 
 test('a running one with every seat taken says so, not that it takes nobody', async ({ page }) => {
   await standIn(page, signedIn({ ...listing({ open: false, taken: 5, capacity: 5 }), ...OUT }))
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   await expect(page.getByText('Full', { exact: true })).toBeVisible()
   await expect(page.getByText('Not accepting signups')).toHaveCount(0)
 })
 
 test('one that isn’t public keeps its day to itself', async ({ page }) => {
   await standIn(page, signedIn({ ...listing({ visibility: 'organisers' }), ...OUT }))
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   await expect(page.getByRole('link', { name: 'More from Circle a' })).toBeVisible()
   await expect(page.locator('body')).not.toContainText('Friday')
 })
@@ -152,7 +152,7 @@ for (const [what, more] of [
 ] as const)
   test(`one that ${what} names no day it meets`, async ({ page }) => {
     await standIn(page, signedIn({ ...listing(more), ...OUT }))
-    await page.goto('/games/lantern-road')
+    await page.goto('/campaigns/lantern-road')
     await expect(page.getByRole('link', { name: 'More from Circle a' })).toBeVisible()
     await expect(page.locator('body')).not.toContainText(/ (AM|PM)/)
   })
@@ -167,14 +167,14 @@ test('a campaign you run that the list doesn’t have yet still opens', async ({
       }
     })
   )
-  await page.goto('/games/lantern-road/surveys')
+  await page.goto('/campaigns/lantern-road/surveys')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Lantern Road')
   await expect(page.getByRole('link', { name: 'Surveys' })).toBeVisible()
 })
 
 test('a campaign that fails to open offers another try', async ({ page }) => {
   await standIn(page, signedIn({ 'GET /homes/road': failed }))
-  await page.goto('/games/road/surveys')
+  await page.goto('/campaigns/road/surveys')
   await expect(page.getByRole('heading', { name: /couldn’t load this campaign/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
 })
@@ -202,7 +202,7 @@ test('a campaign that can’t be reached offers another try', async ({ page }) =
         down ? failed(route) : route.fulfill({ json: { asOf: 0, home: CAMPAIGN_HOME } })
     })
   )
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   await expect(page.getByRole('heading', { name: /couldn’t load this campaign/ })).toBeVisible({
     timeout: 15_000
   })
@@ -275,7 +275,7 @@ test('the header’s links keep to one line on a phone', async ({ page, isMobile
   await standIn(page, signedIn())
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 800 })
-    await page.goto('/games')
+    await page.goto('/campaigns')
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link')
     await expect(links).toHaveCount(4)
     await page.evaluate('document.fonts.ready.then(() => true)')

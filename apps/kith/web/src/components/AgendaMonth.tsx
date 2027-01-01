@@ -200,12 +200,12 @@ function ToPlayed({
 }) {
   return row.role === 'gm' ? (
     <Link
-      to="/games/$slug/sessions/$sessionId"
+      to="/campaigns/$slug/sessions/$sessionId"
       params={{ slug: row.campaignId, sessionId: row.sessionId }}
       {...rest}
     />
   ) : (
-    <Link to="/games/$slug/sessions" params={{ slug: row.campaignId }} hash="past" {...rest} />
+    <Link to="/campaigns/$slug/sessions" params={{ slug: row.campaignId }} hash="past" {...rest} />
   )
 }
 

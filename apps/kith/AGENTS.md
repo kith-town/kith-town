@@ -57,8 +57,8 @@ Worker. It takes the kit from the workspace, so a kit change and Kith's use of i
   are retired, as is copying a site's roster. `src/db/retired-tables.ts` holds the unused tables that
   still have rows: dropping one takes Jrvs's word. An old game-day or board-game address redirects rather than 404s. Signups attach to a campaign at
   formation, never to an individual session (a CHECK constraint).
-- **Old public addresses keep working** (Jrvs). Every game URL already shared
-  (`/games/<slug>`, `/games/<slug>/<page>`, `/table/<kind>/<id>[/<slug>]`,
+- **Old public addresses keep working** (Jrvs). Every campaign URL already shared
+  (`/games/<slug>` and all under it, which `src/http/moved.ts` sends to `/campaigns/<slug>`, `/table/<kind>/<id>[/<slug>]`,
   `/join/<kind>/<id>`, `/ics/...` feeds) still answers, or redirects to its new address.
   Never let one 404 when the site's routes change.
 - **Once a campaign has a roster, attendance is unanimous.** Silence is in, and one

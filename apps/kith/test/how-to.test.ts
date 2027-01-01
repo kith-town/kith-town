@@ -24,6 +24,6 @@ describe('How to use', () => {
   })
 
   it('never links to the campaigns list, which opens as the front page signed out', () => {
-    expect(howToLinks(HOW_TO)).not.toContain('/games')
+    expect(howToLinks(HOW_TO)).not.toContain('/campaigns')
   })
 })

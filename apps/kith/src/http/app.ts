@@ -1,7 +1,7 @@
 import type { PersonId } from '../people.ts'
 import { Hono } from 'hono'
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifyDiscordRequest } from '@kithtown/bot/verify'
-import { legacyRedirect } from './legacy-host.ts'
+import { movedAddress } from './moved.ts'
 import { connectServer, readConnectState, serverOfCode } from '../circles/connect.ts'
 import { noteSeen } from '../circles/visits.ts'
 import { circleToRun } from '../api/v1/circle-routes.ts'
@@ -108,11 +108,7 @@ export function createApp() {
   const app = new Hono<{ Bindings: Env; Variables: { userId: PersonId } }>()
 
   app.use('*', strictTransport)
-  app.use('*', async (c, next) => {
-    const to = legacyRedirect(c.req.method, new URL(c.req.url))
-    if (to) return c.redirect(to, 301)
-    await next()
-  })
+  app.use('*', movedAddress)
 
   /**
    * A session in use is renewed for another full term in its second half
@@ -160,7 +156,7 @@ export function createApp() {
   app.route('/media', mediaRoutes())
 
   /** Each game is its own installable app: its manifest, and its pages loaded with it linked. */
-  app.route('/games', gameAppRoutes())
+  app.route('/campaigns', gameAppRoutes())
   app.get('/c/:slug', c => circlePage(c.env, c.req.raw, c.req.param('slug')))
 
   /**

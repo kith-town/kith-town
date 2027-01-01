@@ -14,7 +14,7 @@ describe('the site’s pages', () => {
   it('are the router’s, each and no other', () => {
     const routes = [...router.matchAll(/getParentRoute: \(\) => (\w+),\s*path: '([^']+)'/g)].map(
       ([, parent, path]) =>
-        parent === 'campaign' ? `/games/$slug${path === '/' ? '' : path}` : path
+        parent === 'campaign' ? `/campaigns/$slug${path === '/' ? '' : path}` : path
     )
     const signIns = [...router.matchAll(/^ {4}\['(\/[\w-]+)', /gm)].map(([, path]) => path)
     expect(signIns).toHaveLength(6)
@@ -25,11 +25,16 @@ describe('the site’s pages', () => {
     expect(new Set([...SITE_PAGES, ...files])).toEqual(new Set([...routes, ...signIns]))
   })
 
-  it.each(['/Games', '/inbox/', '/tables/t1/', '/tables/t1/a/b', '/games/x/wiki/y', '/invite/a.b'])(
-    'has %s',
-    path => expect(isSitePage(path)).toBe(true)
-  )
-  it.each(['/nope', '/inbox/nope', '/games/x/y/z/w', '/invite', '/how-to-use/nope'])(
+  it.each([
+    '/Campaigns',
+    '/games/x/wiki',
+    '/inbox/',
+    '/tables/t1/',
+    '/tables/t1/a/b',
+    '/campaigns/x/wiki/y',
+    '/invite/a.b'
+  ])('has %s', path => expect(isSitePage(path)).toBe(true))
+  it.each(['/nope', '/inbox/nope', '/campaigns/x/y/z/w', '/invite', '/how-to-use/nope'])(
     'has no %s',
     path => expect(isSitePage(path)).toBe(false)
   )
@@ -45,7 +50,7 @@ describe('an address with no file', () => {
     }
   )
 
-  it.each(['/nope', '/how-to-use/nope', '/games/x/y/z/w'])(
+  it.each(['/nope', '/how-to-use/nope', '/campaigns/x/y/z/w'])(
     'answers %s with the site and a 404',
     async path => {
       const res = await get(path, { headers: { 'if-none-match': '*' } })

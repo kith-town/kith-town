@@ -18,7 +18,7 @@ export type Answers = Record<string, Answer>
 
 /** The Worker reads a campaign's name to serve its page, and the specs' own D1 is empty: the plain page. */
 export const plainPages = (page: Page): Promise<unknown> =>
-  page.route('**/games/**', async route => {
+  page.route(/^https?:\/\/[^/]+\/campaigns\//, async route => {
     if (!route.request().isNavigationRequest()) return route.continue()
     const plain = await route.fetch({ url: new URL('/', route.request().url()).href })
     return route.fulfill({ response: plain })

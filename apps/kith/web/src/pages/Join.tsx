@@ -9,6 +9,6 @@ import { Navigate, useParams } from '@tanstack/react-router'
  */
 export function Join() {
   const { kind, id } = useParams({ from: '/join/$kind/$id' })
-  if (kind === 'campaign') return <Navigate to="/games/$slug" params={{ slug: id }} replace />
-  return <Navigate to="/games" replace />
+  if (kind === 'campaign') return <Navigate to="/campaigns/$slug" params={{ slug: id }} replace />
+  return <Navigate to="/campaigns" replace />
 }

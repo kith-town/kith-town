@@ -16,7 +16,7 @@ import { withoutLinks } from '../wiki-words.ts'
 import { type Reader, wikiAsIs, wordsFor } from './wiki-pages.ts'
 
 /**
- * Every game's home base, at `/games/<slug>`.
+ * Every game's home base, at `/campaigns/<slug>`.
  *
  * There are only ever a handful of games, so the site is a hub of them rather
  * than a place to go looking. A game is a campaign (a one-shot is a campaign of
@@ -116,7 +116,7 @@ const PAST_LIMIT = 200
 
 export type HomeBase = CampaignHome
 
-/** A card on the `/games` hub. */
+/** A card on the `/campaigns` hub. */
 export interface GameSummary {
   kind: 'campaign'
   slug: string

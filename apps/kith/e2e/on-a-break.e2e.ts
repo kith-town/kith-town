@@ -27,7 +27,7 @@ for (const [state, button, says] of [
         return route.fulfill({ json: { ok: true, membersAdded: 0, plan: { ...running, state } } })
       }
     })
-    await page.goto('/games/lantern/settings')
+    await page.goto('/campaigns/lantern/settings')
     await page.getByRole('button', { name: button }).click()
     const ask = page.locator('st-dialog[open]')
     await expect(ask).toContainText(says)
@@ -58,7 +58,7 @@ test('a break says which day it ends, and sends it', async ({ page }) => {
       return route.fulfill({ json: { plan: on } })
     }
   })
-  await page.goto('/games/lantern/settings')
+  await page.goto('/campaigns/lantern/settings')
   await page.getByLabel('Back on').fill(BACK)
   await page.getByRole('button', { name: 'Take a break' }).click()
   await page.locator('st-dialog[open]').getByRole('button', { name: 'Take a break' }).click()
@@ -87,7 +87,7 @@ test('skipping dates names the sessions before it calls them off', async ({ page
       return route.fulfill({ json: { off: falling, plan: plan([]) } })
     }
   })
-  await page.goto('/games/lantern/sessions')
+  await page.goto('/campaigns/lantern/sessions')
   const range = { from: dayOf(WEEK), until: BACK }
   await page.getByRole('button', { name: 'Skip dates' }).click()
   await page.getByLabel('First day').fill(range.from)
@@ -117,7 +117,7 @@ test('a session takes a note for the party', async ({ page }) => {
       return route.fulfill({ json: { note } })
     }
   })
-  await page.goto('/games/lantern/sessions/s4')
+  await page.goto('/campaigns/lantern/sessions/s4')
   await page.getByRole('button', { name: 'Add a note' }).click()
   await expect(page.getByLabel('Note for the party')).toBeFocused()
   await page.getByLabel('Note for the party').fill('Level up before Saturday')
@@ -135,7 +135,7 @@ for (const canEdit of [true, false])
       'GET /me': me,
       'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, canEdit, canName: canEdit } }
     })
-    await page.goto('/games/lantern-road')
+    await page.goto('/campaigns/lantern-road')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add a link' })).toHaveCount(canEdit ? 1 : 0)
     await expect(page.getByRole('heading', { name: 'Links', exact: true })).toHaveCount(0)

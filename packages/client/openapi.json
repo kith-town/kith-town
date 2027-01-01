@@ -6138,7 +6138,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Its address: /games/{id}."
+                      "description": "Its address: /campaigns/{id}."
                     },
                     "also": {
                       "anyOf": [
@@ -13563,7 +13563,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Its address: /games/{id}."
+                      "description": "Its address: /campaigns/{id}."
                     },
                     "also": {
                       "anyOf": [

@@ -16,7 +16,7 @@ export function CampaignStop() {
     select: state => {
       for (const { routeId, params } of state.matches) {
         const named = params as { slug?: string; id?: string }
-        if (routeId.includes('/games/$slug')) return named.slug
+        if (routeId.includes('/campaigns/$slug')) return named.slug
       }
       return undefined
     }

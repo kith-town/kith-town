@@ -236,7 +236,7 @@ test('Party holds still where there is no server to search and no invite link', 
     'GET /campaigns/lantern/invite': refuse(409, 'conflict'),
     'GET /circles/a/server': refuse(404, 'not_found')
   })
-  await page.goto('/games/lantern/party')
+  await page.goto('/campaigns/lantern/party')
   await page.getByRole('button', { name: 'More for Ada' }).click()
   await page.getByRole('button', { name: 'Add character' }).click()
   const box = page.getByLabel('Ada’s character', { exact: true })
@@ -320,7 +320,7 @@ test('a forming campaign’s own GM isn’t asked to sign up for a seat', async 
       'GET /me': me,
       'GET /homes/lantern': { asOf: 0, home: home(gm) }
     })
-    await page.goto('/games/lantern')
+    await page.goto('/campaigns/lantern')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Lantern Road')
     await expect(play).toHaveCount(buttons)
     // Theirs is the way to run it.

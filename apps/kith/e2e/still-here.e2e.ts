@@ -32,10 +32,10 @@ const kept = (page: Page) =>
   )
 
 for (const [what, path, label, before] of [
-  ['pitch', '/games/lantern/settings/page', 'The pitch (Markdown)', 'A road, a lamp.'],
-  ['campaign’s settings', '/games/lantern/settings', 'Name', 'The Lantern Road'],
-  ['survey', '/games/lantern/surveys', 'Question 1', ''],
-  ['suggestion', '/games/lantern-road/safety', 'Your suggestion', '']
+  ['pitch', '/campaigns/lantern/settings/page', 'The pitch (Markdown)', 'A road, a lamp.'],
+  ['campaign’s settings', '/campaigns/lantern/settings', 'Name', 'The Lantern Road'],
+  ['survey', '/campaigns/lantern/surveys', 'Question 1', ''],
+  ['suggestion', '/campaigns/lantern-road/safety', 'Your suggestion', '']
 ] as const)
   test(`a ${what} not saved is there after a reload, until it is discarded`, async ({ page }) => {
     await standIn(page, answers())
@@ -58,7 +58,7 @@ for (const [what, path, label, before] of [
 
 test('a pitch left unsaved says when another was saved since', async ({ page }) => {
   await standIn(page, answers())
-  await page.goto('/games/lantern/settings/page')
+  await page.goto('/campaigns/lantern/settings/page')
   await page.getByLabel('The pitch (Markdown)').fill('Mine')
   await standIn(page, answers({ 'GET /campaigns/lantern/words': { ...words, pitch: 'Theirs' } }))
   await page.reload()
@@ -75,7 +75,7 @@ test('signing out in one tab takes away what is written in the others', async ({
   context
 }) => {
   await standIn(page, answers())
-  await page.goto('/games/lantern-road/safety')
+  await page.goto('/campaigns/lantern-road/safety')
   const box = page.getByRole('textbox', { name: 'Your suggestion' })
   await box.fill('More lamps')
   const other = await context.newPage()
@@ -98,7 +98,7 @@ test('a pitch another GM saved is said though the form opened from what was read
       'GET /campaigns/lantern/words': route => route.fulfill({ json: { ...words, pitch } })
     })
   )
-  await page.goto('/games/lantern/settings/page')
+  await page.goto('/campaigns/lantern/settings/page')
   await page.getByLabel('The pitch (Markdown)').fill('Mine')
   await page.getByRole('link', { name: 'Sessions', exact: true }).click()
   pitch = 'Theirs'
@@ -112,11 +112,11 @@ test('a pitch another GM saved is said though the form opened from what was read
 
 test('a suggestion stays in its own tab, and goes once it is sent', async ({ page, context }) => {
   await standIn(page, answers())
-  await page.goto('/games/lantern-road/safety')
+  await page.goto('/campaigns/lantern-road/safety')
   await page.getByLabel('Your suggestion').fill('More lamps')
   const other = await context.newPage()
   await standIn(other, answers())
-  await other.goto('/games/lantern-road/safety')
+  await other.goto('/campaigns/lantern-road/safety')
   await expect(other.getByLabel('Your suggestion')).toHaveValue('')
   await page.getByRole('button', { name: 'Leave a suggestion' }).click()
   await expect(page.getByText('It’s in the box')).toBeVisible()
@@ -128,7 +128,7 @@ test('a browser that blocks storage still shows a campaign’s page', async ({ p
     "for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(window, name, { get() { throw new DOMException('blocked', 'SecurityError') } })"
   )
   await standIn(page, answers())
-  await page.goto('/games/lantern-road/safety')
+  await page.goto('/campaigns/lantern-road/safety')
   await page.getByRole('textbox', { name: 'Your suggestion' }).fill('More lamps')
   await expect(page.getByRole('button', { name: 'Leave a suggestion' })).toBeEnabled()
 })
@@ -152,7 +152,7 @@ for (const sent of [true, false])
         }
       })
     )
-    await page.goto('/games/lantern/surveys')
+    await page.goto('/campaigns/lantern/surveys')
     await page.getByLabel('Title').fill('Session zero')
     await page.getByLabel('Question 1', { exact: true }).fill('Lines?')
     await page.getByRole('button', { name: 'Send to 2 players' }).click()
@@ -173,7 +173,7 @@ for (const sent of [true, false])
 
 test('a survey cut off by a reload is still there', async ({ page }) => {
   await standIn(page, answers({ 'POST /campaigns/lantern/surveys': () => {} }))
-  await page.goto('/games/lantern/surveys')
+  await page.goto('/campaigns/lantern/surveys')
   await page.getByLabel('Title').fill('Session zero')
   await page.getByLabel('Question 1', { exact: true }).fill('Lines?')
   await page.getByRole('button', { name: 'Send to 2 players' }).click()
@@ -202,7 +202,7 @@ test('a pitch saved after its tab was left isn’t offered again', async ({ page
       }
     })
   )
-  await page.goto('/games/lantern/settings/page')
+  await page.goto('/campaigns/lantern/settings/page')
   await page.getByLabel('The pitch (Markdown)').fill('Mine\n')
   await page
     .locator('.halves-main')
@@ -225,12 +225,12 @@ test('a survey sent in one tab goes from another that had it', async ({ page, co
     page,
     answers({ 'POST /campaigns/lantern/surveys': { campaign: 'Lantern', players: 2, surveys: [] } })
   )
-  await page.goto('/games/lantern/surveys')
+  await page.goto('/campaigns/lantern/surveys')
   await page.getByLabel('Title').fill('Session zero')
   await page.getByLabel('Question 1', { exact: true }).fill('Lines?')
   const other = await context.newPage()
   await standIn(other, answers())
-  await other.goto('/games/lantern/surveys')
+  await other.goto('/campaigns/lantern/surveys')
   await expect(other.getByLabel('Title')).toHaveValue('Session zero')
   await page.getByRole('button', { name: 'Send to 2 players' }).click()
   await expect(other.getByLabel('Title')).toHaveValue('')
@@ -252,7 +252,7 @@ test('a pitch form opened while its save is on its way starts from what was save
       }
     })
   )
-  await page.goto('/games/lantern/settings/page')
+  await page.goto('/campaigns/lantern/settings/page')
   const pitch = page.getByLabel('The pitch (Markdown)')
   await pitch.fill('Mine\n')
   await page
@@ -285,7 +285,7 @@ test('a survey kept from a template rewritten since saves over nothing', async (
       'GET /me/survey-templates': route => route.fulfill({ json: { templates: [template()] } })
     })
   )
-  await page.goto('/games/lantern/surveys')
+  await page.goto('/campaigns/lantern/surveys')
   await page.getByLabel('Start from').selectOption('t1')
   await page.getByLabel('Question 1', { exact: true }).fill('Lines and veils?')
   await page.reload()

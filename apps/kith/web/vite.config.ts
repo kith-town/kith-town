@@ -239,7 +239,7 @@ export default defineConfig({
       '/console/me': worker,
       '/ics': worker,
       '^/embed/': worker,
-      '^/games/[^/]+/manifest\\.webmanifest$': worker,
+      '^/campaigns/[^/]+/manifest\\.webmanifest$': worker,
       '^/media/[^/]+/icon/': worker
     }
   }

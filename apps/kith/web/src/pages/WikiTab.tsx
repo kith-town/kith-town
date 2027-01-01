@@ -24,8 +24,8 @@ import {
 /** A campaign's Wiki tab: every page by its kind, one kind, what is hidden, or what a search finds. */
 export function WikiTab() {
   const { slug, home } = useCampaign()
-  const { kind, hidden, q = '', new: starting } = useSearch({ from: '/shell/games/$slug/wiki' })
-  const navigate = useNavigate({ from: '/games/$slug/wiki' })
+  const { kind, hidden, q = '', new: starting } = useSearch({ from: '/shell/campaigns/$slug/wiki' })
+  const navigate = useNavigate({ from: '/campaigns/$slug/wiki' })
   const all = useWiki(slug)
   const found = useWiki(slug, q !== '', q)
   const wiki = q ? found.data : all.data
@@ -40,7 +40,7 @@ export function WikiTab() {
         mayRun={wiki.mayRun}
         onDone={page =>
           void (page
-            ? navigate({ to: '/games/$slug/wiki/$page', params: { slug, page }, search: {} })
+            ? navigate({ to: '/campaigns/$slug/wiki/$page', params: { slug, page }, search: {} })
             : navigate({ search: kind ? { kind } : {} }))
         }
       />
@@ -62,7 +62,7 @@ export function WikiTab() {
           }
         />
         <Link
-          to="/games/$slug/wiki"
+          to="/campaigns/$slug/wiki"
           params={{ slug }}
           search={{ new: '', ...(kind ? { kind } : {}) }}
           className="btn primary"
@@ -76,11 +76,11 @@ export function WikiTab() {
         : all.data.namesakes.map(one => (
             <p key={one.hidden} className="notice">
               Players have their own page called{' '}
-              <Link to="/games/$slug/wiki/$page" params={{ slug, page: one.shown }}>
+              <Link to="/campaigns/$slug/wiki/$page" params={{ slug, page: one.shown }}>
                 {one.title}
               </Link>
               , like{' '}
-              <Link to="/games/$slug/wiki/$page" params={{ slug, page: one.hidden }}>
+              <Link to="/campaigns/$slug/wiki/$page" params={{ slug, page: one.hidden }}>
                 the one you hid
               </Link>
               . They weren’t told of yours.
@@ -148,7 +148,7 @@ const playedBy = ({ player, noCharacter, characterAway }: WikiRow) =>
 function Row({ slug, page }: { slug: string; page: WikiRow }) {
   const line = page.summary || playedBy(page)
   return (
-    <Link to="/games/$slug/wiki/$page" params={{ slug, page: page.slug }}>
+    <Link to="/campaigns/$slug/wiki/$page" params={{ slug, page: page.slug }}>
       <WikiPicture page={page} />
       <span>
         <b>{page.title}</b>
@@ -161,13 +161,13 @@ function Row({ slug, page }: { slug: string; page: WikiRow }) {
 
 /** One page of a campaign's wiki, read or written. */
 export function WikiPageTab() {
-  const { slug, page } = useParams({ from: '/shell/games/$slug/wiki/$page' })
+  const { slug, page } = useParams({ from: '/shell/campaigns/$slug/wiki/$page' })
   return <OnePage key={`${slug}/${page}`} slug={slug} at={page} />
 }
 
 function OnePage({ slug, at }: { slug: string; at: string }) {
   const { home } = useCampaign()
-  const { history } = useSearch({ from: '/shell/games/$slug/wiki/$page' })
+  const { history } = useSearch({ from: '/shell/campaigns/$slug/wiki/$page' })
   const navigate = useNavigate()
   const query = useWikiPage(slug, at)
   const page = query.data
@@ -188,9 +188,9 @@ function OnePage({ slug, at }: { slug: string; at: string }) {
             setEditing(false)
             // A hidden page moves over for a player's of the same name.
             if (saved && saved !== at)
-              void navigate({ to: '/games/$slug/wiki/$page', params: { slug, page: saved } })
+              void navigate({ to: '/campaigns/$slug/wiki/$page', params: { slug, page: saved } })
           }}
-          onDeleted={() => void navigate({ to: '/games/$slug/wiki', params: { slug } })}
+          onDeleted={() => void navigate({ to: '/campaigns/$slug/wiki', params: { slug } })}
         />
       </div>
     )
@@ -220,7 +220,7 @@ function OnePage({ slug, at }: { slug: string; at: string }) {
             {page.changedBy ? `${page.changedBy.name} changed this on ` : 'Changed on '}
             {shortDate(page.changedAt)} ·{' '}
             <Link
-              to="/games/$slug/wiki/$page"
+              to="/campaigns/$slug/wiki/$page"
               params={{ slug, page: at }}
               search={history ? {} : { history: true }}
               resetScroll={false}
@@ -278,14 +278,14 @@ function Mentions({ slug, page }: { slug: string; page: WikiPage }) {
         {page.mentions.map(one =>
           one.in === 'recap' ? (
             <li key={`${one.sessionId}-${one.quote}`}>
-              <Link to="/games/$slug/sessions" params={{ slug }} hash={`past-${one.sessionId}`}>
+              <Link to="/campaigns/$slug/sessions" params={{ slug }} hash={`past-${one.sessionId}`}>
                 {one.title} recap
               </Link>
               <span className="muted">“{one.quote}”</span>
             </li>
           ) : (
             <li key={one.slug}>
-              <Link to="/games/$slug/wiki/$page" params={{ slug, page: one.slug }}>
+              <Link to="/campaigns/$slug/wiki/$page" params={{ slug, page: one.slug }}>
                 {one.title}
               </Link>
               {one.hidden ? <HiddenMark /> : <span className="muted">{kindOne(one.kind)}</span>}

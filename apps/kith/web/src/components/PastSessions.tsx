@@ -159,7 +159,7 @@ function PastRow({
         {played ? (
           <Link
             className="title-link to-session"
-            to="/games/$slug/sessions/$sessionId"
+            to="/campaigns/$slug/sessions/$sessionId"
             params={{ slug: id, sessionId: session.sessionId }}
           >
             {title}

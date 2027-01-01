@@ -60,6 +60,8 @@ describe('kithCampaignId', () => {
     expect(kithCampaignId('https://kith.town/table/campaign/c1')).toBe('c1')
     expect(kithCampaignId(' https://kith.town/table/campaign/c1/lore ')).toBe('c1')
     expect(kithCampaignId('c1')).toBe('c1')
+    expect(kithCampaignId('https://kith.town/campaigns/c1')).toBe('c1')
+    expect(kithCampaignId('https://kith.town/campaigns/c1/settings#game-site')).toBe('c1')
     expect(kithCampaignId('https://kith.town/games/c1')).toBe('c1')
     expect(kithCampaignId('https://kith.town/games/c1/settings#game-site')).toBe('c1')
     expect(kithCampaignId('https://kith.town/tables/c1/roster')).toBe('c1')
@@ -113,7 +115,7 @@ describe('managedTable', () => {
     expect(table).toEqual({
       campaignId: 'c1',
       name: 'The Hollow Crown',
-      url: 'https://kith.town/table/campaign/c1',
+      url: 'https://kith.town/campaigns/c1',
       member: true,
       runs: false,
       gm: false,
@@ -217,7 +219,7 @@ describe('managedTable', () => {
     expect(table?.next).toBeNull()
     expect(table?.runs).toBe(true)
     // Where a GM schedules, and a link of theirs still pastes back.
-    expect(table?.url).toBe('https://kith.town/tables/c1')
+    expect(table?.url).toBe('https://kith.town/campaigns/c1')
     expect(kithCampaignId(table?.url ?? '')).toBe('c1')
   })
 
@@ -254,7 +256,7 @@ describe('managedTable', () => {
       }),
       'c1'
     )
-    expect(table).toMatchObject({ runs: false, gm: true, url: 'https://kith.town/tables/c1' })
+    expect(table).toMatchObject({ runs: false, gm: true, url: 'https://kith.town/campaigns/c1' })
   })
 
   test('says whether Kith refused or could not be asked', async () => {

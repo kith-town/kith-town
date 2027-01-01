@@ -19,7 +19,7 @@ export const useHome = (slug: string, enabled = true) =>
 
 /** The campaign whose page this is, for what is on its tabs. */
 export function useCampaign() {
-  const { slug } = useParams({ from: '/shell/games/$slug' })
+  const { slug } = useParams({ from: '/shell/campaigns/$slug' })
   const home = useHome(slug).data?.home
   const me = useMe().data
   const myId = me?.signedIn ? me.user.id : undefined

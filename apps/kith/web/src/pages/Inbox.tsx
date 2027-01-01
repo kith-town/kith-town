@@ -306,7 +306,7 @@ function InboxEntry({
           . Take them off if they’ve left it.
         </>,
         item.table ? (
-          <Button slot="actions" href={`/games/${encodeURIComponent(item.table.id)}/party`}>
+          <Button slot="actions" href={`/campaigns/${encodeURIComponent(item.table.id)}/party`}>
             Open Party
           </Button>
         ) : null
@@ -503,7 +503,7 @@ function Lines({ item, shell, onDone }: EntryProps<'lines'>) {
         onDone(null)
         mark.mutate({ suggestionId: item.suggestionId, read: true })
         if (item.table)
-          void navigate({ to: '/games/$slug/safety', params: { slug: item.table.id } })
+          void navigate({ to: '/campaigns/$slug/safety', params: { slug: item.table.id } })
       }}
     >
       Open the list

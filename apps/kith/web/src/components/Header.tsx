@@ -20,7 +20,11 @@ const MENU = [
   { to: '/', label: 'Home', over: /^\/$/ },
   { to: '/agenda', label: 'Agenda', over: /^\/agenda/ },
   // A GM's old addresses are under /tables: the menu is right on the way to the new one.
-  { to: '/games', label: 'Campaigns', over: /^\/(?:games|people|circles|tables|table)(?:\/|$)/ },
+  {
+    to: '/campaigns',
+    label: 'Campaigns',
+    over: /^\/(?:campaigns|people|circles|tables|table)(?:\/|$)/
+  },
   { to: '/inbox', label: 'Inbox', over: /^\/(?:inbox|surveys)/ }
 ] as const
 

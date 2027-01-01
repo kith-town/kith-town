@@ -14,12 +14,16 @@ import type { Viewer } from './visibility.ts'
  * Leaving the scope (the hub, another game, the agenda) is still a link away,
  * which is all the cross-game coordination there needs to be.
  *
- * The scope is `/games/<slug>`, with no trailing slash, because that is the URL
- * every link and every Discord post already uses: a scope of `/games/<slug>/`
+ * The scope is `/campaigns/<slug>`, with no trailing slash, because that is the URL
+ * every link and every Discord post already uses: a scope of `/campaigns/<slug>/`
  * would leave the home base itself outside its own app. A slug that is a
  * prefix of another slug would share part of that scope; the service worker
  * (public/game-sw.js) only acts on its exact game, so all that can happen is a
  * link between the two staying inside the app.
+ *
+ * Its `id` is still the address campaigns had before (`/games/<slug>`), which is how a browser
+ * knows an app already on a home screen: this is that app, not another. Whether it takes the new
+ * scope is the browser's to decide, and one that doesn't shows its address bar over the pages.
  *
  * Visibility is decided where it always is, in `listingFor`. A
  * members-only one has no manifest for anyone who
@@ -41,7 +45,7 @@ export interface GameApp {
 export const APP_BACKGROUND = '#1f1610'
 
 export function scopeOf(slug: string): string {
-  return `/games/${encodeURIComponent(slug)}`
+  return `/campaigns/${encodeURIComponent(slug)}`
 }
 
 /** Only for a game the viewer may see. */
@@ -97,7 +101,7 @@ export function iconUrl(app: GameApp, size: IconSize): string {
 export function manifestFor(app: GameApp) {
   const scope = scopeOf(app.slug)
   return {
-    id: scope,
+    id: `/games/${encodeURIComponent(app.slug)}`,
     name: installName(app),
     short_name: app.name,
     ...(app.description ? { description: app.description } : {}),

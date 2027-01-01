@@ -5,7 +5,7 @@ import { SIGNED_IN, standIn } from './stand-in'
 import { wikiList, wikiPage } from './wiki-pages'
 
 /** A campaign's Wiki tab: its list, a page, what links between them, and what only its GM is shown. */
-const WIKI = '/games/lantern-road/wiki'
+const WIKI = '/campaigns/lantern-road/wiki'
 const AT = '/homes/lantern-road/wiki'
 const oda = wikiPage({
   summary: 'Keeps the well',
@@ -264,7 +264,7 @@ test('a save is read in its history, and put back', async ({ page }) => {
 })
 
 for (const [what, from] of [
-  ['a page', '/games/lantern-road/oda'],
+  ['a page', '/campaigns/lantern-road/oda'],
   ['a table’s page', '/table/campaign/lantern-road/oda']
 ] as const)
   test(`the address ${what} had before leads to it`, async ({ page }) => {
@@ -288,7 +288,7 @@ test('somebody not in the campaign has no Wiki tab', async ({ page }) => {
     }
   })
   await page.goto(WIKI)
-  await expect(page).toHaveURL('/games/lantern-road')
+  await expect(page).toHaveURL('/campaigns/lantern-road')
   await expect(
     page.getByRole('navigation', { name: 'Campaign', exact: true }).getByText('Wiki')
   ).toHaveCount(0)

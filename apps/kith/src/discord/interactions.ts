@@ -353,7 +353,7 @@ async function campaignCommand(
               type: ComponentType.BUTTON,
               style: ButtonStyle.LINK,
               label: 'Open on Kith.town',
-              url: `${ctx.origin}/games/${encodeURIComponent(answer.card.id)}`
+              url: `${ctx.origin}/campaigns/${encodeURIComponent(answer.card.id)}`
             })
           ]
         }

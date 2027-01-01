@@ -60,16 +60,16 @@ export function signUpThroughSignIn(
 }
 
 /** Where "Run a campaign" goes, on the way in as after it. */
-export const RUN_ONE = '/games?show=run'
+export const RUN_ONE = '/campaigns?show=run'
 
 /** What signing in is on the way to, read from its `to`: joining a campaign, or running one. */
 export function wayTo(to: string | null): { run: true } | { campaign: string } | null {
-  if (to === RUN_ONE) return { run: true }
+  if (to === RUN_ONE || to === '/games?show=run') return { run: true }
   if (!to?.startsWith('/')) return null
   try {
     const { pathname, searchParams } = new URL(to, 'https://kith.invalid')
     // Any of the campaign's tabs: signed out, each shows the same page.
-    const slug = /^\/games\/([^/]+)(?:\/[^/]+)?\/?$/.exec(pathname)?.[1]
+    const slug = /^\/(?:campaigns|games)\/([^/]+)(?:\/[^/]+)?\/?$/.exec(pathname)?.[1]
     if (!slug || searchParams.get('signup') !== 'in') return null
     return { campaign: decodeURIComponent(slug) }
   } catch {

@@ -4,7 +4,7 @@ import { SIGNED_IN, failed, standIn } from './stand-in'
 import { wikiList, wikiPage } from './wiki-pages'
 
 /** Writing a page of the wiki: nothing goes on one click, and nothing unsaved is lost. */
-const PAGE = '/games/lantern-road/wiki/bell'
+const PAGE = '/campaigns/lantern-road/wiki/bell'
 const AT = '/homes/lantern-road/wiki/bell'
 
 async function campaign(page: Page, over: Record<string, object> = {}) {

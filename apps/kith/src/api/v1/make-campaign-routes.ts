@@ -31,7 +31,7 @@ const NewCampaign = z
 
 const made = json(
   z.object({
-    id: z.string().openapi({ description: 'Its address: /games/{id}.' }),
+    id: z.string().openapi({ description: 'Its address: /campaigns/{id}.' }),
     also: AlsoMade.optional().openapi({
       description:
         'Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way).'

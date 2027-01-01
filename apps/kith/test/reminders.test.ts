@@ -338,7 +338,7 @@ describe('what the nudge says', () => {
     expect(String(dms()[0]?.body.content ?? '')).toContain('haven’t said whether you’re coming')
     // No attendance post up: the campaign's page takes the answer.
     expect(String(dms()[0]?.body.content ?? '')).toContain(
-      'Answer on Kith.town: https://kith.town/games/'
+      'Answer on Kith.town: https://kith.town/campaigns/'
     )
   })
 

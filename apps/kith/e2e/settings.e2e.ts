@@ -4,7 +4,7 @@ import { CAMPAIGN_HOME } from './campaign-home'
 import { SIGNED_IN, standIn } from './stand-in'
 
 /** A campaign's Settings: what every campaign sets, and a page for each thing few do. */
-const HERE = '/games/lantern/settings'
+const HERE = '/campaigns/lantern/settings'
 const OWNED = { ...me, circles: [{ ...me.circles[0], role: 'owner', connected: false }] }
 const words = { system: null, tagline: null, pitch: null, blurb: null, image: null, logo: null }
 const as = (over: object = {}, own: object = {}) => ({

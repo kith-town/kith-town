@@ -94,7 +94,7 @@ async function done(
     }
     case 'page': {
       const page = await client.wikiPage(id, ask.page)
-      const recaps = `${KITH_SITE}/games/${encodeURIComponent(id)}/sessions#past-`
+      const recaps = `${KITH_SITE}/campaigns/${encodeURIComponent(id)}/sessions#past-`
       return {
         ...withPicture(page),
         mentions: page.mentions.map(

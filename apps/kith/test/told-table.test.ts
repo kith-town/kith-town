@@ -209,7 +209,7 @@ describe('when it keeps failing', () => {
     expect(dmed()).toHaveLength(1)
     expect(dmed()[0]).toMatchObject({
       path: '/channels/dm-gm/messages',
-      content: expect.stringContaining('https://kith.town/games/umbra/settings')
+      content: expect.stringContaining('https://kith.town/campaigns/umbra/settings')
     })
   })
 

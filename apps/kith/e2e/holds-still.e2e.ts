@@ -28,7 +28,7 @@ const CARD = {
   system: 'Lanternfall',
   tagline: 'Walk softly, carry a lamp.',
   description: null,
-  url: '/games/lantern-road',
+  url: '/campaigns/lantern-road',
   imageUrl: null,
   logoUrl: null,
   next: NEXT,
@@ -212,7 +212,7 @@ test('a campaign’s head and its tabs are drawn once', async ({ page, isMobile 
       ]
     }
   })
-  await page.goto('/games/lantern-road/party')
+  await page.goto('/campaigns/lantern-road/party')
   const tab = page
     .getByRole('navigation', { name: 'Campaign', exact: true })
     .getByRole('link', { name: 'Sessions' })
@@ -242,7 +242,7 @@ test('a page shows its parts and the footer once every answer is in, not one by 
   // Two answers come long before the rest.
   for (const path of ['/api/v1/me', '/api/v1/me/tables'] as const)
     await page.route(`**${path}`, route => route.fulfill({ json: CAMPAIGN[path] }))
-  await page.goto('/games?show=run')
+  await page.goto('/campaigns?show=run')
   const footer = page.locator('st-footer.site-footer')
   const row = page.locator('st-campaign-row')
   await expect(page.getByRole('heading', { level: 1, name: 'Campaigns' })).toBeVisible()
@@ -263,7 +263,7 @@ test('a campaign’s next tab waits for its own answers too', async ({ page }) =
   })
   const all = await answer(page, CAMPAIGN)
   all()
-  await page.goto('/games/lantern-road/sessions')
+  await page.goto('/campaigns/lantern-road/sessions')
   const inside = page.locator('.halves-main')
   await expect(inside).toHaveAttribute('aria-busy', 'false')
   await page.route('**/api/v1/**', async route => {
@@ -295,7 +295,7 @@ test('a campaign opens on its Overview with its plan in, and is there at once on
   await page.route('**/api/v1/homes/lantern-road', route =>
     route.fulfill({ json: CAMPAIGN['/api/v1/homes/lantern-road'] })
   )
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   const inside = page.locator('.halves-main')
   await expect(page.getByRole('heading', { name: 'The Lantern Road' })).toBeVisible()
   await page.waitForTimeout(300)
@@ -329,7 +329,7 @@ test('an answer that never comes holds a page only so long', async ({ page }) =>
   await answer(page, CAMPAIGN)
   for (const path of ['/api/v1/me', '/api/v1/me/tables'] as const)
     await page.route(`**${path}`, route => route.fulfill({ json: CAMPAIGN[path] }))
-  await page.goto('/games?show=run')
+  await page.goto('/campaigns?show=run')
   await expect(page.getByRole('link', { name: 'The Lantern Road' })).toBeVisible({
     timeout: 10_000
   })
@@ -368,7 +368,7 @@ test('changing a campaign’s tab keeps the keyboard’s place and the page’s'
   const release = await answer(page, CAMPAIGN)
   release()
   await page.setViewportSize({ width: 390, height: 260 })
-  await page.goto('/games/lantern-road/party')
+  await page.goto('/campaigns/lantern-road/party')
   const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
   await expect(page.getByRole('heading', { name: 'The Lantern Road' })).toBeVisible()
   // The page's words settle first: a font that lands late moves the page too.
@@ -390,7 +390,7 @@ test('the open tab and the one the keyboard is on stay clear of the row’s fade
   const release = await answer(page, CAMPAIGN)
   release()
   await page.setViewportSize({ width: 390, height: 700 })
-  await page.goto('/games/lantern-road/surveys')
+  await page.goto('/campaigns/lantern-road/surveys')
   // Longer words than ours, so a tab ends inside the row but under its fade.
   await page.addStyleTag({ content: '.table-tabs a { letter-spacing: 4px }' })
   const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
@@ -413,7 +413,7 @@ test('a campaign’s data landing leaves the tab the keyboard is on in sight', a
   // Seen here before, so its tabs stand before its name is in.
   await page.addInitScript(`localStorage.setItem('kith.heights', '{"name:lantern-road":35.2}')`)
   await page.setViewportSize({ width: 390, height: 700 })
-  await page.goto('/games/lantern-road/settings')
+  await page.goto('/campaigns/lantern-road/settings')
   const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
   await tabs.getByRole('link', { name: 'Overview' }).focus()
   await page.keyboard.press('Tab')
@@ -431,8 +431,8 @@ test('a player at their GM’s address goes to the campaign’s own page', async
     '/api/v1/homes/lantern-road': { asOf: 0, home: CAMPAIGN_HOME }
   })
   release()
-  await page.goto('/games/lantern-road/settings')
-  await expect(page).toHaveURL(/\/games\/lantern-road$/)
+  await page.goto('/campaigns/lantern-road/settings')
+  await expect(page).toHaveURL(/\/campaigns\/lantern-road$/)
   await expect(page.getByRole('heading', { name: 'The Lantern Road' })).toBeVisible()
 })
 
@@ -541,7 +541,7 @@ test('I can’t make it changes the button’s words and moves nothing', async (
     '/api/v1/sessions/s1/rsvp': {}
   })
   release()
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   const next = page.locator('.halves-main section').filter({ hasText: 'Next session' })
   const after = page.locator('.halves-main section').filter({ hasText: 'Upcoming sessions' })
   const parts = [page.getByRole('heading', { level: 1 }), next, next.locator('st-button'), after]
@@ -582,10 +582,10 @@ for (const [path, held, answers = AT_HOME] of [
   ['/', ['.halves-head', '.side-parts', '.halves-main']],
   ['/', ['h1', '.side-parts', '.halves-main'], FREE],
   ['/', ['.side-parts', '.halves-main'], LONG_NAMED],
-  ['/games/lantern-road', ['.table-tabs a:last-child', '.halves-main'], LONG_NAMED],
+  ['/campaigns/lantern-road', ['.table-tabs a:last-child', '.halves-main'], LONG_NAMED],
   ['/agenda', ['.halves-side a:last-child', '.halves-main', '.st-stands']],
   ['/account', ['.halves-side a:last-child', '.halves-main', 'p.st-stands']],
-  ['/games/lantern-road', ['.table-tabs a:last-child', '.halves-main']]
+  ['/campaigns/lantern-road', ['.table-tabs a:last-child', '.halves-main']]
 ] as const)
   test(`${path}${answers === FREE ? ' with nothing on' : answers === LONG_NAMED ? ' with a long name' : ''} is in its own colours and its own place before Kith says who is here`, async ({
     page

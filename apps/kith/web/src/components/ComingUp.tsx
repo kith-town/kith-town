@@ -62,7 +62,7 @@ export function ComingUp({
             title={
               <Link
                 className="title-link to-session"
-                to="/games/$slug/sessions/$sessionId"
+                to="/campaigns/$slug/sessions/$sessionId"
                 params={{ slug: plan.id, sessionId: session.sessionId }}
               >
                 {sessionOf(session.title, plan.name) ?? session.title}

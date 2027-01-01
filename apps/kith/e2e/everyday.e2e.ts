@@ -98,6 +98,6 @@ test('the Inbox puts people first, and a line or veil names nobody', async ({ pa
   await expect(ask).not.toContainText('Discord')
   await ask.getByRole('button', { name: 'Keep session' }).click()
   await main.getByRole('button', { name: /^Open the list/ }).click()
-  await expect(page).toHaveURL(/\/games\/lantern-road\/safety$/)
+  await expect(page).toHaveURL(/\/campaigns\/lantern-road\/safety$/)
   expect(read).toEqual({ read: true })
 })

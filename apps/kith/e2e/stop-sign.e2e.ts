@@ -47,7 +47,7 @@ const campaign = (gm = false) => {
 
 test('pressed by a player, it pauses the page until they resume', async ({ page }) => {
   await standIn(page, campaign().answers)
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   const sign = page.getByRole('button', { name: 'Stop Sign' })
   await expect(sign).toBeInViewport()
 
@@ -77,7 +77,7 @@ test('a GM reads who pressed it only when they ask, on their own tabs too', asyn
   const { answers, press } = campaign(true)
   press()
   await standIn(page, answers)
-  await page.goto('/games/lantern-road/settings')
+  await page.goto('/campaigns/lantern-road/settings')
   const pause = page.getByRole('alert', { name: 'Stop Sign' })
   await expect(pause).toContainText('The Lantern Road is paused')
   await expect(pause).not.toContainText('Ada')
@@ -95,7 +95,7 @@ test('a press that didn’t go through says so', async ({ page }) => {
         json: { error: { code: 'internal', message: 'Something went wrong.' } }
       })
   })
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   await page.getByRole('button', { name: 'Stop Sign' }).click()
   await page.getByRole('button', { name: 'Yes, stop the game' }).click()
   await expect(page.getByRole('alert')).toContainText('the Stop Sign may not be up')
@@ -106,7 +106,7 @@ test('nobody outside the campaign has a Stop Sign', async ({ page }) => {
     'GET /session': SIGNED_IN,
     'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, member: false } }
   })
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Stop Sign' })).toHaveCount(0)
 })
@@ -132,7 +132,7 @@ test('while Discord can’t say who has the role, the button and a refused press
     },
     'POST /homes/lantern-road/stop': unsure
   })
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   const sign = page.getByRole('button', { name: 'Stop Sign' })
   await expect(sign).toBeVisible()
   // The press asks for the sign again, and that answer is held back.
@@ -151,7 +151,7 @@ test('while Discord can’t say who has the role, the button and a refused press
 test('on a phone it stands in a strip of its own that covers nothing', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await standIn(page, campaign().answers)
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   const sign = page.getByRole('button', { name: 'Stop Sign' })
   await expect(sign).toBeVisible()
   const strip = page.locator('st-stop-sign')

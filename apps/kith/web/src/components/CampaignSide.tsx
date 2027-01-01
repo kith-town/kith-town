@@ -43,7 +43,7 @@ function Known({ overview }: { overview: boolean }) {
   const { listing, links } = home
   const where = listing.where === 'voice' ? 'Voice' : listing.where
   const system = listing.system
-  const to = { to: '/games/$slug', params: { slug } } as const
+  const to = { to: '/campaigns/$slug', params: { slug } } as const
   return (
     <>
       {listing.heroUrl ? (

@@ -107,17 +107,18 @@ afterEach(async () => {
 
 describe("a game's manifest", () => {
   it('makes the game its own app, scoped to its own path, with an icon cut from its art', async () => {
-    const res = await get('/games/umbra/manifest.webmanifest')
+    const res = await get('/campaigns/umbra/manifest.webmanifest')
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('application/manifest+json')
     expect(res.headers.get('cache-control')).toContain('private')
     expect(await res.json()).toEqual({
+      // As apps already installed know it, from before campaigns moved.
       id: '/games/umbra',
       name: 'Kith.town: The Age of Umbra',
       short_name: 'The Age of Umbra',
       description: 'Shadows fall.',
-      start_url: '/games/umbra',
-      scope: '/games/umbra',
+      start_url: '/campaigns/umbra',
+      scope: '/campaigns/umbra',
       display: 'standalone',
       background_color: '#1f1610',
       theme_color: '#1f1610',
@@ -139,27 +140,29 @@ describe("a game's manifest", () => {
   })
 
   it('has none for a hidden game, except for whoever may see it', async () => {
-    const missing = await (await get('/games/nope/manifest.webmanifest')).json()
+    const missing = await (await get('/campaigns/nope/manifest.webmanifest')).json()
     for (const slug of ['secret']) {
-      const res = await get(`/games/${slug}/manifest.webmanifest`, await as('1001'))
+      const res = await get(`/campaigns/${slug}/manifest.webmanifest`, await as('1001'))
       expect(res.status).toBe(404)
       expect(await res.json()).toEqual(missing)
     }
     await makeGm(env, '1003')
     for (const slug of ['secret']) {
-      expect((await get(`/games/${slug}/manifest.webmanifest`, await as('1003'))).status).toBe(200)
+      expect((await get(`/campaigns/${slug}/manifest.webmanifest`, await as('1003'))).status).toBe(
+        200
+      )
     }
   })
 })
 
 describe("a game's pages", () => {
   it("load with the game's manifest already linked, and its name on the home screen", async () => {
-    for (const path of ['/games/umbra', '/games/umbra/house-rules']) {
+    for (const path of ['/campaigns/umbra', '/campaigns/umbra/house-rules']) {
       const res = await get(path)
       expect(res.status).toBe(200)
       const html = await res.text()
       expect(html).toContain(
-        '<link rel="manifest" href="/games/umbra/manifest.webmanifest" crossorigin="use-credentials" />'
+        '<link rel="manifest" href="/campaigns/umbra/manifest.webmanifest" crossorigin="use-credentials" />'
       )
       expect(html).toContain(
         '<meta name="apple-mobile-web-app-title" content="Kith.town: The Age of Umbra" />'
@@ -172,7 +175,7 @@ describe("a game's pages", () => {
   })
 
   it('say nothing of a hidden game to anyone who may not see it', async () => {
-    const html = await (await get('/games/secret', await as('1001'))).text()
+    const html = await (await get('/campaigns/secret', await as('1001'))).text()
     expect(html).toContain('<div id="root">')
     expect(html).not.toContain('manifest')
     expect(html).not.toContain('Secret table')
@@ -217,7 +220,7 @@ function meta(html: string): Record<string, string> {
 
 describe("a game's link preview", () => {
   it('unfurls as the game: its name, its tagline, its art cut to size', async () => {
-    for (const path of ['/games/umbra', '/games/umbra/join']) {
+    for (const path of ['/campaigns/umbra', '/campaigns/umbra/join']) {
       const html = await (await get(path)).text()
       expect(html).toContain(`<link rel="canonical" href="https://kith.town${path}"`)
       const tags = meta(html)
@@ -235,7 +238,7 @@ describe("a game's link preview", () => {
   })
 
   it('wears the plain Kith.town card for a game with no art', async () => {
-    const tags = meta(await (await get('/games/bare')).text())
+    const tags = meta(await (await get('/campaigns/bare')).text())
     expect(tags['og:title']).toBe('Bare')
     expect(tags['og:image']).toBe('https://kith.test/og-campaign.png')
     // No words of its own: nothing, rather than Kith's.
@@ -245,7 +248,7 @@ describe("a game's link preview", () => {
   it('is the public card whoever pastes the link: a members-only game unfurls as Kith', async () => {
     await makeGm(env, '1003')
     for (const slug of ['secret', 'nope']) {
-      const html = await (await get(`/games/${slug}`, await as('1003'))).text()
+      const html = await (await get(`/campaigns/${slug}`, await as('1003'))).text()
       const tags = meta(html)
       expect(tags['og:title']).toBe('Kith.town: scheduling for tabletop campaigns')
       expect(tags['og:image']).toBe('https://kith.town/og.png')

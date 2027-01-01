@@ -3,7 +3,7 @@
     "title": "Public",
     "pages": [
       { "path": "/", "label": "Front page" },
-      { "path": "/games/", "label": "Campaigns" },
+      { "path": "/campaigns/", "label": "Campaigns" },
       { "path": "/about", "label": "About" }
     ]
   }

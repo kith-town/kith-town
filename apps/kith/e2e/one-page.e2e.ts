@@ -13,7 +13,7 @@ const as = (gm: boolean) => ({
 })
 const tabs = (page: Page) =>
   page.getByRole('navigation', { name: 'Campaign', exact: true }).getByRole('link')
-const HERE = '/games/lantern-road'
+const HERE = '/campaigns/lantern-road'
 
 for (const [before, now] of [
   ['', ''],
@@ -40,14 +40,14 @@ test('the list of those you run moved to Campaigns', async ({ page }) => {
   })
   for (const path of ['/tables', '/circles']) {
     await page.goto(path)
-    await expect(page).toHaveURL(/\/games\?show=run$/)
+    await expect(page).toHaveURL(/\/campaigns\?show=run$/)
   }
 })
 
 test('for a player, who runs none, the old list of campaigns is theirs', async ({ page }) => {
   await standIn(page, { ...as(false), 'GET /homes': { asOf: 0, games: [] } })
   await page.goto('/tables')
-  await expect(page).toHaveURL(/\/games\?show=yours$/)
+  await expect(page).toHaveURL(/\/campaigns\?show=yours$/)
 })
 
 test('one linked to a game site opens there from the top of every tab', async ({ page }) => {

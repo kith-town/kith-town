@@ -98,7 +98,7 @@ test('the Session 0 checklist ticks off what is there, and nothing starts the ca
   page
 }) => {
   let sent: unknown
-  await open(page, '/games/lantern-road', {
+  await open(page, '/campaigns/lantern-road', {
     'PATCH /campaigns/lantern-road': route => {
       sent = route.request().postDataJSON()
       return route.fulfill({ json: { ...waiting, acceptingSignups: false } })
@@ -127,7 +127,7 @@ test('the Session 0 checklist ticks off what is there, and nothing starts the ca
 })
 
 test('with no Session 0 yet, the checklist offers one', async ({ page }) => {
-  await open(page, '/games/lantern-road', {
+  await open(page, '/campaigns/lantern-road', {
     'GET /homes/lantern-road': {
       asOf: NOW,
       home: {
@@ -146,7 +146,7 @@ test('the Inbox’s link opens the date poll, and sending it leaves its answers 
 }) => {
   let polls: object[] = []
   let sent: { slots: { startsAt: number; endsAt: number }[] } | null = null
-  await open(page, '/games/lantern-road#find-a-date', {
+  await open(page, '/campaigns/lantern-road#find-a-date', {
     'GET /campaigns/lantern-road/record': route => route.fulfill({ json: { ...record, polls } }),
     'POST /campaigns/lantern-road/poll': route => {
       sent = route.request().postDataJSON()
@@ -166,12 +166,12 @@ test('the Inbox’s link opens the date poll, and sending it leaves its answers 
   expect(sent!.slots[0]!.endsAt - sent!.slots[0]!.startsAt).toBe(3 * 3600)
   await expect(item.getByRole('link', { name: 'See the answers' })).toHaveAttribute(
     'href',
-    '/games/lantern-road/sessions#polls'
+    '/campaigns/lantern-road/sessions#polls'
   )
 })
 
 test('a survey’s answers have their own page, by question or by player', async ({ page }) => {
-  await open(page, '/games/lantern-road/surveys')
+  await open(page, '/campaigns/lantern-road/surveys')
   await page.getByRole('link', { name: /Session Zero Checklist/ }).click()
   await expect(page).toHaveURL(/\/surveys\/sv-1$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Session Zero Checklist')

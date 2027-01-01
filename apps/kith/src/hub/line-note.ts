@@ -3,18 +3,16 @@ import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { ORIGIN } from '../origins.ts'
 
-/**
- * Where a campaign's lines and veils are: it opens the Safety tab. Notes already left are known by
- * these very words (`isLineNote`), so the address stays as it was.
- */
-export const linesUrl = (campaignId: string) => `${ORIGIN}/games/${campaignId}#lines`
+/** Where a campaign's lines and veils are: it opens the Safety tab. */
+export const linesUrl = (campaignId: string) => `${ORIGIN}/campaigns/${campaignId}#lines`
 
 /**
  * What a new line or veil (./lines.ts) leaves in the suggestion box. Never the words: a suggestion
- * is read by more people, and doors, than the list is.
+ * is read by more people, and doors, than the list is. Notes already left are known by these very
+ * words (`isLineNote`), so the address in them stays as it was: it redirects.
  */
 export const lineNote = (campaignId: string) =>
-  `There’s a new entry in this campaign’s lines and veils: ${linesUrl(campaignId)}`
+  `There’s a new entry in this campaign’s lines and veils: ${ORIGIN}/games/${campaignId}#lines`
 
 /** Whether a suggestion is that note, and not words somebody left. */
 export const isLineNote = (note: {

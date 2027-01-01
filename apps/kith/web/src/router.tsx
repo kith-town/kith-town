@@ -15,18 +15,16 @@ import {
   redirect,
   useRouterState
 } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
 import { noteCameFrom } from './came-from.ts'
 import { arrived, firstPage, useRouteTitle } from './title.ts'
 import { showTimesIn } from './zone.ts'
 import { CampaignStop } from './components/CampaignStop.tsx'
-import { Missed } from './components/Missed.tsx'
-import { Header } from './components/Header.tsx'
 import { SkipLink } from './components/SkipLink.tsx'
 import { AfloatStrip } from './components/Afloat.tsx'
 import { Offline } from '@kithtown/ui/react/offline'
 import { SiteFooter } from './components/SiteFooter.tsx'
-import { Unreached, unreached } from './components/Unreached.tsx'
+import { Shell } from './components/Shell.tsx'
+import { unreached } from './components/Unreached.tsx'
 import { Home } from './pages/Home.tsx'
 import { Games } from './pages/Games.tsx'
 import { CampaignFrame } from './pages/Campaign.tsx'
@@ -59,73 +57,8 @@ import { SafetyTab } from './pages/SafetyTab.tsx'
 import { WikiPageTab, WikiTab } from './pages/WikiTab.tsx'
 import { SessionTab } from './pages/SessionTab.tsx'
 import { CircleChangesTab, CircleSettingsTab } from './pages/CircleAdmin.tsx'
-import { farewell } from './farewell.ts'
-import { signInHref } from './signin.ts'
 import { SignInPage } from './pages/SignIn.tsx'
 import { SignedIn } from './pages/SignedIn.tsx'
-
-/** The pages anybody may open, which show somebody signed out what is theirs to see. */
-const OPEN: readonly string[] = [
-  '/shell/',
-  '/shell/games/$slug/',
-  '/shell/games/$slug/party',
-  '/shell/games/$slug/sessions'
-]
-
-/**
- * Every page here wears the site header, and is for people who have signed in. Signed out, the
- * only ones are the front page and each campaign's own, as somebody not in it sees it (`OPEN`),
- * which bring a header of their own. A page under a campaign goes to the campaign's own, the list
- * of campaigns to the front page, and anything else asks them to sign in and comes back to it.
- */
-function Shell() {
-  const me = useMe()
-  // The page that is drawn, not the address: that changes first, with the last page still up.
-  const route = useRouterState({ select: state => state.matches.at(-1)?.routeId ?? '' })
-  const path = useRouterState({ select: state => state.matches.at(-1)?.pathname ?? '' })
-  // A GM looking at their campaign as a stranger sees all of a stranger's page.
-  const poster = useRouterState({
-    select: state =>
-      state.matches.some(m => m.routeId === '/shell/games/$slug' && m.search.as === 'stranger')
-  })
-  // Not known is not signed out: it keeps the address.
-  if (!me.data) return <Unreached me={me} />
-  if (!me.data.signedIn) return OPEN.includes(route) ? <Outlet /> : <PublicOnly key={path} />
-  return (
-    <>
-      {poster ? null : <Header coal />}
-      <Missed />
-      <Outlet />
-    </>
-  )
-}
-
-function PublicOnly() {
-  // Read once: while the redirect below is under way the router's location is
-  // already the target, and reading it again would send it on to "/".
-  const [[path, search]] = useState((): [string, string] => [
-    window.location.pathname,
-    window.location.search
-  ])
-  // What only its GM opens is asked for by its GM: they sign in and are back at it.
-  const gms =
-    /^\/games\/[^/]+\/(?:surveys(?:\/[^/]+)?|settings(?:\/[^/]+)?|sessions\/[^/]+)\/?$/.test(path)
-  const game = gms ? null : path.match(/^\/(?:games|table\/campaign)\/([^/]+)/)
-  if (game)
-    return <Navigate to="/games/$slug" params={{ slug: decodeURIComponent(game[1]!) }} replace />
-  // So is the list of those you run.
-  const run = new URLSearchParams(search).get('show') === 'run' && farewell() === null
-  if (run) return <AskToSignIn />
-  // Deleting one's data signs out on the spot: the front page says goodbye.
-  if (/^\/(?:games|find)\/?$/.test(path) || farewell() !== null) return <Navigate to="/" replace />
-  return <AskToSignIn />
-}
-
-/** A page for people who have signed in, opened signed out: sign in, then back to it. */
-function AskToSignIn() {
-  useEffect(() => window.location.replace(signInHref()), [])
-  return <main className="page" aria-busy="true" />
-}
 
 /** Every page, then the site footer under it, unseen until Kith knows who is looking. */
 function Root() {
@@ -164,12 +97,30 @@ const find = createRoute({
   getParentRoute: () => shell,
   path: '/find',
   beforeLoad: () => {
-    throw redirect({ to: '/games', replace: true })
+    throw redirect({ to: '/campaigns', replace: true })
   }
+})
+/**
+ * Campaigns were at `/games` until January 2027, and every link shared before then says so. The
+ * Worker redirects them (src/http/moved.ts); this is for one followed inside the site, or
+ * opened with no connection.
+ */
+const toCampaigns = ({ location }: { location: { href: string } }) => {
+  throw redirect({ href: location.href.replace(/^\/games/i, '/campaigns'), replace: true })
+}
+const oldGames = createRoute({
+  getParentRoute: () => shell,
+  path: '/games',
+  beforeLoad: toCampaigns
+})
+const oldGame = createRoute({
+  getParentRoute: () => shell,
+  path: '/games/$',
+  beforeLoad: toCampaigns
 })
 const games = createRoute({
   getParentRoute: () => shell,
-  path: '/games',
+  path: '/campaigns',
   component: Games,
   validateSearch: (search: Record<string, unknown>): GamesSearch => ({
     ...(SHOWS.includes(search.show) ? { show: search.show as Show } : {}),
@@ -182,7 +133,7 @@ const games = createRoute({
 /** A campaign: its head and tabs stay on the page while its tabs change under them. */
 const campaign = createRoute({
   getParentRoute: () => shell,
-  path: '/games/$slug',
+  path: '/campaigns/$slug',
   component: CampaignFrame,
   // Its GM looks at it as somebody not in it would.
   validateSearch: (search: Record<string, unknown>): { as?: 'stranger' } =>
@@ -256,7 +207,7 @@ const settingsPart = createRoute({
 /** One survey's answers, everybody's or one player's: a page of its own, not a tab. */
 const surveyResults = createRoute({
   getParentRoute: () => shell,
-  path: '/games/$slug/surveys/$surveyId',
+  path: '/campaigns/$slug/surveys/$surveyId',
   component: SurveyResults,
   validateSearch: (search: Record<string, unknown>): { player?: string } =>
     typeof search.player === 'string' ? { player: search.player } : {},
@@ -266,9 +217,9 @@ const surveyResults = createRoute({
 /** A campaign's pages were here before the wiki had them: each kept its address in it. */
 const gamePage = createRoute({
   getParentRoute: () => shell,
-  path: '/games/$slug/$page',
+  path: '/campaigns/$slug/$page',
   beforeLoad: ({ params }) => {
-    throw redirect({ to: '/games/$slug/wiki/$page', params, replace: true })
+    throw redirect({ to: '/campaigns/$slug/wiki/$page', params, replace: true })
   }
 })
 const inbox = createRoute({
@@ -291,7 +242,7 @@ function Tables() {
   const me = useMe().data
   const runs = me?.signedIn === true && me.runsTable
   const show = runs || Object.keys(search).length ? 'run' : 'yours'
-  return <Navigate to="/games" search={{ show, ...search }} replace />
+  return <Navigate to="/campaigns" search={{ show, ...search }} replace />
 }
 const tables = createRoute({
   getParentRoute: () => shell,
@@ -331,7 +282,7 @@ const circles = createRoute({
   path: '/circles',
   validateSearch: runSearch,
   beforeLoad: ({ search }) => {
-    throw redirect({ to: '/games', search: { show: 'run', ...search }, replace: true })
+    throw redirect({ to: '/campaigns', search: { show: 'run', ...search }, replace: true })
   }
 })
 const toCircleSettings = ({ params }: { params: { id: string } }) => {
@@ -406,9 +357,9 @@ const knowledge = createRoute({
   path: '/table/$kind/$id/$slug',
   // Game days are retired: a day's old page link goes to the list of games.
   beforeLoad: ({ params: { kind, id, slug } }) => {
-    if (kind !== 'campaign') throw redirect({ to: '/games', replace: true })
+    if (kind !== 'campaign') throw redirect({ to: '/campaigns', replace: true })
     throw redirect({
-      to: '/games/$slug/wiki/$page',
+      to: '/campaigns/$slug/wiki/$page',
       params: { slug: id, page: slug },
       replace: true
     })
@@ -527,6 +478,8 @@ const routeTree = rootRoute.addChildren([
   shell.addChildren([
     home,
     find,
+    oldGames,
+    oldGame,
     games,
     campaign.addChildren([
       overview,

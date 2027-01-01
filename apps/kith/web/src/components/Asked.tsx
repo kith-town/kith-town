@@ -17,7 +17,7 @@ export function Asked({ game }: { game: GameSummary }) {
   return (
     <section className="side-box asked">
       <h2>
-        <Link to="/games/$slug" params={{ slug: game.slug }} className="title-link">
+        <Link to="/campaigns/$slug" params={{ slug: game.slug }} className="title-link">
           {game.name}
         </Link>
       </h2>

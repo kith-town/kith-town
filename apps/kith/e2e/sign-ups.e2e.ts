@@ -43,7 +43,7 @@ for (const [name, over, says, buttons] of [
       'GET /me': me,
       'GET /homes/lantern-road': home(over)
     })
-    await page.goto('/games/lantern-road')
+    await page.goto('/campaigns/lantern-road')
     const wayIn = page.locator('.halves-actions')
     await expect(wayIn.getByText(says)).toBeVisible()
     await expect(wayIn.getByRole('button')).toHaveCount(buttons.length)
@@ -66,7 +66,7 @@ test('asking to join can carry a message, and needs none', async ({ page }) => {
       return route.fulfill({ json: { outcome: 'asked' } })
     }
   })
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   const ask = page.locator('st-dialog[open]')
   await page.getByRole('button', { name: 'Ask to join' }).click()
   await ask.getByRole('button', { name: 'Cancel' }).click()
@@ -86,7 +86,7 @@ test('a campaign not accepting sign-ups has no way in on its page', async ({ pag
     'GET /me': me,
     'GET /homes/lantern-road': home({ open: false })
   })
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   await expect(page.getByRole('heading', { name: 'Party', exact: true })).toBeVisible()
   await expect(page.locator('.halves-actions')).toHaveCount(0)
 })
@@ -102,7 +102,7 @@ test('somebody in a running campaign is shown the invite to its Discord server',
       [{ person: SIGNED_IN.user, role: 'player', character: null, mine: true }]
     )
   })
-  await page.goto('/games/lantern-road')
+  await page.goto('/campaigns/lantern-road')
   const join = page.getByRole('link', { name: 'Join the Discord server' })
   await expect(join).toHaveAttribute('href', 'https://discord.gg/inv1')
   // A seat in a running one is given up below its roster, never beside the invite.
@@ -153,7 +153,7 @@ test('signed out, asking to join leads to a form that says what it is for', asyn
     'GET /homes/lantern-road': home({ state: 'RUNNING', visibility: 'public', capacity: 5 })
   })
   // Every tab of it shows somebody signed out the same page.
-  await page.goto('/games/lantern-road/party')
+  await page.goto('/campaigns/lantern-road/party')
   await expect(page.getByText('4 seats open')).toBeVisible()
   await page.getByRole('button', { name: 'Ask to join' }).click()
   const ask = page.locator('st-dialog[open]')
@@ -212,7 +212,7 @@ test('Party lists who asks to join, and a no is asked once first', async ({ page
     ...partyPage(),
     'PUT /asks/ask-1': { outcome: 'declined', place: null, message: 'You said not this time.' }
   })
-  await page.goto('/games/lantern/party')
+  await page.goto('/campaigns/lantern/party')
   const asking = page.locator('section', {
     has: page.getByRole('heading', { name: 'Asking to join' })
   })
@@ -233,7 +233,7 @@ test('one switch says whether the campaign accepts sign-ups', async ({ page }) =
     ...partyPage({ joining: [] }),
     'PATCH /campaigns/lantern': { acceptingSignups: false }
   })
-  await page.goto('/games/lantern/party')
+  await page.goto('/campaigns/lantern/party')
   const toggle = page.getByRole('switch')
   await expect(toggle).toHaveAccessibleName('Accepting signups')
   await expect(toggle).toBeChecked()
@@ -254,7 +254,7 @@ test('somebody signed up can be taken out before it starts', async ({ page }) =>
       return route.fulfill({ json: party({ joining: [], signups: [] }) })
     }
   })
-  await page.goto('/games/lantern/party')
+  await page.goto('/campaigns/lantern/party')
   const off = page.getByRole('button', { name: 'Take out Wren' })
   // Somebody only interested holds no place to be taken out of.
   await expect(page.getByRole('button', { name: 'Take out Eli' })).toHaveCount(0)
@@ -291,7 +291,7 @@ test('making somebody a ghost is said beside the party, and undone there', async
       return route.fulfill({ json: seated(body.ghost) })
     }
   })
-  await page.goto('/games/lantern/party')
+  await page.goto('/campaigns/lantern/party')
   await page.getByRole('button', { name: 'More for Ada' }).click()
   await page.getByRole('button', { name: /^Make a ghost/ }).click()
   await expect(page.getByText('Ada is a ghost now. They keep their seat.')).toBeVisible()

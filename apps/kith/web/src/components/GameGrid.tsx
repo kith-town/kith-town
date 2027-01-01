@@ -13,7 +13,7 @@ export function useOpenGame(slug: string) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return
     event.preventDefault()
-    void navigate({ to: '/games/$slug', params: { slug } })
+    void navigate({ to: '/campaigns/$slug', params: { slug } })
   }
 }
 
@@ -26,7 +26,7 @@ const cardOf = (game: GameSummary): CampaignCardData => ({
   open: game.open,
   system: game.label,
   tagline: game.tagline,
-  url: `/games/${encodeURIComponent(game.slug)}`,
+  url: `/campaigns/${encodeURIComponent(game.slug)}`,
   imageUrl: cardArt(game.imageUrl),
   logoUrl: game.logoUrl,
   next: game.next,

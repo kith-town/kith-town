@@ -479,7 +479,7 @@ export class StSafety extends StElement {
 
   /** A box for each one somebody has written, and none for one nobody has. */
   #conduct({ campaignId, conduct, runs }: CampaignSafety): TemplateResult[] {
-    const page = `${KITH_SITE}/tables/${encodeURIComponent(campaignId)}/page`
+    const page = `${KITH_SITE}/campaigns/${encodeURIComponent(campaignId)}/settings/page`
     const link = (href: string, words: string): TemplateResult | typeof nothing =>
       runs
         ? html`<p class="small" part="note">

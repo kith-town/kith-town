@@ -13,5 +13,5 @@ export function ToCampaign({
   /** For a link placed inside a kit element's named slot (a day of `<st-month>`). */
   slot?: string
 }) {
-  return <Link to="/games/$slug" params={{ slug: id }} {...rest} />
+  return <Link to="/campaigns/$slug" params={{ slug: id }} {...rest} />
 }

@@ -95,7 +95,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
             ) : null}
             {runs && !next && listing.state === 'RUNNING' ? (
               <div className="row">
-                <Link to="/games/$slug/sessions" params={{ slug: id }} className="btn">
+                <Link to="/campaigns/$slug/sessions" params={{ slug: id }} className="btn">
                   Add a session
                 </Link>
               </div>
@@ -109,7 +109,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
       <section className="panel">
         <div className="panel-head label">
           <h2>Party</h2>
-          <Link to="/games/$slug/party" params={{ slug: id }}>
+          <Link to="/campaigns/$slug/party" params={{ slug: id }}>
             {runs ? 'Manage the party' : 'See the party'}
           </Link>
         </div>
@@ -158,7 +158,7 @@ function LastTime({ home }: { home: CampaignHome }) {
     <section className="panel">
       <div className="panel-head label">
         <h2>Last time</h2>
-        <Link to="/games/$slug/sessions" params={{ slug: home.listing.id }} hash="past">
+        <Link to="/campaigns/$slug/sessions" params={{ slug: home.listing.id }} hash="past">
           All recaps
         </Link>
       </div>
@@ -190,7 +190,7 @@ function After({
     <section className="panel">
       <div className="panel-head label">
         <h2>Upcoming sessions</h2>
-        <Link to="/games/$slug/sessions" params={{ slug }}>
+        <Link to="/campaigns/$slug/sessions" params={{ slug }}>
           All sessions
         </Link>
       </div>

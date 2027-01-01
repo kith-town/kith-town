@@ -108,7 +108,7 @@ const under = (page: Page, name: string) =>
 
 for (const [where, path] of [
   ['People', '/people'],
-  ['the Party tab', '/games/lantern/party']
+  ['the Party tab', '/campaigns/lantern/party']
 ] as const) {
   test(`${where} makes one ghost after another, with no wait and no reload`, async ({ page }) => {
     const { ghosts } = await party(page)
@@ -142,7 +142,7 @@ for (const [where, path] of [
 
 test('one ask to join is answered after another', async ({ page }) => {
   const { asking } = await party(page)
-  await page.goto('/games/lantern/party')
+  await page.goto('/campaigns/lantern/party')
   await page.getByRole('button', { name: 'Let them in: Esme' }).click()
   await page.getByRole('button', { name: 'Let them in: Finn' }).click({ timeout: SLOW_MS / 2 })
   await expect(page.getByText('Finn is in.')).toBeVisible()
@@ -156,7 +156,7 @@ test('leaving the site asks first while a change still waits its turn', async ({
   await makeGhost(page, 'Cleo')
   // On another page of the site they are still sent, and still asked about.
   await page.getByRole('main').getByRole('link', { name: 'The Lantern Road' }).last().click()
-  await expect(page).toHaveURL(/games.lantern/)
+  await expect(page).toHaveURL(/campaigns.lantern/)
   const asked = page.waitForEvent('dialog')
   await page.close({ runBeforeUnload: true })
   await (await asked).dismiss()
@@ -165,7 +165,7 @@ test('leaving the site asks first while a change still waits its turn', async ({
 
 test('a roster read before a change was saved does not undo it', async ({ page }) => {
   const { slowReads } = await party(page)
-  await page.goto('/games/lantern/party')
+  await page.goto('/campaigns/lantern/party')
   await expect(page.getByRole('button', { name: 'More for Bram' })).toBeVisible()
   slowReads()
   // Her answer has the roster read again, halfway through his change.
@@ -183,7 +183,7 @@ test('one refused after its page was left is still said', async ({ page }) => {
   await makeGhost(page, 'Bram')
   await makeGhost(page, 'Cleo')
   await page.getByRole('main').getByRole('link', { name: 'The Lantern Road' }).last().click()
-  await expect(page).toHaveURL(/games.lantern/)
+  await expect(page).toHaveURL(/campaigns.lantern/)
   const said = page.getByRole('alert').filter({ hasText: 'Cleo: ' })
   await expect(said).toBeVisible()
   const wide = await page.evaluate<number>('document.documentElement.scrollWidth - innerWidth')

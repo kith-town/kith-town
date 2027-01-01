@@ -37,7 +37,7 @@ for (const [button, keep, sessionsMade] of [
         return route.fulfill({ json: weekly })
       }
     })
-    await page.goto('/games/lantern/settings')
+    await page.goto('/campaigns/lantern/settings')
     const next = FIRST + DAY
     await page
       .getByLabel('First session', { exact: true })
@@ -72,7 +72,7 @@ test('counting the same day from elsewhere asks nothing', async ({ page }) => {
       return route.fulfill({ json: weekly })
     }
   })
-  await page.goto('/games/lantern/settings')
+  await page.goto('/campaigns/lantern/settings')
   await page
     .getByLabel('First session', { exact: true })
     .fill(new Date((FIRST - 14 * DAY) * 1000).toISOString().slice(0, 10))
@@ -88,7 +88,7 @@ test('a next session that stays put is not offered as one to leave', async ({ pa
     'GET /me/tables': tables,
     'GET /campaigns/lantern/plan': weekly
   })
-  await page.goto('/games/lantern/settings')
+  await page.goto('/campaigns/lantern/settings')
   await page
     .getByLabel('First session', { exact: true })
     .fill(new Date(FIRST * 1000).toISOString().slice(0, 10))
@@ -113,7 +113,7 @@ test('the line under the fields is in the zone they are', async ({ page }) => {
       cadence: { anchor: summer, intervalWeeks: 1, stated: true }
     }
   })
-  await page.goto('/games/lantern/settings')
+  await page.goto('/campaigns/lantern/settings')
   await expect(page.locator('main')).toContainText(
     /Plays every Thursday, 8:00 PM to \d+:00 [AP]M, New York time\./
   )
@@ -131,7 +131,7 @@ test('names one that only moves when the next is left', async ({ page }) => {
       regular: { ...weekly.regular, made: every }
     }
   })
-  await page.goto('/games/lantern/settings')
+  await page.goto('/campaigns/lantern/settings')
   await page
     .getByLabel('First session', { exact: true })
     .fill(new Date((FIRST + 7 * DAY) * 1000).toISOString().slice(0, 10))
@@ -156,7 +156,7 @@ test('asks about sessions made since the page was opened', async ({ page }) => {
       return route.fulfill({ json: weekly })
     }
   })
-  await page.goto('/games/lantern/settings')
+  await page.goto('/campaigns/lantern/settings')
   await page
     .getByLabel('First session', { exact: true })
     .fill(new Date((FIRST + DAY) * 1000).toISOString().slice(0, 10))
