@@ -154,6 +154,76 @@ it('sends what a page before this one left unsent', async () => {
   expect(account.item()).toMatchObject({ notes: 'left unsent', hp: 5 })
 })
 
+it('knows a save of a page before this one whose answer was lost', async () => {
+  const landed = { ...first, notes: 'one evening,\nand a', updatedAt: 50 }
+  account.seed(landed)
+  phone.set([{ ...landed, notes: 'one evening,\nand another', updatedAt: 99 }])
+  phone.storage.set('items.holding', JSON.stringify({ account: 'ana', at: { 'item-a': 10 } }))
+  const bases = { 'item-a': { from: first, sent: [50] } }
+  phone.storage.set('items.holding.bases', JSON.stringify(bases))
+  await phone.open()
+  await phone.send()
+  expect(account.item()?.notes).toBe('one evening,\nand another')
+  expect(phone.saved().status()).toBe('saved')
+})
+
+it('knows that save though the player edits before the account is reached', async () => {
+  phone = device(account, { asks: () => true })
+  const landed = { ...first, hp: 3, updatedAt: 50 }
+  account.seed(landed)
+  phone.set([{ ...landed, updatedAt: 50 }])
+  phone.storage.set('items.holding', JSON.stringify({ account: 'ana', at: { 'item-a': 10 } }))
+  phone.storage.set(
+    'items.holding.bases',
+    JSON.stringify({ 'item-a': { from: first, sent: [50] } })
+  )
+  phone.way = 'down'
+  await phone.open()
+  phone.edit({ hp: 4 })
+  await Bun.sleep(850)
+  phone.way = 'ok'
+  await phone.send()
+  expect(phone.saved().asks()).toEqual([])
+  expect(account.item()?.hp).toBe(4)
+})
+
+it('sends what a page before this one changed on top of a waiting edit', async () => {
+  phone.way = 'down'
+  phone.edit({ hp: 5 })
+  await phone.idle()
+  // It changes the list, and leaves the edit as it is.
+  phone.set([{ ...(phone.at() as Item), notes: 'from the old page', updatedAt: Date.now() + 50 }])
+  phone.way = 'ok'
+  await phone.open()
+  await phone.send()
+  expect(account.item()).toMatchObject({ hp: 5, notes: 'from the old page' })
+})
+
+it('does not undo a waiting edit that this tab’s copy of the list is late for', async () => {
+  phone.way = 'down'
+  const late = { ...(phone.at() as Item) }
+  phone.edit({ hp: 5 })
+  await phone.idle()
+  phone.set([late])
+  phone.way = 'ok'
+  await phone.open()
+  await phone.send()
+  expect(account.item()?.hp).toBe(5)
+})
+
+it('does not undo what the edit was put on since with a copy from before that', async () => {
+  const now = { ...first, notes: 'theirs', updatedAt: 300 }
+  account.seed(now)
+  const op = { id: 'op-1', unitId: 'item-a', baseSeq: 300, at: 100, kind: 'manual', source: 'page' }
+  phone.storage.set('items.holding', JSON.stringify({ account: 'ana', at: { 'item-a': 300 } }))
+  const waits = { from: now, sent: [], ops: [{ op: { ...op, patch: { hp: 5 } }, made: 1 }] }
+  phone.storage.set('items.holding.bases', JSON.stringify({ 'item-a': waits }))
+  phone.set([{ ...first, hp: 5, updatedAt: 201 }])
+  await phone.open()
+  await phone.send()
+  expect(account.item()).toMatchObject({ hp: 5, notes: 'theirs' })
+})
+
 it('leaves storage a page before this one can read', async () => {
   phone.way = 'down'
   phone.edit({ hp: 5 })
@@ -307,6 +377,18 @@ it('removes this browser’s copy at sign-out, and a late answer does not bring 
   await sending
   expect(phone.list()).toEqual([])
   expect([...phone.storage.keys()]).toEqual([])
+})
+
+it('reads nothing again when signing out did not wait for what was still being kept', async () => {
+  let kept = () => {}
+  const settle = () => new Promise<void>(done => (kept = done))
+  phone = device(account, { settle })
+  await phone.open()
+  const sending = phone.saved().kept.send()
+  phone.saved().kept.clear()
+  kept()
+  await sending
+  expect(phone.list()).toEqual([])
 })
 
 it('gets past a refused edit once the player shortens it, whatever the site changed meanwhile', async () => {

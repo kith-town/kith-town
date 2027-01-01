@@ -16,7 +16,7 @@ let waiting: ReturnType<typeof setTimeout> | undefined
 function frontModal(): Element | undefined {
   // The one with focus is in front; a drawn dialog is in its element's shadow root.
   const open = [
-    ...document.querySelectorAll<Element>('dialog[open], st-dialog, st-confirm')
+    ...document.querySelectorAll<Element>('dialog[open], st-dialog, st-confirm, st-save-ask')
   ].flatMap((element): readonly Element[] => {
     if (element instanceof HTMLDialogElement) return isModal(element) ? [element] : []
     const drawn =

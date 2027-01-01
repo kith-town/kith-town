@@ -157,6 +157,12 @@ export const LAYOUT: Specimens = {
       markup: html`<st-confirm open heading="Delete Wren Ashby?" gone="Deleted: the sheet and its notes." kept="Kept: the campaign." confirm-label="Delete" danger .first=${{ label: 'Export a copy first', does: () => undefined }}></st-confirm>`
     }
   ],
+  'st-save-ask': [
+    {
+      state: 'open',
+      markup: html`<st-save-ask open heading="Hit Points changed in two places" message="Wren Ashby was changed here and somewhere else. Which one should it keep?" mine="3" theirs="5"></st-save-ask>`
+    }
+  ],
   'st-offline': [
     {
       state: 'offline',

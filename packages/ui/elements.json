@@ -939,6 +939,37 @@
     "events": []
   },
   {
+    "module": "save-ask",
+    "name": "SaveAsk",
+    "tag": "st-save-ask",
+    "wrappers": [],
+    "props": [
+      {
+        "name": "open",
+        "type": "boolean"
+      },
+      {
+        "name": "heading",
+        "type": "string"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      },
+      {
+        "name": "mine",
+        "type": "string",
+        "doc": "This device's value, in words."
+      },
+      {
+        "name": "theirs",
+        "type": "string",
+        "doc": "The one the account has."
+      }
+    ],
+    "events": []
+  },
+  {
     "module": "save-bar",
     "name": "SaveBar",
     "tag": "st-save-bar",
