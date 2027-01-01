@@ -184,6 +184,7 @@
         "@kithtown/core": "workspace:*",
         "@kithtown/gates": "workspace:*",
         "@kithtown/rules": "workspace:*",
+        "@kithtown/saving": "workspace:*",
         "@kithtown/ui": "workspace:*",
         "@kithtown/worker": "workspace:*",
       },
