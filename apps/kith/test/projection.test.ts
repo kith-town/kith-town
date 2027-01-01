@@ -136,7 +136,7 @@ describe('the job that arms it', () => {
 })
 
 describe('the consumer spine', () => {
-  it('acks a message whose session is gone rather than filling the DLQ', async () => {
+  it('acks a message whose session is gone rather than retrying it', async () => {
     const { batch, messages } = batchOf({
       kind: 'discord.event.upsert',
       sessionId: 'no-such-session'

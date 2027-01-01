@@ -67,7 +67,7 @@ export function isUnknownEvent(error: unknown): boolean {
  * fire on their own — an event whose start time has passed is already COMPLETED,
  * and Discord refuses to PATCH it to a new one. That is a 400 about the event's
  * *status*, not a 404 about its existence, so it needs its own answer: mint a
- * replacement rather than retrying into the DLQ.
+ * replacement rather than retrying until the message is dropped.
  *
  * The stored id was always disposable. Phase 1's review note said so; this is
  * where it gets spent.

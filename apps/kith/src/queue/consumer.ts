@@ -14,9 +14,8 @@ export const MAX_RETRIES = 5
  * Load the session from D1 (the
  * message carries only an id), decide whether it should be projected at all,
  * hand it to the projector, and let a throw become a retry. After the
- * configured retries the message lands in the dead-letter queue, which is the
- * record of what could not be projected; nothing reads it, so the last try is
- * logged for the error watch, and the hourly reconcile asks for the event again.
+ * configured retries the message is dropped: the last try is logged for the
+ * error watch, and the hourly reconcile asks for the event again.
  */
 export async function handleQueueBatch(
   batch: MessageBatch<OutboxMessage>,
@@ -53,8 +52,7 @@ export async function project(body: OutboxMessage, env: Env): Promise<void> {
 
   if (!target) {
     // The session row is gone. For an upsert that is the end of it: there is
-    // nothing to project and nothing to retry, and retrying would only fill the
-    // DLQ with work that can never succeed.
+    // nothing to project, and a retry can never succeed.
     //
     // For a *delete* it is the opposite. Deleting is precisely when the row
     // disappears, so a missing session is this path's common case, and returning

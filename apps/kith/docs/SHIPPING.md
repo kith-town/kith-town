@@ -81,51 +81,17 @@ schema and a Worker rollback never needs a schema rollback. The `migrations` gat
 no deployed Worker still reads it. The line can't make a rebuild of a referenced table
 safe: that empties the tables that point at it (`GOTCHAS.md`).
 
-## Admin steps (Jrvs)
+## Credentials
 
-These need repo admin, which an agent here doesn't have. They were written for
-the kith-town repo; in kithtown the deploy runs in the `kith` environment and the
-health URL is fixed in `deploy-kith.yml`.
+They live in the `kith-town-ci` 1Password Environment, not in GitHub, which holds only
+`OP_SERVICE_ACCOUNT_TOKEN` (that Environment's service account, read-only) and the variable
+`OP_ENVIRONMENT_ID`. The shared Deploy loads them into the job, masked.
 
-1. **Rulesets.** Until 2026-11-21 `default-branch-protection` required a PR and
-   `quality-checks`, with no bypass. It was swapped for the factory's two rulesets
-   (history lock; PR plus `CI`, `Audit`, `Review` from GitHub Actions,
-   squash or rebase only, admins bypass, maintainers bypass only by PR) from a
-   checkout of TheGnarCo/agent-skills:
-
-   ```sh
-   node factory/skills/repo-ruleset/scripts/ruleset.mjs apply --repo alxjrvs/kith-town \
-     --merge pr --deploy production --adopt --dry-run   # look, then drop --dry-run
-   ```
-
-   It also restricts the `production` environment to main, sets the workflow
-   token to read-only, and turns on Dependabot and secret push protection.
-   It doesn't touch the old ruleset (another name), so delete that one too:
-   `gh api -X DELETE repos/alxjrvs/kith-town/rulesets/23124853`.
-   Done 2026-11-21; the old `quality-checks` job is gone.
-   With the move to alxjrvs/ci (2026-12-10) the ruleset's required checks
-   change to `test / Test`, `audit / Audit` and `review / Review`, replacing
-   `CI`, `Audit` and `Review`. Switch them when that PR merges: a PR without
-   the new workflow can't report the new names, and one with it can't report
-   the old ones.
-2. **Production environment.** Workflow credentials live in the
-   `kith-town-ci` 1Password Environment, not in GitHub: `CLOUDFLARE_API_TOKEN`,
-   `CLOUDFLARE_ACCOUNT_ID` and `SLACK_ALERTS_WEBHOOK_URL`. GitHub holds only
-   `OP_SERVICE_ACCOUNT_TOKEN` (the `kith-town-ci` service account, read-only on
-   that Environment) and the variable `OP_ENVIRONMENT_ID`, both set on the
-   jrvs-works org. The deploy runs in the `kith` environment and checks
-   `https://kith.town/healthz`, fixed in `deploy-kith.yml`, which runs the shared Deploy from
-   alxjrvs/ci; its `op-env` action loads the values into the job, masked. The Worker's runtime secrets live there too,
-   prefixed `KITH_` (`KITH_DISCORD_BOT_TOKEN` is the Worker's
-   `DISCORD_BOT_TOKEN`); each deploy pushes them with
-   the shared Deploy's `worker-secrets` action. Edit them in 1Password, never with
-   `cf workers secrets update`, or the next deploy overwrites the change.
-   The deploy also loads `KITH_DISCORD_APPLICATION_ID`, `KITH_DISCORD_BOT_TOKEN`
-   and `KITH_DISCORD_GUILD_ID` itself, and after `cf deploy` runs
-   `scripts/register-commands.ts` with them, so a deploy that changes the slash
-   commands registers them too; nobody runs `commands:register` by hand.
-3. **Red-main alerts.** Add `SLACK_ALERTS_WEBHOOK_URL` to the `kith-town-ci`
-   Environment. A Discord channel works: create a webhook on it and append
-   `/slack` to its URL. Until then the workflow warns and stays green.
-4. **Optional:** a tag ruleset on `kith-v*` (no update, no deletion) so a release
-   tag can't be moved.
+- `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` deploy.
+- A key that starts with `KITH_` is one of the Worker's runtime secrets (`KITH_DISCORD_BOT_TOKEN`
+  is its `DISCORD_BOT_TOKEN`), pushed by every production deploy. Edit it in 1Password, never with
+  `cf workers secrets update`, or the next deploy overwrites the change.
+- `KITH_DISCORD_APPLICATION_ID`, `KITH_DISCORD_BOT_TOKEN` and `KITH_DISCORD_GUILD_ID` also register
+  the slash commands after a production deploy (`scripts/register-commands.ts`).
+- `SLACK_ALERTS_WEBHOOK_URL` is the webhook for a red main: a Discord one, for #alerts, with
+  `/slack` on its end.
