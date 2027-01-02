@@ -112,3 +112,24 @@ test('an edit seen on the page is counted no more', async () => {
   await settled(element)
   expect(count(element)).toBe('2')
 })
+
+test('back from another tab soon after asking, it asks once a little later', async () => {
+  const element = await waiting()
+  expect(asked).toHaveLength(1)
+  const realTimeout = globalThis.setTimeout
+  const later: [() => void, number][] = []
+  globalThis.setTimeout = ((run: () => void, ms: number) => {
+    later.push([run, ms])
+    return 0
+  }) as unknown as typeof setTimeout
+  document.dispatchEvent(new Event('visibilitychange'))
+  globalThis.setTimeout = realTimeout
+  expect(asked).toHaveLength(1)
+  expect(later).toHaveLength(1)
+  expect(later[0]![1]).toBeLessThanOrEqual(15_000)
+  told = { items: [], edits: [] }
+  later[0]![0]()
+  await settled(element)
+  expect(asked).toHaveLength(2)
+  expect(count(element)).toBeNull()
+})

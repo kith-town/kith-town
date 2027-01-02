@@ -28,7 +28,13 @@ const offerRoute = createRoute({
         .object({
           name: z.string().openapi({ description: 'A name to start from.' }),
           people: z
-            .array(Person)
+            .array(
+              Person.extend({
+                gm: z
+                  .boolean()
+                  .openapi({ description: 'A GM of it, and of the next one if they join.' })
+              })
+            )
             .openapi({ description: 'Everybody else in it, whom you may invite.' }),
           again: z
             .object({ id: z.string(), name: z.string() })

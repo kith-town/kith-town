@@ -2,6 +2,7 @@ import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { Env } from '../../env.ts'
 import { ORIGIN } from '../../origins.ts'
 import type { PersonId } from '../../people.ts'
+import { isOff } from '../../privacy/switch-off.ts'
 import { json, refusal, refuse, type V1Env } from './http.ts'
 import { headingOf, waitsIn } from './inbox-heading.ts'
 import { inboxOf } from './inbox.ts'
@@ -37,6 +38,8 @@ export async function waitingOn(
   userId: PersonId,
   now: Date
 ): Promise<z.infer<typeof Waiting>> {
+  // Nothing reaches somebody who deactivated their account.
+  if (await isOff(env, userId)) return { items: [] }
   const { items } = await inboxOf(env, userId, now)
   return {
     items: items.filter(waitsIn).map(item => ({
@@ -46,11 +49,9 @@ export async function waitingOn(
       campaign: item.table?.name ?? null,
       at: item.at,
       url:
-        item.kind === 'server-invite'
-          ? item.url
-          : item.kind === 'survey'
-            ? `${ORIGIN}/surveys/${encodeURIComponent(item.surveyId)}`
-            : `${ORIGIN}/inbox#${encodeURIComponent(item.id)}`
+        item.kind === 'survey'
+          ? `${ORIGIN}/surveys/${encodeURIComponent(item.surveyId)}`
+          : `${ORIGIN}/inbox#${encodeURIComponent(item.id)}`
     }))
   }
 }

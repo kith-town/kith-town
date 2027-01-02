@@ -12456,7 +12456,10 @@ export type components = {
             /** @description A name to start from. */
             name: string;
             /** @description Everybody else in it, whom you may invite. */
-            people: components["schemas"]["Person"][];
+            people: (components["schemas"]["Person"] & {
+                /** @description A GM of it, and of the next one if they join. */
+                gm: boolean;
+            })[];
             /** @description The campaign you made to play again. Null before you have. */
             again: {
                 id: string;

@@ -16,6 +16,8 @@ import type { Site } from '../sites/index.ts'
 import { campaignZone } from './clock.ts'
 import { notGhost } from './ghosts.ts'
 import { joinAsPlayer, type Redeemed } from './invites.ts'
+import { joinedAnyway } from './joined-anyway.ts'
+import { putMember } from './roster-write.ts'
 import { createCampaign, InvalidCampaign } from './write.ts'
 
 /**
@@ -42,10 +44,14 @@ export async function isItsGm(env: Env, campaignId: string, userId: PersonId): P
 }
 
 /** Who a concluded campaign's GM may invite to the next: everybody else in it they haven't blocked. */
-export async function groupOf(env: Env, campaignId: string, asking: PersonId): Promise<Person[]> {
+export async function groupOf(
+  env: Env,
+  campaignId: string,
+  asking: PersonId
+): Promise<(Person & { gm: boolean })[]> {
   const { campaignMembers, users } = schema
   const rows = await db(env)
-    .select({ user: users })
+    .select({ user: users, role: campaignMembers.role })
     .from(campaignMembers)
     .innerJoin(users, eq(users.id, campaignMembers.userId))
     .where(
@@ -61,7 +67,7 @@ export async function groupOf(env: Env, campaignId: string, asking: PersonId): P
     )
     .orderBy(asc(campaignMembers.joinedAt))
     .all()
-  return rows.map(({ user }) => personFrom(user))
+  return rows.map(({ user, role }) => ({ ...personFrom(user), gm: role === 'gm' }))
 }
 
 /** The campaign this GM of a concluded one made to play again. Another GM's is theirs to speak of. */
@@ -289,7 +295,10 @@ export async function invitedTo(
   }))
 }
 
-/** Their answer to an invite: a place in the campaign, or not this time. Undefined with none waiting. */
+/**
+ * Their answer to an invite: a place in the campaign, or not this time. Undefined with none waiting.
+ * Another GM of the old one is a GM of this one too, so they take no player's seat.
+ */
 export async function answerInvite(
   env: Env,
   campaignId: string,
@@ -304,6 +313,16 @@ export async function answerInvite(
       .set({ declinedAt: now() })
       .where(and(eq(namedInvites.campaignId, campaignId), eq(namedInvites.userId, userId)))
     return 'declined'
+  }
+  const from = await db(env)
+    .select()
+    .from(playedAgain)
+    .where(eq(playedAgain.campaignId, campaignId))
+    .get()
+  if (from && (await isItsGm(env, from.fromId, userId))) {
+    await putMember(env, campaignId, { userId, role: 'gm' }, from.madeBy)
+    await joinedAnyway(env, campaignId, userId, 'in')
+    return { ok: true, campaignId, outcome: 'seated' }
   }
   return joinAsPlayer(env, { campaignId, state: invite.state }, userId)
 }

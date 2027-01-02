@@ -10,6 +10,7 @@ import { drainJobs } from '../src/jobs/drain.ts'
 import type { PersonId } from '../src/people.ts'
 import { exportUserData } from '../src/privacy/export.ts'
 import { waitsIn } from '../src/api/v1/inbox-heading.ts'
+import { waitingOn } from '../src/api/v1/waiting.ts'
 import { KITH_ID } from '../src/sites/index.ts'
 import { removeIfEmpty } from '../src/sites/gone.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -177,6 +178,14 @@ describe('playing again', () => {
     const res = await again([GM], 'Ember 2', ORGANIZER)
     expect(res.status).toBe(201)
     expect(await waits(GM)).toMatchObject([{ campaign: 'Ember 2' }])
+    // A GM of this one too, taking no player's seat.
+    const { id } = (await res.json()) as { id: string }
+    expect((await answer(GM, id, 'join')).status).toBe(200)
+    const seat = await db(env).query.campaignMembers.findFirst({
+      where: (row, { and, eq }) => and(eq(row.campaignId, id), eq(row.userId, GM as never))
+    })
+    expect(seat?.role).toBe('gm')
+    expect(await waits(GM)).toEqual([])
     // Each has their own, and hears nothing of the other's.
     expect(await (await group()).json()).toMatchObject({ again: null })
     expect((await again([], 'Ember Two')).status).toBe(201)
@@ -195,6 +204,16 @@ describe('playing again', () => {
   it('a name in other letters has an address of its own', async () => {
     const res = await again([], 'Пепел 2')
     expect(((await res.json()) as { id: string }).id).toMatch(/^campaign-[a-z0-9]+$/)
+  })
+
+  it('nothing is counted for somebody who deactivated their account', async () => {
+    await made([ADA])
+    expect(await waits(ADA)).toHaveLength(1)
+    await db(env)
+      .update(schema.users)
+      .set({ offAt: 1 })
+      .where(eq(schema.users.id, ADA as never))
+    expect((await waitingOn(env, ADA as never, new Date())).items).toEqual([])
   })
 
   it('a session they are counted in on is not counted as waiting', () => {

@@ -3062,7 +3062,23 @@
           "people": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Person"
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Person"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "gm": {
+                      "type": "boolean",
+                      "description": "A GM of it, and of the next one if they join."
+                    }
+                  },
+                  "required": [
+                    "gm"
+                  ]
+                }
+              ]
             },
             "description": "Everybody else in it, whom you may invite."
           },

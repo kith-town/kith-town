@@ -9,7 +9,7 @@ import { ToCampaign } from './To.tsx'
 
 interface Group {
   name: string
-  people: Person[]
+  people: (Person & { gm?: boolean })[]
   again: { id: string; name: string } | null
 }
 
@@ -94,6 +94,7 @@ export function PlayAgain({ id }: { id: string }) {
                     />
                     <Face person={person} />
                     {person.name}
+                    {person.gm ? <span className="muted">GM</span> : null}
                   </label>
                 ))}
               </div>

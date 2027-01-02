@@ -144,6 +144,7 @@ export class StWaiting extends StElement {
   /** What was last told. */
   declare told: Waiting
   #asked = 0
+  #later: ReturnType<typeof setTimeout> | undefined
 
   constructor() {
     super()
@@ -161,6 +162,7 @@ export class StWaiting extends StElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback()
+    clearTimeout(this.#later)
     document.removeEventListener('visibilitychange', this.#back)
     window.removeEventListener(EDITS_SEEN, this.#seen)
     window.removeEventListener('storage', this.#seen)
@@ -173,8 +175,12 @@ export class StWaiting extends StElement {
   readonly #answered = (): void => void this.#ask()
 
   readonly #back = (): void => {
-    if (document.visibilityState === 'visible' && Date.now() - this.#asked > BACK_MS)
-      void this.#ask()
+    clearTimeout(this.#later)
+    if (document.visibilityState !== 'visible') return
+    // Back sooner than that, they may still have answered something: asked once it has passed.
+    const left = this.#asked + BACK_MS - Date.now()
+    if (left <= 0) void this.#ask()
+    else this.#later = setTimeout(this.#answered, left)
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
