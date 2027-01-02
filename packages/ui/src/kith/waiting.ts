@@ -18,6 +18,7 @@ import type { Waiting, WaitingEdit } from '@kithtown/core/kith'
 import { css, html, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import '../popover'
+import { whenCleared } from '../internal/drafts'
 import { StElement, define } from '../internal/element'
 import { control, tokens } from '../internal/styles'
 
@@ -59,6 +60,9 @@ function keep(kept: Kept | null): void {
     // No store: each page asks.
   }
 }
+
+// Signed out with `signOutHere`, here or in another tab: nothing of theirs stays in this one.
+whenCleared(() => keep(null))
 
 export class StWaiting extends StElement {
   static override styles: CSSResultGroup = [

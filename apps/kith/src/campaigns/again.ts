@@ -149,10 +149,10 @@ export async function playAgain(
   const withIt = (id: string) => [
     // One for each GM of it: pressed twice at once, the second makes none.
     d.insert(playedAgain).values({ fromId: from.id, madeBy: gm, campaignId: id }),
-    // Who may see it, and how its polls end, as they were.
+    // Who may see it, as it was.
     d
       .update(schema.campaigns)
-      .set({ visibility: from.visibility, autoResolvePolls: from.autoResolvePolls })
+      .set({ visibility: from.visibility })
       .where(eq(schema.campaigns.id, id)),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import type { StWaiting, Waiting } from '../src/kith/waiting'
+import { clearDrafts } from '../src/internal/drafts'
 import { KITH_ANSWERED } from '../src/kith/side'
 import '../src/kith/waiting'
 
@@ -93,6 +94,13 @@ test('a page opened signed out forgets what the tab kept; one that does not know
   expect(sessionStorage.length).toBe(1)
   await waiting({ account: '' })
   expect(sessionStorage.length).toBe(0)
+})
+
+test('signing out forgets what the tab kept', async () => {
+  await waiting()
+  expect(sessionStorage.getItem('st-waiting')).not.toBeNull()
+  clearDrafts()
+  expect(sessionStorage.getItem('st-waiting')).toBeNull()
 })
 
 test('something answered on the page is counted no more', async () => {

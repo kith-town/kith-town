@@ -141,7 +141,12 @@ const GROUPS = [
 function useOpenedAt(drawn: boolean) {
   const { hash } = useLocation()
   useEffect(() => {
-    if (drawn && hash) document.getElementById(decodeURIComponent(hash))?.scrollIntoView()
+    if (!drawn || !hash) return
+    try {
+      document.getElementById(decodeURIComponent(hash))?.scrollIntoView()
+    } catch {
+      // An address cut short names nothing here.
+    }
   }, [drawn, hash])
 }
 
