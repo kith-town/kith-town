@@ -68,7 +68,7 @@ test('who came is ticked on the session’s own page', async ({ page }) => {
   const main = page.locator('main')
   await expect(main).toContainText('Who came')
   await expect(main).not.toContainText('Who’s coming')
-  await expect(main).toContainText('Based on what people answered.')
+  await expect(main).toContainText('This is a guess.')
   await expect(main).toContainText('1 came')
   await main.getByRole('checkbox', { name: 'Sam' }).check()
   await expect(main).toContainText('2 came')
@@ -149,7 +149,8 @@ test('the Inbox takes “no recap” for an answer', async ({ page }) => {
                   at: NOW - DAY,
                   circleId: 'a',
                   table: { id: 'lantern', name: 'The Lantern Road' },
-                  session: { id: 's3', title: 'Session 3', startsAt: NOW - 2 * DAY }
+                  session: { id: 's3', title: 'Session 3', startsAt: NOW - 2 * DAY },
+                  dateUrl: '/campaigns/lantern/sessions#add-session'
                 }
               ]
         }
@@ -162,9 +163,44 @@ test('the Inbox takes “no recap” for an answer', async ({ page }) => {
   await page.goto('/inbox')
   const main = page.locator('main')
   await expect(main.getByRole('button', { name: 'Write the recap' })).toBeVisible()
+  await expect(main.getByRole('link', { name: 'Pick the next date' })).toHaveAttribute(
+    'href',
+    '/campaigns/lantern/sessions#add-session'
+  )
   await main.getByRole('button', { name: 'No recap for this one' }).click()
   await expect(main).toContainText('No recap for Session 3.')
   await expect(main.getByRole('button', { name: 'Write the recap' })).toHaveCount(0)
+})
+
+test('the GM is asked for the recap and the next date on the campaign’s page', async ({ page }) => {
+  const at = new URL(test.info().project.use.baseURL ?? 'http://localhost').origin
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /me': me,
+    'GET /homes/lantern-road': {
+      asOf: NOW,
+      home: {
+        ...CAMPAIGN_HOME,
+        canName: true,
+        after: {
+          sessionId: 's3',
+          number: 3,
+          title: null,
+          startsAt: NOW - 2 * DAY,
+          recap: null,
+          url: `${at}/campaigns/lantern-road/sessions#past-s3`,
+          writeUrl: `${at}/campaigns/lantern-road/sessions/s3`,
+          dateUrl: `${at}/campaigns/lantern-road/sessions#add-session`,
+          next: null
+        }
+      }
+    }
+  })
+  await page.goto('/campaigns/lantern-road')
+  const card = page.getByRole('region', { name: /^You played/ })
+  await expect(card.getByRole('link', { name: 'Pick the next date' })).toBeVisible()
+  await card.getByRole('link', { name: 'Write the recap' }).click()
+  await expect(page).toHaveURL(/\/sessions\/s3$/)
 })
 
 test('players read a recap under its past session', async ({ page }) => {

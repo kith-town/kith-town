@@ -683,6 +683,30 @@
         "types": "./dist/kith/react/hand-over.d.ts",
         "default": "./dist/kith/react/hand-over.js"
       }
+    },
+    "./kith/after-session": {
+      "import": {
+        "types": "./dist/kith/after-session.d.ts",
+        "default": "./dist/kith/after-session.js"
+      }
+    },
+    "./kith/react/after-session": {
+      "import": {
+        "types": "./dist/kith/react/after-session.d.ts",
+        "default": "./dist/kith/react/after-session.js"
+      }
+    },
+    "./kith/next-step": {
+      "import": {
+        "types": "./dist/kith/next-step.d.ts",
+        "default": "./dist/kith/next-step.js"
+      }
+    },
+    "./kith/react/next-step": {
+      "import": {
+        "types": "./dist/kith/react/next-step.d.ts",
+        "default": "./dist/kith/react/next-step.js"
+      }
     }
   },
   "scripts": {

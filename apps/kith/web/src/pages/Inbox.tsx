@@ -430,6 +430,11 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
         >
           {begun ? 'Go on with the recap' : 'Write the recap'}
         </SendButton>
+        {item.dateUrl ? (
+          <Button slot="actions" label={`Pick the next date: ${title}`} href={item.dateUrl}>
+            Pick the next date
+          </Button>
+        ) : null}
         <SendButton
           slot="actions"
           label={`No recap for this one: ${title}`}

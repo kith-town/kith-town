@@ -170,6 +170,34 @@ test('the Inbox’s link opens the date poll, and sending it leaves its answers 
   )
 })
 
+test('after a Session 0, “Pick the next date” opens the date poll on the same page', async ({
+  page
+}) => {
+  await open(page, '/campaigns/lantern-road', {
+    'GET /homes/lantern-road': {
+      asOf: NOW,
+      home: {
+        ...CAMPAIGN_HOME,
+        listing: { ...CAMPAIGN_HOME.listing, state: 'FORMING' },
+        canName: true,
+        after: {
+          sessionId: 's0',
+          number: null,
+          title: 'Session 0',
+          startsAt: NOW - 2 * DAY,
+          recap: null,
+          url: '/campaigns/lantern-road/sessions#past-s0',
+          writeUrl: null,
+          dateUrl: '/campaigns/lantern-road#find-a-date',
+          next: null
+        }
+      }
+    }
+  })
+  await page.getByRole('link', { name: 'Pick the next date' }).click()
+  await expect(page.locator('#find-a-date').getByLabel(/^Day/)).toBeVisible()
+})
+
 test('a survey’s answers have their own page, by question or by player', async ({ page }) => {
   await open(page, '/campaigns/lantern-road/surveys')
   await page.getByRole('link', { name: /Session Zero Checklist/ }).click()

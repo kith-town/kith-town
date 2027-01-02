@@ -17,11 +17,12 @@ export type { CampaignStop } from './campaign-stop'
 export type {
   KithBrought,
   KithCampaigns,
-  KithSideOf,
   ToStart,
   WaitUntil
 } from './connect'
 export { kithCampaigns } from './connect'
+export type { KithSideOf } from './read'
+export type { SitePlay, ToldKith } from './played'
 export type { CampaignRoutes } from './routes'
 export { answerCampaigns } from './routes'
 export type {

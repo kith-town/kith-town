@@ -103,6 +103,22 @@ export type SafetyChange =
   | { readonly act: 'remove'; readonly id: string }
   | { readonly act: 'suggest'; readonly body: string; readonly anonymous: boolean }
 
+/** A campaign's last session, until the next, as somebody in it has it from Kith.town. */
+export interface SessionAfter {
+  readonly sessionId: string
+  readonly startsAt: number
+  /** What was written about it, its GM's words where there are any. */
+  readonly recap: { readonly body: string } | null
+  /** Where to read every recap of it. */
+  readonly url: string
+  /** Where its GM writes the recap. Null for anybody else, and once there is one. */
+  readonly writeUrl: string | null
+  /** Where its GM finds the next date. Null for anybody else, and once there is one. */
+  readonly dateUrl: string | null
+  /** When the next one is, unix seconds. */
+  readonly next: number | null
+}
+
 /** How somebody hears about sessions away from their Inbox on Kith.town: nothing there, for `here`. */
 export type HearBy = 'email' | 'discord' | 'here'
 

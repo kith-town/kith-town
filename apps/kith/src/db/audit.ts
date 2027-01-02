@@ -16,6 +16,12 @@
 /** A session is off, said before it was to be played. */
 export const SESSION_CANCELLED = 'session.cancel'
 
+/** Its GM said afterwards that it never happened (`cancelPlayed`). */
+export const SESSION_CANCELLED_AFTER = 'session.cancel-after'
+
+/** A game site saw the group play, with nothing on the calendar (`src/sites/played.ts`). */
+export const SESSION_SEEN_PLAYED = 'session.seen-played'
+
 /** Its GM wrote the party a note about it, changed it or took it off (`src/sessions/note.ts`). */
 export const SESSION_NOTED = 'session.note'
 

@@ -309,6 +309,45 @@ describe('a site’s campaigns over HTTP', () => {
     await expect(at(startsAt)).rejects.toMatchObject({ code: 'unreachable' })
   })
 
+  test('Kith is told once of a group a site saw play, and by whom', async () => {
+    const { ask, add, campaigns, started, kith } = await pages()
+    const play = { startsAt: 100_000, endsAt: 110_000, who: ['gm', 'player', 'nobody'] }
+    await add('g0', 'gm', ['player'])
+    expect(await campaigns.played('g0', play)).toBe('alone')
+    await ask(pat, 'POST join/', { invite: await started() })
+    expect(await campaigns.played('row-g1', { ...play, who: ['nobody'] })).toBe('alone')
+    kith.state.up = false
+    expect(await campaigns.played('row-g1', play)).toBe('away')
+    kith.state.up = true
+    expect(await campaigns.played('row-g1', play)).toBe('told')
+    expect(await campaigns.played('row-g1', play)).toBe('told')
+    expect(kith.state.played).toEqual([
+      { startsAt: 100_000, endsAt: 110_000, people: [`p${GM}`, `p${PLAYER}`] }
+    ])
+    // Kith let it go: there is nothing to try again.
+    kith.state.copy = null
+    expect(await campaigns.played('row-g1', play)).toBe('alone')
+  })
+
+  test('its page has what Kith says of the last session', async () => {
+    const { ask, campaigns, started, kith } = await pages()
+    await started()
+    expect((await campaigns.side(gia, 'row-g1')).table?.after).toBeUndefined()
+    const after = {
+      sessionId: 's0',
+      number: 3,
+      title: null,
+      startsAt: 100_000,
+      recap: null,
+      url: 'https://kith.town/campaigns/c1/sessions#past-s0',
+      writeUrl: 'https://kith.town/campaigns/c1/sessions/s0',
+      dateUrl: null,
+      next: null
+    }
+    kith.state.after = after
+    expect((await ask(gia, 'GET row-g1/kith/'))?.said).toMatchObject({ table: { after } })
+  })
+
   test('a session that runs late is asked about by its past', async () => {
     const { ask, started, kith, sql, own } = await pages()
     await ask(pat, 'POST join/', { invite: await started() })

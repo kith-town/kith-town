@@ -1,7 +1,7 @@
 import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { SESSION_CANCELLED, SESSION_RESTORED } from '../db/audit.ts'
+import { SESSION_CANCELLED, SESSION_CANCELLED_AFTER, SESSION_RESTORED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
 import { enqueueUnprojection } from '../projection/outbox.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
@@ -232,7 +232,7 @@ export async function cancelPlayed(
       .update(schema.attendance)
       .set({ attended: null, attendedSource: null })
       .where(eq(schema.attendance.sessionId, sessionId)),
-    audit(d, actor, 'session.cancel-after', sessionId, { before: 'PLAYED', after: 'CANCELLED' })
+    audit(d, actor, SESSION_CANCELLED_AFTER, sessionId, { before: 'PLAYED', after: 'CANCELLED' })
   ])
   await enqueueUnprojection(env, sessionId)
   return 'cancelled'

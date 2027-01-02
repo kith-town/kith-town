@@ -10693,6 +10693,70 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/site-campaigns/{id}/played": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say a linked campaign’s group has played
+         * @description A game site’s Worker only, through its KithGateway binding. Said once they have stopped, and by the site, so it names nobody as the viewer. Kith writes down a session nobody had scheduled, and its GM is asked for a recap as after any other. Asking again after no answer is safe.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A copy’s `link`. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SitePlayed"];
+                };
+            };
+            responses: {
+                /** @description Kith has it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SitePlayedAnswer"];
+                    };
+                };
+                /** @description Not a session that has ended */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No longer linked: the campaign is the site’s own */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/forget-characters": {
         parameters: {
             query?: never;
@@ -11418,6 +11482,7 @@ export type components = {
             underway: components["schemas"]["AgendaEntry"] | null;
             held?: components["schemas"]["AgendaEntry"] | null;
             past: components["schemas"]["PastSession"][];
+            after?: components["schemas"]["AfterSession"] | null;
         };
         PastSession: {
             sessionId: string;
@@ -11438,6 +11503,25 @@ export type components = {
             /** @description A player’s own, not its GM’s. */
             byPlayer: boolean;
             mine: boolean;
+        };
+        AfterSession: {
+            sessionId: string;
+            number: number | null;
+            title: string | null;
+            startsAt: number;
+            /** @description Its GM’s, or a player’s where there is none. */
+            recap: {
+                author: components["schemas"]["Person"];
+                body: string;
+            } | null;
+            /** @description Where to read every recap of it. */
+            url: string;
+            /** @description Where its GM writes the recap. Null for anybody else, and once there is one. */
+            writeUrl: string | null;
+            /** @description Where its GM finds the next date. Null for anybody else, and once there is one or the group is being asked. */
+            dateUrl: string | null;
+            /** @description When the next one is. */
+            next: number | null;
         };
         CampaignTable: {
             campaign: components["schemas"]["Campaign"];
@@ -11652,6 +11736,8 @@ export type components = {
                 title: string;
                 startsAt: number;
             };
+            /** @description Where on Kith to find the campaign’s next date. Null with one on the calendar or being asked about. */
+            dateUrl: string | null;
         } | {
             /** @enum {string} */
             kind: "new-recap";
@@ -12561,6 +12647,7 @@ export type components = {
             roster: components["schemas"]["Seat"][];
             upcoming: components["schemas"]["AgendaEntry"][];
             past: components["schemas"]["PastSession"][];
+            after: components["schemas"]["AfterSession"] | null;
             canName: boolean;
             calendarUrl: string | null;
             links: components["schemas"]["TableLink"][];
@@ -12656,6 +12743,18 @@ export type components = {
         } | {
             /** @enum {string} */
             change: "delete";
+        };
+        SitePlayedAnswer: {
+            /** @description Kith wrote it down as a session. False when it was one on the calendar, or told of before. */
+            recorded: boolean;
+        };
+        SitePlayed: {
+            /** @description When they began, unix seconds. */
+            startsAt: number;
+            /** @description When they stopped, unix seconds. */
+            endsAt: number;
+            /** @description Who the site saw play, each by the `person` its copy has them as. */
+            people: string[];
         };
     };
     responses: never;

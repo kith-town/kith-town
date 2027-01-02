@@ -191,6 +191,8 @@ export function changeLine(row: AuditRow, names: Names): string {
       return `${who} can’t make ${night}. It’s on hold.`
     case 'session.confirm':
       return `${night} has the players it needs, so it’s on.`
+    case 'session.seen-played':
+      return `The game site says they played ${night}.`
     case 'session.reschedule-chosen':
       return `${who} asked for another date for ${night}.`
     case 'session.no-recap':

@@ -9,6 +9,7 @@ import { campaignCards, listingFor, type Listing } from './listings.ts'
 import { isPlayingIn } from './membership.ts'
 import { personFrom, type Person } from './people.ts'
 import { canAct, runsCircle, type Viewer } from './visibility.ts'
+import { type AfterSession, afterSession, leftAfter } from './after.ts'
 import { SITE_IDS, type Site } from '../sites/index.ts'
 import { type Played, charactersOn } from '../sites/characters.ts'
 import { playedBy } from '../logs/own-recap.ts'
@@ -75,6 +76,8 @@ export interface CampaignHome {
    * Signed in, it goes wherever the upcoming sessions already go.
    */
   past: PastSession[]
+  /** The last session, until the next, for the people in it. */
+  after: AfterSession | null
   /** The viewer may name past sessions: the table's GM, or an organiser. */
   canName: boolean
   /** The viewer's own subscribable feed of this game; null signed out, or when the feed would refuse them. */
@@ -168,7 +171,7 @@ export async function homeBase(
   const asked = askedOf(env, slug, viewer, origin, now)
   asked.catch(() => {})
   const campaign = await listing
-  return campaign ? campaignHome(env, campaign, viewer, asked, wikiLinks) : undefined
+  return campaign ? campaignHome(env, campaign, viewer, asked, wikiLinks, origin) : undefined
 }
 
 /** What a home base reads that its listing has no say in. Nobody is shown any of it before `listingFor`. */
@@ -238,7 +241,8 @@ async function campaignHome(
   listing: Listing,
   viewer: Viewer,
   asked: ReturnType<typeof askedOf>,
-  wikiLinks: boolean
+  wikiLinks: boolean,
+  origin: string
 ): Promise<CampaignHome> {
   const circleId = listing.circle.id
   const runs = runsCircle(viewer, circleId)
@@ -255,6 +259,12 @@ async function campaignHome(
   ].some(row => row.userId === viewer.userId)
   const underway = rows.find(row => row.startsAt < asOf && playing(row))
   const held = rows.find(row => row.startsAt < asOf && row.inJeopardy && on(row))
+  // One that starts this second is still to come, as on every calendar here.
+  const upcoming = rows.filter(row => row.startsAt >= asOf)
+  const past =
+    viewer.userId && played
+      ? pastSessions(played, member || runs, viewer.userId, wikiLinks, wiki)
+      : []
   return {
     kind: 'campaign',
     slug: listing.id,
@@ -262,15 +272,20 @@ async function campaignHome(
     member,
     canEdit: runs,
     roster: seatsOf(seats, listing, runs || member, viewer.userId),
-    // One that starts this second is still to come, as on every calendar here.
-    upcoming: rows.filter(row => row.startsAt >= asOf),
+    upcoming,
     // Nobody is asked about a session they are in the middle of: a late Out would put it on hold.
     underway: underway ? { ...underway, canAnswer: false } : null,
     held: held ? { ...held, canAnswer: false } : null,
-    past:
-      viewer.userId && played
-        ? pastSessions(played, member || runs, viewer.userId, wikiLinks, wiki)
-        : [],
+    past,
+    after:
+      member && played && !underway && !held
+        ? afterSession(played.played, {
+            state: listing.state,
+            past,
+            upcoming,
+            page: `${origin}/campaigns/${encodeURIComponent(listing.id)}`
+          })
+        : null,
     canName,
     calendarUrl,
     links: linksSeen(links, viewer, member, circleId),
@@ -309,16 +324,19 @@ async function playedIn(env: Env, ids: string[], now: Date): Promise<Map<string,
 async function playedAt(env: Env, campaignId: string, now: Date, viewer: PersonId) {
   const { sessionLogs, sessions, users } = schema
   const d = db(env)
-  const began = and(eq(sessions.campaignId, campaignId), happened(Math.floor(now.getTime() / 1000)))
+  const nowUnix = Math.floor(now.getTime() / 1000)
+  const began = and(eq(sessions.campaignId, campaignId), happened(nowUnix))
   const [played, logs, mayWrite] = await Promise.all([
     d
       .select({
         sessionId: sessions.id,
         number: sessions.number,
         startsAt: sessions.startsAt,
-        title: sessions.title
+        title: sessions.title,
+        after: leftAfter(nowUnix, viewer)
       })
       .from(sessions)
+      .innerJoin(schema.campaigns, eq(schema.campaigns.id, sessions.campaignId))
       .where(began)
       .orderBy(desc(sessions.startsAt))
       .limit(PAST_LIMIT)
@@ -351,7 +369,7 @@ function pastSessions(
     if (!wikiLinks || !wiki) return withoutLinks(body)
     return mine ? body : wordsFor(wiki, body)
   }
-  return played.map(session => ({
+  return played.map(({ after: _, ...session }) => ({
     ...session,
     mayRecap:
       mayWrite.has(session.sessionId) &&

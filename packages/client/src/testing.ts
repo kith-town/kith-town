@@ -6,6 +6,7 @@
  * table or drop its channel, and read what the site asked from it. For tests only.
  */
 import {
+  type AfterSession,
   type AgendaEntry,
   type Answer,
   type Campaign,
@@ -21,6 +22,8 @@ import {
   type SiteCampaignBody,
   type SiteCampaignChangedAnswer,
   type SiteCampaignGoneAnswer,
+  type SitePlayed,
+  type SitePlayedAnswer,
   type TablesToLink
 } from './index'
 import { json, refuse } from './testing-answers'
@@ -103,6 +106,10 @@ export interface FakeKithState {
   copy: CampaignCopy | null
   /** What sites asked to change about it (`changeCampaign`). */
   changes: FakeKithSent[]
+  /** The play sites told of (`campaignPlayed`), by nobody in particular. */
+  played: SitePlayed[]
+  /** What Kith says of the last session. Null: nothing was played lately. */
+  after: AfterSession | null
 }
 
 export interface FakeKith {
@@ -140,7 +147,9 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     gone: [],
     changed: [],
     copy: null,
-    changes: []
+    changes: [],
+    played: [],
+    after: null
   }
 
   /** Who asked for each site campaign's table. */
@@ -259,6 +268,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
   const sessions = (viewer: string | null): CampaignSessions => ({
     upcoming: [next(viewer)],
     underway: null,
+    after: sits(viewer) ? state.after : null,
     past:
       viewer === null
         ? []
@@ -327,11 +337,18 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
         by === undefined ? 201 : 200
       )
     }
-    const linked = route.match(/^(GET|POST) \/site-campaigns\/([^/]+)(\/changes)?$/)
+    const linked = route.match(/^(GET|POST) \/site-campaigns\/([^/]+)(\/changes|\/played)?$/)
     if (linked !== null) {
       const [, method, link = '', changes] = linked
       const { copy } = state
       const asked = sent as CampaignChange | undefined
+      if (method === 'POST' && changes === '/played') {
+        if (copy?.link !== link) return refuse(404, 'not_found')
+        const told = sent as SitePlayed
+        const again = state.played.some(({ startsAt }) => startsAt === told.startsAt)
+        if (!again) state.played.push(told)
+        return json<SitePlayedAnswer>({ recorded: !again })
+      }
       if (method === 'POST' && changes !== undefined) {
         if (viewer === null || typeof asked?.change !== 'string') return refuse(400, 'invalid')
         state.changes.push({ viewer, body: asked })

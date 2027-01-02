@@ -1291,6 +1291,41 @@
     ]
   },
   {
+    "module": "kith/after-session",
+    "name": "AfterSession",
+    "tag": "st-after-session",
+    "wrappers": ["react"],
+    "types": {
+      "kith/after-session": ["SessionAfter"]
+    },
+    "reexportTypes": true,
+    "props": [
+      { "name": "session", "type": "SessionAfter | null" },
+      { "name": "level", "type": "number" }
+    ],
+    "events": []
+  },
+  {
+    "module": "kith/next-step",
+    "name": "NextStep",
+    "tag": "st-next-step",
+    "wrappers": ["react"],
+    "types": {
+      "kith/next-step": ["StJoinEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      { "name": "start", "type": "string" },
+      { "name": "join", "type": "string" },
+      { "name": "invite", "type": "string" },
+      { "name": "level", "type": "number" }
+    ],
+    "events": [
+      { "name": "onStJoin", "event": "st-join", "type": "StJoinEvent" },
+      { "name": "onStSolo", "event": "st-solo", "type": "Event" }
+    ]
+  },
+  {
     "module": "kith/hear-how",
     "name": "HearHow",
     "tag": "st-hear-how",

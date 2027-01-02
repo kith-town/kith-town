@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { AfterSession } from '@kithtown/ui/kith/react/after-session'
 import { useCampaignPlan, type AgendaRow as Row, type CampaignHome } from '../api.ts'
 import { meets, untilBack, useCampaign } from '../campaign.ts'
 import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
@@ -48,6 +49,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
   const inIt = home.member || runs
   // On a break or over, its own box or its side says so: this one waits for a session.
   const stopped = listing.state === 'HIATUS' || listing.state === 'CONCLUDED'
+  const { after } = home
   const about = <About home={home} runs={runs} outsider={!inIt} />
   return (
     <>
@@ -55,6 +57,13 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
       {runs && (forming || listing.state === 'HIATUS') ? <Where home={home} /> : null}
       {inIt ? null : about}
       {plays && !runs && listing.state !== 'CONCLUDED' ? <HearHow panel /> : null}
+      {after && (after.writeUrl || after.dateUrl) ? (
+        <section className="panel">
+          <div className="panel-body">
+            <AfterSession session={after} />
+          </div>
+        </section>
+      ) : null}
       {/* The side says it, where there is one; a GM's box says a break anywhere. */}
       {stopped && !(runs && listing.state === 'HIATUS') ? (
         <p className="notice narrow-only">
@@ -94,7 +103,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
                 onCalledOff={gone => setSaid({ plan: gone, words: `${gone.name} is called off.` })}
               />
             ) : null}
-            {runs && !next && listing.state === 'RUNNING' ? (
+            {runs && !next && listing.state === 'RUNNING' && !after?.dateUrl ? (
               <div className="row">
                 <Link to="/campaigns/$slug/sessions" params={{ slug: id }} className="btn">
                   Add a session

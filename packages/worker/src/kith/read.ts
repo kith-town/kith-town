@@ -14,3 +14,14 @@ export function readKithTable(
 export function kithTableOf(client: KithClient, campaignId: string): Promise<ManagedTable | null> {
   return managedTable(client, campaignId).catch(() => null)
 }
+
+/** A campaign's Kith side, for its page: the campaign there, or why there is none to show. */
+export interface KithSideOf {
+  /** The Kith campaign it is linked to, or null. */
+  readonly campaignId: string | null
+  readonly table: ManagedTable | null
+  /** Its GM took it off Kith for good, as a page once allowed. */
+  readonly off?: true
+  /** Not on Kith yet, not answering, or not shown to them. Unsaid where Kith let it go. */
+  readonly why?: 'setup' | 'away' | 'unseated'
+}

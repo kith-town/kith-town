@@ -190,6 +190,25 @@ const Names = z.object({
   attachedDiscord: z.string().optional()
 })
 
+export const SitePlayed = z
+  .object({
+    startsAt: z.number().int().openapi({ description: 'When they began, unix seconds.' }),
+    endsAt: z.number().int().openapi({ description: 'When they stopped, unix seconds.' }),
+    people: z.array(KithId).min(1).max(200).openapi({
+      description: 'Who the site saw play, each by the `person` its copy has them as.'
+    })
+  })
+  .openapi('SitePlayed')
+
+export const SitePlayedAnswer = z
+  .object({
+    recorded: z.boolean().openapi({
+      description:
+        'Kith wrote it down as a session. False when it was one on the calendar, or told of before.'
+    })
+  })
+  .openapi('SitePlayedAnswer')
+
 const viewer = {
   headers: z.object({
     'kith-viewer': z.string().openapi({
@@ -261,6 +280,18 @@ export function describeSites(v1: OpenAPIHono<V1Env>): void {
       403: refusal('Not theirs to change, in words for them'),
       404: refusal('No longer linked: the campaign is the site’s own'),
       409: refusal('It can’t be done, in words for them')
+    }
+  })
+  it.registerPath({
+    method: 'post',
+    path: '/site-campaigns/{id}/played',
+    summary: 'Say a linked campaign’s group has played',
+    description: `${GATEWAY} Said once they have stopped, and by the site, so it names nobody as the viewer. Kith writes down a session nobody had scheduled, and its GM is asked for a recap as after any other. Asking again after no answer is safe.`,
+    request: { params: link, ...body(SitePlayed) },
+    responses: {
+      200: json(SitePlayedAnswer, 'Kith has it'),
+      400: refusal('Not a session that has ended'),
+      404: refusal('No longer linked: the campaign is the site’s own')
     }
   })
   it.registerPath({

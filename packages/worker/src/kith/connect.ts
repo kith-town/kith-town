@@ -3,7 +3,7 @@
 // by the copy it answers with, so while Kith can't be reached nothing changes; any other is the
 // site's own, and its `CampaignSite` changes it. Everything that won't do what it was asked throws a
 // `CampaignRefusal`.
-import type { CampaignChange, CampaignCopy, ManagedTable } from '@kithtown/client'
+import type { CampaignChange, CampaignCopy } from '@kithtown/client'
 import type { CampaignSafety } from '@kithtown/core/kith'
 import { bringer, type KithBrought } from './bring'
 import { type CampaignStop, campaignStop } from './campaign-stop'
@@ -13,7 +13,8 @@ import { siteGateway } from './gateway'
 import { type CampaignHearing, isHearBy, kithHearing } from './hearing'
 import type { NotChangedOnKith } from './keep'
 import { outOfCampaign } from './out'
-import { readKithTable } from './read'
+import { type SitePlay, type ToldKith, tellPlayed } from './played'
+import { type KithSideOf, readKithTable } from './read'
 import {
   CampaignRefusal,
   type CampaignRefusalCode,
@@ -34,17 +35,6 @@ export type { KithBrought } from './bring'
 
 /** A request's `waitUntil`: work that outlives its answer. */
 export type WaitUntil = (work: Promise<unknown>) => void
-
-/** A campaign's Kith side, for its page: the campaign there, or why there is none to show. */
-export interface KithSideOf {
-  /** The Kith campaign it is linked to, or null. */
-  readonly campaignId: string | null
-  readonly table: ManagedTable | null
-  /** Its GM took it off Kith for good, as a page once allowed. */
-  readonly off?: true
-  /** Not on Kith yet, not answering, or not shown to them. Unsaid where Kith let it go. */
-  readonly why?: 'setup' | 'away' | 'unseated'
-}
 
 /** What somebody starts: a new campaign, or the one they picked on Kith. */
 export interface ToStart {
@@ -139,6 +129,11 @@ export interface KithCampaigns {
   answer(me: KithCaller, id: string, sessionId: string, intent: unknown): Promise<KithSideOf>
   /** For its GM: its players who are out of the session being played now, or null for one not on Kith. */
   out(me: KithCaller, id: string, now?: number): Promise<readonly string[] | null>
+  /**
+   * The site saw its group play, once they have stopped: a session nobody put on Kith's calendar is
+   * written down there, and its GM asked for a recap. Never throws: tell it again on `away`.
+   */
+  played(id: string, play: SitePlay): Promise<ToldKith>
   /** Its safety tools once `change` (a `SafetyChange` a page sent) is made; null for one not on Kith. Log none of it. */
   safety(me: KithCaller, id: string, change?: unknown): Promise<CampaignSafety | null>
   /** Its wiki's request, answered. */
@@ -538,6 +533,7 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
       await runs(me, id)
       return inWords(outOfCampaign(site, parts, me.discordId, id, now))
     },
+    played: (id, play) => tellPlayed(site, parts, id, play),
     async safety(me, id, raw) {
       await inIt(me, id)
       const change = raw == null ? null : safetyChangeOf(raw)

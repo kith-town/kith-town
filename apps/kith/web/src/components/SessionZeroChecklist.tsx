@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Switch } from '@kithtown/ui/react/switch'
@@ -170,6 +170,9 @@ function SessionZeros({ plan, home }: { plan: CampaignPlan; home: CampaignHome }
   // The Inbox links straight to it.
   const linked = useRouterState({ select: state => state.location.hash === FIND_A_DATE })
   const [open, setOpen] = useState(linked)
+  useEffect(() => {
+    if (linked) setOpen(true)
+  }, [linked])
   const { opener, opened } = useOpening(open)
   const poll = record.data?.polls.find(one => one.targetSessionId === null)
   const asking = open && record.data !== undefined && !poll

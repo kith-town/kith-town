@@ -4,11 +4,12 @@ import { Hono } from 'hono'
 import type { Env } from '../env.ts'
 import { v1Routes } from '../api/v1/routes.ts'
 import { otherDoorRefusal, siteTabsAllow } from '../api/doors.ts'
-import { CampaignChange } from '../api/v1/site-contract.ts'
+import { CampaignChange, SitePlayed } from '../api/v1/site-contract.ts'
 import { bringOnto, hasSignedIn, linkedFromSite, SIGN_IN_BUDGET_MS } from '../sites/backport.ts'
 import { copyFor, sendCopiesAfter } from '../sites/copies.ts'
 import { AskRefused, changeLinked, linkedCopy } from '../sites/asks.ts'
 import { linkBetween } from '../sites/links.ts'
+import { sitePlayed } from '../sites/played.ts'
 import {
   SiteCampaignClash,
   SiteCampaignUnfit,
@@ -200,10 +201,11 @@ export async function gatewayFetch(
 
   const linked = LINKED.exec(path)
   if (linked) {
-    const [, link = '', changes] = linked
+    const [, link = '', changes, played] = linked
     return linkedFetch(request, env, ctx, {
       site,
       link,
+      played: played !== undefined,
       changes: changes !== undefined,
       named,
       viewer
@@ -302,8 +304,11 @@ async function siteCampaignFetch(
   return Response.json({ campaignId }, { status })
 }
 
-/** A linked campaign, by its copy's `link`: `/site-campaigns/{link}` and `/changes` (`src/sites/asks.ts`). */
-const LINKED = /^\/site-campaigns\/([A-Za-z0-9-]{1,64})(\/changes)?$/
+/**
+ * A linked campaign, by its copy's `link`: `/site-campaigns/{link}` and `/changes`
+ * (`src/sites/asks.ts`), and `/played` (`src/sites/played.ts`).
+ */
+const LINKED = /^\/site-campaigns\/([A-Za-z0-9-]{1,64})(?:(\/changes)|(\/played))?$/
 
 async function linkedFetch(
   request: Request,
@@ -313,13 +318,21 @@ async function linkedFetch(
     site: Site
     link: string
     changes: boolean
+    played: boolean
     named: string | undefined
     viewer: string | undefined
   }
 ): Promise<Response> {
-  const { site, link, changes, named, viewer } = asked
-  if (request.method !== (changes ? 'POST' : 'GET')) return refuse('not_found', 'No such route.')
+  const { site, link, changes, played, named, viewer } = asked
+  if (request.method !== (changes || played ? 'POST' : 'GET'))
+    return refuse('not_found', 'No such route.')
   try {
+    if (played) {
+      const said = SitePlayed.safeParse(await request.json().catch(() => undefined))
+      if (!said.success)
+        return refuse('invalid', said.error.issues[0]?.message ?? 'No such session.')
+      return Response.json(await sitePlayed(env, site, link, said.data))
+    }
     if (!changes) {
       const holds = Number(new URL(request.url).searchParams.get('holds') ?? Number.NaN)
       return Response.json(

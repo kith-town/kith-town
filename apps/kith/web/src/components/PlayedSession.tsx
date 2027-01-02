@@ -55,9 +55,7 @@ export function WhoCame({ plan }: { plan: SessionPlan }) {
       </div>
       {guessed || Object.keys(refused).length ? (
         <div className="panel-body">
-          {guessed ? (
-            <p className="muted">Based on what people answered. Change anyone who’s wrong.</p>
-          ) : null}
+          {guessed ? <p className="muted">This is a guess. Change anyone who’s wrong.</p> : null}
           {asked.map(r =>
             refused[r.userId] ? (
               <Failed key={r.userId}>
