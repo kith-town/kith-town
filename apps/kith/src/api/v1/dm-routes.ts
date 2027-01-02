@@ -1,5 +1,5 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, or } from 'drizzle-orm'
 import { db, schema } from '../../db/index.ts'
 import { isTimeZone } from '../../db/settings.ts'
 import { body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
@@ -7,6 +7,7 @@ import { noteNoEmail, saidNoEmail } from '../../notify/email-choice.ts'
 import { DM_ALWAYS, DM_AS_GM, DM_NEVER } from '../../notify/dm-choice.ts'
 import { emailRemindersOf } from '../../notify/email-reminders.ts'
 import { hearBy, hearingOf } from '../../notify/hearing.ts'
+import { stopNotices } from '../../notify/push-devices.ts'
 
 /**
  * Whether the bot may DM you about the tables you play at: a table's
@@ -101,7 +102,8 @@ const HEAR_BY = z.enum(['email', 'discord', 'here'])
 const Hearing = z
   .object({
     by: HEAR_BY.nullable().openapi({
-      description: 'What you picked. Null until you have, or for a mix of settings.'
+      description:
+        'What you picked. Null until you have, for a mix of settings, or for notifications on your devices (`/me/devices`).'
     }),
     answered: z.boolean().openapi({
       description:
@@ -146,8 +148,8 @@ const putHearingRoute = createRoute({
 /**
  * The time zone somebody sees times in (Jrvs, 22 Dec: their local time, or the
  * one they choose). Null follows their browser, which only the browser knows:
- * `seen` is it saying so, kept for the times in reminder emails and for nobody
- * who gets none.
+ * `seen` is it saying so, kept for the times in reminder emails and notifications,
+ * and for nobody who gets none.
  */
 const Timezone = z.object({ timezone: z.string().nullable() }).openapi('Timezone')
 const Zone = z.string().max(80).refine(isTimeZone, 'not a time zone Kith.town knows')
@@ -171,8 +173,9 @@ const seenTimezoneRoute = createRoute({
   method: 'put',
   path: '/me/timezone/seen',
   middleware: [writeGuard] as const,
-  summary: 'The zone your browser keeps, for the times in your reminder emails',
-  description: 'Kept only while Kith.town emails you reminders and you have chosen no zone.',
+  summary: 'The zone your browser keeps, for the times in your reminders',
+  description:
+    'Kept only while Kith.town emails you reminders or notifies your devices, and you have chosen no zone.',
   request: body(z.object({ timezone: Zone }).strict()),
   responses: {
     200: json(z.object({ ok: z.literal(true) }), 'Kept, or not needed'),
@@ -205,7 +208,7 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
       .where(
         and(
           eq(schema.users.id, userId),
-          eq(schema.users.emailReminders, 1),
+          or(eq(schema.users.emailReminders, 1), eq(schema.users.pushNotices, 1)),
           isNull(schema.users.timezone)
         )
       )
@@ -252,7 +255,8 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
       .update(schema.users)
       .set(emailReminders ? { emailReminders: 1 } : { emailReminders: 0, emailTimezone: null })
       .where(eq(schema.users.id, userId))
-    if (!emailReminders) await noteNoEmail(c.env, userId)
+    if (emailReminders) await stopNotices(c.env, userId)
+    else await noteNoEmail(c.env, userId)
     return c.json({ emailReminders, address: before.address, answered: true }, 200)
   })
 
@@ -284,6 +288,7 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
     if (updated.length === 0) return refuse(c, 'unauthenticated', 'Sign in first.')
     // Said how they want to hear: a campaign they join needn't ask.
     if (answers) await noteNoEmail(c.env, userId)
+    if (botDms && always) await stopNotices(c.env, userId)
     return c.json(botDmsOf(updated[0]!.botDms), 200)
   })
 }

@@ -1,5 +1,6 @@
 import { personAvailability } from '../db/availability-table.ts'
 import { unreadNews as newsTable, unreadRecaps as recapsTable } from '../db/news-table.ts'
+import { pushDevices } from '../db/push-table.ts'
 import { wikiEdits, wikiPages } from '../db/wiki-tables.ts'
 import { withoutLinks } from '../wiki-words.ts'
 import { and, eq, gt, sql } from 'drizzle-orm'
@@ -40,6 +41,7 @@ export async function exportUserData(
       dmState: schema.users.dmState,
       botDms: schema.users.botDms,
       emailReminders: schema.users.emailReminders,
+      pushNotices: schema.users.pushNotices,
       timezone: schema.users.timezone,
       emailTimezone: schema.users.emailTimezone,
       createdAt: schema.users.createdAt,
@@ -207,7 +209,15 @@ export async function exportUserData(
     unreadNews,
     unreadRecaps,
     feedback,
-    // Which reminders Kith emailed them, so none went twice (email reminders, Account).
+    // The browsers Kith notifies them in. Without the addresses: they are how to reach each.
+    notifiedDevices: (
+      await d
+        .select({ endpoint: pushDevices.endpoint, addedAt: pushDevices.createdAt })
+        .from(pushDevices)
+        .where(eq(pushDevices.userId, person))
+        .all()
+    ).map(({ endpoint, addedAt }) => ({ service: new URL(endpoint).host, addedAt })),
+    // Which reminders Kith emailed them, or sent to their devices, so none went twice (email reminders, Account).
     emailedReminders: (await emailedTo(env, person)).map(row => ({
       sessionId: row.targetId,
       sentAt: row.publishedAt

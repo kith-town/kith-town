@@ -82,6 +82,12 @@ export interface Env {
   GOOGLE_SIGN_IN_CLIENT_ID?: string
   GOOGLE_SIGN_IN_CLIENT_SECRET?: string
   CONSOLE_SESSION_SECRET: string
+  /**
+   * What notifications to people's devices are signed with (`src/notify/web-push.ts`): a P-256
+   * pair as `<public>.<private>`, which `bun scripts/push-key.ts` makes. Optional: unset, nobody is
+   * offered them. Changed, every device has to be added again.
+   */
+  PUSH_KEY?: string
 }
 
 /**

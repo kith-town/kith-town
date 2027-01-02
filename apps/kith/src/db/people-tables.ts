@@ -39,6 +39,11 @@ export const users = sqliteTable('users', {
    */
   /** 1 on, 2 picked with no address yet (`EMAIL_WAITS`). */
   emailReminders: integer('email_reminders').notNull().default(0),
+  /**
+   * 1 when they asked for notifications on their devices (`src/notify/push-devices.ts`), in place of
+   * email and the bot's DMs. Kept once no device is left, so they are asked again.
+   */
+  pushNotices: integer('push_notices').notNull().default(0),
   /** The IANA zone they chose to see times in; null for wherever their browser is. */
   timezone: text('timezone'),
   /**

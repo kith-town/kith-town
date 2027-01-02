@@ -2,15 +2,21 @@ import { useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   type FeedsPanel,
+  type HearBy,
   hearsBy,
   useAccountSettled,
   useBotDms,
+  useDevices,
   useEmailReminders,
   useFeeds,
   useHearBy,
+  useNotifyHere,
   useSetTimezone,
-  useSiteAccounts
+  useSiteAccounts,
+  useStopHere
 } from '../account.ts'
+import { HOME_SCREEN } from '../components/HearHow.tsx'
+import { canNotify, needsHomeScreen, notifyRefused } from '../notices.ts'
 import { useRouterState } from '@tanstack/react-router'
 import { api, useMe } from '../api.ts'
 import { initials } from '../format.ts'
@@ -73,7 +79,7 @@ export function Account() {
 
             <WhenYouCanPlay />
 
-            <HearAbout discord={discord !== null} />
+            <HearAbout discord={discord} />
 
             <YourConduct />
 
@@ -316,16 +322,28 @@ function Times({ chosen }: { chosen: string | null }) {
   )
 }
 
-/** How you hear about sessions away from Kith.town: one of three, the same as is asked on joining a campaign. */
+/** How you hear about sessions away from Kith.town: one of four, the same as is asked on joining a campaign. */
 function HearAbout({ discord }: { discord: boolean }) {
   const email = useEmailReminders()
   const dms = useBotDms(discord)
   const set = useHearBy()
+  const devices = useDevices()
+  const notify = useNotifyHere()
+  const stop = useStopHere()
   if (!email.data) return <Unloaded what="How you hear about sessions" query={email} />
   if (discord && !dms.data) return <Unloaded what="How you hear about sessions" query={dms} />
   const { address, emailReminders } = email.data
-  const now = hearsBy(email.data, dms.data)
-  const chosen = set.isPending ? set.variables : now
+  const { key, on = false, here = false, devices: all = [] } = devices.data ?? {}
+  const now = on ? 'devices' : hearsBy(email.data, dms.data)
+  const sending = set.isPending || notify.isPending || stop.isPending
+  const chosen = notify.isPending ? 'devices' : set.isPending ? set.variables : now
+  const pick = (by: HearBy | 'devices') => {
+    for (const last of [set, notify, stop]) last.reset()
+    if (by !== 'devices') set.mutate(by)
+    else if (key) notify.mutate(key)
+  }
+  const can = canNotify() && !notifyRefused()
+  const failed = set.error ?? notify.error ?? stop.error
   const choices = [
     ...(discord
       ? [
@@ -345,12 +363,32 @@ function HearAbout({ discord }: { discord: boolean }) {
           ? 'Add an email or link Google, and they start.'
           : 'Add an email or link Google first.'
     },
+    // Nobody is offered them until Kith.town can send them.
+    ...(key || on
+      ? [
+          {
+            by: 'devices' as const,
+            name: 'Notifications',
+            says: notifyRefused()
+              ? 'Blocked in this browser’s settings for Kith.town.'
+              : needsHomeScreen()
+                ? HOME_SCREEN
+                : !canNotify()
+                  ? 'This browser can’t show them.'
+                  : on && all.length > 0
+                    ? `On ${all.length === 1 ? '1 device' : `${all.length} devices`}${here ? ', with this one' : ', not this one'}.`
+                    : on
+                      ? 'On no device now.'
+                      : 'On this device.'
+          }
+        ]
+      : []),
     { by: 'here' as const, name: 'Only here', says: 'In your Inbox.' }
   ]
   return (
     <section className="panel" id="hear">
       <h2 className="panel-head label">How you hear about sessions</h2>
-      <fieldset className="panel-body stack gap-12 hear-by" disabled={set.isPending}>
+      <fieldset className="panel-body stack gap-12 hear-by" disabled={sending}>
         <legend className="visually-hidden">How you hear about sessions</legend>
         <p>Reminders, date polls, changes and recaps.</p>
         {now === null ? (
@@ -368,8 +406,8 @@ function HearAbout({ discord }: { discord: boolean }) {
               type="radio"
               name="hear-by"
               checked={chosen === by}
-              disabled={by === 'email' && !address}
-              onChange={() => set.mutate(by)}
+              disabled={(by === 'email' && !address) || (by === 'devices' && !(key && can))}
+              onChange={() => pick(by)}
             />
             <span>
               {name}
@@ -377,11 +415,24 @@ function HearAbout({ discord }: { discord: boolean }) {
             </span>
           </label>
         ))}
+        {on && key && can && !here ? (
+          <div className="row">
+            <SendButton sending={notify.isPending} onClick={() => pick('devices')}>
+              Notify me on this device
+            </SendButton>
+          </div>
+        ) : on && here && all.length > 1 ? (
+          <div className="row">
+            <SendButton sending={stop.isPending} onClick={() => stop.mutate()}>
+              Stop on this device
+            </SendButton>
+          </div>
+        ) : null}
         <p className="muted small">
           {discord ? 'Surveys still come by DM. ' : ''}Confirm and reset links, and Stop Signs in
           campaigns you run, still come by email.
         </p>
-        {set.error ? <Failed>{set.error.message}</Failed> : null}
+        {failed ? <Failed>{failed.message}</Failed> : null}
       </fieldset>
     </section>
   )

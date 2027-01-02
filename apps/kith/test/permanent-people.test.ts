@@ -218,6 +218,7 @@ const SINCE = [
   'stop_signs.gm_user_id',
   'unread_news.user_id',
   'unread_recaps.user_id',
+  'push_devices.user_id',
   'join_requests.user_id',
   'join_requests.decided_by',
   'site_links.gm_user_id',

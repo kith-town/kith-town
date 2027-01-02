@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAvailability } from './availability.ts'
 import { api, type Me } from './api.ts'
 import { useBlocked } from './blocks.ts'
 import { useYourConduct } from './conduct.ts'
+import { endHere, endOthers, isHere, notifyHere, stopHere } from './notices.ts'
 import type { Schemas } from './schemas.ts'
 import { browserZone } from './zone.ts'
 
@@ -99,13 +100,59 @@ export function useHearBy() {
         method: 'PUT',
         body: { by, timezone: browserZone() }
       }),
-    onSettled: () =>
-      Promise.all(
-        // Turned on, the emails need this browser's time zone (`TellZone`).
-        ['hearing', 'email-reminders', 'bot-dms', 'me'].map(key =>
-          client.invalidateQueries({ queryKey: [key] })
-        )
-      )
+    // Kith.town has forgotten this browser with the rest.
+    onSuccess: () => endHere(),
+    onSettled: () => readHearing(client)
+  })
+}
+
+// Turned on, emails and notifications need this browser's time zone (`TellZone`).
+const readHearing = (client: QueryClient) =>
+  Promise.all(
+    ['hearing', 'email-reminders', 'bot-dms', 'devices', 'me'].map(key =>
+      client.invalidateQueries({ queryKey: [key] })
+    )
+  )
+
+/** Notifications on your devices: whether you asked for them, on how many, and whether this is one. */
+export const useDevices = () =>
+  useQuery({
+    queryKey: ['devices'],
+    queryFn: async () => {
+      const answer = await api<Schemas['Devices']>('/api/v1/me/devices')
+      return { ...answer, here: await isHere(answer.key, answer.devices) }
+    },
+    retry: false
+  })
+
+/** Once a page load, for whoever is signed in: nobody else's notifications stay on here. */
+export const useOnlyYours = (person: string | undefined) =>
+  useQuery({
+    queryKey: ['only-yours', person],
+    enabled: person !== undefined,
+    queryFn: () => endOthers().then(() => true),
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false
+  })
+
+/** Turn notifications on in this browser, in place of any other way to hear. */
+export function useNotifyHere() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (key: string) => notifyHere(key),
+    onSettled: () => readHearing(client)
+  })
+}
+
+/** This browser alone stops: the others still get them. */
+export function useStopHere() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const ended = await stopHere()
+      if (!ended) throw new Error('Kith.town couldn’t turn these off. Try again in a moment.')
+    },
+    onSettled: () => readHearing(client)
   })
 }
 
@@ -171,6 +218,7 @@ export function useAccountSettled(discord: boolean | undefined): boolean {
     useAvailability(),
     useEmailReminders(),
     useBotDms(discord === true),
+    useDevices(),
     useFeeds(),
     useYourConduct(),
     useBlocked(),

@@ -53,6 +53,7 @@ import { wikiRoutes } from './wiki-routes.ts'
 import { surveyTemplateRoutes } from './survey-template-routes.ts'
 import { accountRoutes } from './account-routes.ts'
 import { availabilityRoutes } from './availability-routes.ts'
+import { deviceRoutes } from './device-routes.ts'
 import { dmRoutes } from './dm-routes.ts'
 import { peopleRoutes } from './people-routes.ts'
 import { recordRoutes } from './record-routes.ts'
@@ -450,6 +451,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   blockRoutes(v1)
   conductRoutes(v1)
   dmRoutes(v1)
+  deviceRoutes(v1)
   availabilityRoutes(v1)
   accountRoutes(v1)
   peopleRoutes(v1)

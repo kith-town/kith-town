@@ -1,4 +1,5 @@
 import { unreadNews, unreadRecaps } from '../db/news-table.ts'
+import { pushDevices } from '../db/push-table.ts'
 import { wikiPages } from '../db/wiki-tables.ts'
 import { dropPictures, picturesOf } from './wiki-pictures.ts'
 import { renamePerson } from '../people-move.ts'
@@ -84,6 +85,11 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(unreadRecaps)
     .where(eq(unreadRecaps.userId, person))
     .returning({ logId: unreadRecaps.logId })
+  // The devices Kith notifies them on.
+  const devices = await d
+    .delete(pushDevices)
+    .where(eq(pushDevices.userId, person))
+    .returning({ userId: pushDevices.userId })
 
   // A recap is somebody's own words about an evening, not a fact about the
   // campaign the way an `audit_log` row is — so forgetting the person removes
@@ -166,7 +172,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       ? await signOutEverywhere(env, person)
       : await forgetSignIn(env, person, discordId)
 
-  // The record of reminders Kith emailed them.
+  // The record of what Kith emailed them, or sent to their devices.
   const emailed = (await emailedTo(env, person)).map(row => row.id)
   // In bites D1 will bind.
   for (let from = 0; from < emailed.length; from += 90)
@@ -312,6 +318,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       join_requests: joinRequests.length,
       unread_news: news.length,
       unread_recaps: recaps.length,
+      push_devices: devices.length,
       session_logs: logs.length,
       wiki_pages: wiki.length,
       stop_signs: stopSigns.length,
