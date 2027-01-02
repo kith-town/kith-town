@@ -34,6 +34,8 @@ export const namedInvites = sqliteTable(
     userId: person('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /** What they are in it once they join: a GM only where they were shown as one to whoever asked. */
+    role: text('role', { enum: ['gm', 'player'] }).notNull(),
     invitedAt: integer('invited_at').notNull(),
     declinedAt: integer('declined_at')
   },

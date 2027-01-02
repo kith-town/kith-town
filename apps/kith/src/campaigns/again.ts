@@ -142,8 +142,9 @@ export async function playAgain(
   // A circle they don't run is its own GM's to add campaigns to. Its channels stay with it.
   const same = await canAct(env, gm, { circleId: circleOf(from) })
   const voice = same ? from.discordVoiceChannelId : null
-  const group = new Set((await groupOf(env, from.id, gm)).map(person => person.id))
-  const invited = [...new Set(people)].filter(person => group.has(person)) as PersonId[]
+  const asked = new Set(people)
+  const group = (await groupOf(env, from.id, gm)).filter(person => asked.has(person.id))
+  const invited = group.map(person => person.id as PersonId)
   const invitedAt = now()
   const d = db(env)
   // All of it with the campaign, or none: one that invites nobody would hold its name for good.
@@ -163,7 +164,14 @@ export async function playAgain(
       targetId: id,
       detail: { from: from.id, invited: invited.length }
     }),
-    ...invited.map(userId => d.insert(namedInvites).values({ campaignId: id, userId, invitedAt })),
+    ...group.map(person =>
+      d.insert(namedInvites).values({
+        campaignId: id,
+        userId: person.id as PersonId,
+        role: person.gm ? 'gm' : 'player',
+        invitedAt
+      })
+    ),
     ...rearmStatements(
       d,
       invited.map(userId => ({
@@ -241,6 +249,7 @@ export interface NamedInvite {
   name: string
   state: string
   circleId: string
+  role: 'gm' | 'player'
   invitedAt: number
 }
 
@@ -256,6 +265,7 @@ export async function invitesOf(env: Env, userId: PersonId): Promise<NamedInvite
       name: campaigns.name,
       state: campaigns.state,
       circle: campaigns.circleId,
+      role: namedInvites.role,
       invitedAt: namedInvites.invitedAt
     })
     .from(namedInvites)
@@ -315,13 +325,13 @@ export async function answerInvite(
       .where(and(eq(namedInvites.campaignId, campaignId), eq(namedInvites.userId, userId)))
     return 'declined'
   }
-  const from = await db(env)
-    .select()
-    .from(playedAgain)
-    .where(eq(playedAgain.campaignId, campaignId))
-    .get()
-  if (from && (await isItsGm(env, from.fromId, userId))) {
-    await putMember(env, campaignId, { userId, role: 'gm' }, from.madeBy ?? userId)
+  if (invite.role === 'gm') {
+    const from = await db(env)
+      .select({ madeBy: playedAgain.madeBy })
+      .from(playedAgain)
+      .where(eq(playedAgain.campaignId, campaignId))
+      .get()
+    await putMember(env, campaignId, { userId, role: 'gm' }, from?.madeBy ?? userId)
     await joinedAnyway(env, campaignId, userId, 'in')
     // Its Discord server is theirs too, as a player's who joins. Its role is only ever a player's.
     await rearm(db(env), [placeJob(userId, campaignId)])

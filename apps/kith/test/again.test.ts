@@ -223,6 +223,17 @@ describe('playing again', () => {
     })
   })
 
+  it('invited as a player, joins as one, whatever they are made in the old one since', async () => {
+    const id = await made([ADA])
+    await putMember(env, OLD, { userId: ADA as PersonId, role: 'gm' }, GM as PersonId)
+    expect((await answer(ADA, id, 'join')).status).toBe(200)
+    const seat = await db(env).query.campaignMembers.findFirst({
+      where: (row, { and, eq }) =>
+        and(eq(row.campaignId, id), eq(row.userId, ADA as never), eq(row.role, 'gm'))
+    })
+    expect(seat).toBeUndefined()
+  })
+
   it('added by hand and taken off again, their invite is gone', async () => {
     const id = await made([ADA])
     await putMember(env, id, { userId: ADA as PersonId }, GM as PersonId)

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ad2c97ba-a84b-45c4-89c7-1f031fca9016",
+  "id": "d6523f39-bafc-4cf4-8565-44e338bbcdc2",
   "prevId": "77c01672-009d-4e82-9294-f539baf16e55",
   "tables": {
     "attendance": {
@@ -4506,6 +4506,13 @@
         },
         "user_id": {
           "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

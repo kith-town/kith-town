@@ -1,6 +1,7 @@
 CREATE TABLE `named_invites` (
 	`campaign_id` text NOT NULL,
 	`user_id` text NOT NULL,
+	`role` text NOT NULL,
 	`invited_at` integer NOT NULL,
 	`declined_at` integer,
 	PRIMARY KEY(`campaign_id`, `user_id`),
