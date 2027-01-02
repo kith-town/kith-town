@@ -1,5 +1,17 @@
 # kithtown
 
+## 10.5.0
+
+### Minor Changes
+
+- [#634](https://github.com/kith-town/kith-town/pull/634) [`2e51896`](https://github.com/kith-town/kith-town/commit/2e518967bf68d03bb5054274685dfec38b669e2b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithCampaigns(site).out(me, id)` and `GET <id>/kith/out/`: for a campaign's GM, which players said Out on Kith.town to the session being played now. Null for a campaign that isn't on Kith.town, whose GM says it on the site.
+  
+  `ManagedTable.held` (and `held` in the sessions `/v1` answers): a session that started while it was on hold, until its end.
+
+### Patch Changes
+
+- [#635](https://github.com/kith-town/kith-town/pull/635) [`48a9f62`](https://github.com/kith-town/kith-town/commit/48a9f629faa3ba068492ff8905097ccbe250f68c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-roll-list>` keeps the words of a result whole on a phone.
+
 ## 10.4.0
 
 ### Minor Changes
