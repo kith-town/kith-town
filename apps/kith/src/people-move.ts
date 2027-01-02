@@ -44,6 +44,7 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['site_links', 'gm_user_id'],
   ['feedback', 'sender'],
   ['unread_news', 'user_id'],
+  ['unread_recaps', 'user_id'],
   ['feed_aliases', 'user_id'],
   ['person_ids', 'user_id']
 ]

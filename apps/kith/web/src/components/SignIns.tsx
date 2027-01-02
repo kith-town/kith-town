@@ -18,7 +18,8 @@ const signInAgain = (to: string, own: string): string =>
   `/sign-in/?${new URLSearchParams({ to, with: own })}`
 
 /** Account with the email form open, where signing in again for it comes back to. */
-const ADD_EMAIL = '/account?add=email'
+/** Your account, with the form for an email and password open. */
+export const ADD_EMAIL = '/account?add=email'
 
 /**
  * How you sign in: Discord, Google, and an email with a password, each linked

@@ -151,18 +151,16 @@ for (const [name, over, says, button] of [
 test('joining asks how to hear about sessions, with no answer picked for them', async ({
   page
 }) => {
-  let on = false
-  let answered = false
-  const choice = () => ({ emailReminders: on, address: 'ada@example.com', answered })
+  let by: string | null = null
+  const choice = () => ({ by, answered: by !== null, address: 'ada@example.com', discord: false })
   await standIn(page, {
     'GET /session': { ...SIGNED_IN, discord: false },
     'GET /me': me,
     'GET /invites/abcdefghijklmnop': invite(),
     'POST /invites/abcdefghijklmnop': { outcome: 'seated', campaignId: 'lantern' },
-    'GET /me/email-reminders': route => route.fulfill({ json: choice() }),
-    'PUT /me/email-reminders': route => {
-      answered = true
-      on = route.request().postDataJSON().emailReminders
+    'GET /me/hearing': route => route.fulfill({ json: choice() }),
+    'PUT /me/hearing': route => {
+      by = route.request().postDataJSON().by
       return route.fulfill({ json: choice() })
     }
   })
@@ -177,36 +175,49 @@ test('joining asks how to hear about sessions, with no answer picked for them', 
   await page.getByRole('button', { name: 'Email me' }).click()
   const said = page.getByRole('status').filter({ hasText: 'Emails go to ada@example.com.' })
   await expect(said).toBeFocused()
-  expect(on).toBe(true)
+  expect(by).toBe('email')
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Email me' })).toHaveCount(0)
 })
 
-test('the bot’s DMs are a third answer, for somebody with Discord', async ({ page }) => {
-  let dms: unknown
+test('somebody with Discord alone may ask for DMs, or for email once they add an address', async ({
+  page
+}) => {
+  let by: string | null = null
+  const choice = () => ({
+    by,
+    answered: by === 'discord' || by === 'here',
+    address: null,
+    discord: true
+  })
   await standIn(page, {
     'GET /session': { ...SIGNED_IN, discord: true },
     'GET /me': me,
     'GET /invites/abcdefghijklmnop': invite(),
     'POST /invites/abcdefghijklmnop': { outcome: 'seated', campaignId: 'lantern' },
-    // Discord alone gives no address, so email isn't offered.
-    'GET /me/email-reminders': route =>
-      route.fulfill({
-        json: { emailReminders: false, address: null, answered: dms !== undefined }
-      }),
-    'PUT /me/dms': route => {
-      dms = route.request().postDataJSON()
-      return route.fulfill({ json: dms as object })
+    'GET /me/hearing': route => route.fulfill({ json: choice() }),
+    'PUT /me/hearing': route => {
+      by = route.request().postDataJSON().by
+      return route.fulfill({ json: choice() })
     }
   })
-  await page.goto('/invite/abcdefghijklmnop')
-  await page.getByRole('button', { name: 'Join as a player' }).click()
-  await expect(page.getByRole('button', { name: 'Keep it on Kith.town' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Email me' })).toHaveCount(0)
+  const join = async () => {
+    by = null
+    await page.goto('/invite/abcdefghijklmnop')
+    await page.getByRole('button', { name: 'Join as a player' }).click()
+  }
+  await join()
+  await page.getByRole('button', { name: 'Email me' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Add one' })).toBeFocused()
+  await expect(page.getByRole('link', { name: 'Add an email address' })).toHaveAttribute(
+    'href',
+    '/account?add=email'
+  )
+  await join()
   await page.getByRole('button', { name: 'DM me on Discord' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'The bot DMs you' })).toBeFocused()
-  expect(dms).toEqual({ botDms: true, always: true })
+  expect(by).toBe('discord')
 })
 
 test('Party holds still where there is no server to search and no invite link', async ({

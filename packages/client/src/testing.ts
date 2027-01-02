@@ -30,6 +30,7 @@ import { type FakeWikiPage, wikiAnswer } from './testing-wiki'
 export type { FakeWikiPage } from './testing-wiki'
 
 type Lines = Answer<'/homes/{slug}/lines', 'get'>
+type Hearing = Answer<'/me/hearing', 'get'>
 type Intent = 'in' | 'out' | 'maybe'
 
 export interface FakeKithOptions {
@@ -72,6 +73,10 @@ export interface FakeKithState {
   stops: (string | null)[]
   /** The sign's presses that are up, by id, and who made each. */
   stopsUp: Map<string, string | null>
+  /** `false`: its GM has never signed in there, so nothing is linked until they do. Default true. */
+  met: boolean
+  /** How each person hears about sessions: nobody has said, to start with, nor has an address. */
+  hearing: Map<string, Hearing>
   /** The campaign's lines and veils. */
   lines: Lines['lines']
   /** The pages of its wiki, hidden ones too. */
@@ -123,6 +128,8 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     viewers: [],
     stops: [],
     stopsUp: new Map(),
+    met: true,
+    hearing: new Map(),
     lines: [],
     wiki: [],
     conduct: { campaign: null, gms: [] },
@@ -305,7 +312,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       askedBy.set(sent.siteCampaignId.trim(), viewer)
       state.asked.push({ viewer, body: sent })
       if (sent.campaignId !== undefined) state.free = false
-      if (sent.site !== undefined)
+      if (sent.site !== undefined && state.met)
         state.copy ??= firstCopy(
           campaignId,
           viewer,
@@ -355,6 +362,16 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     if (viewer !== null && route === 'POST /site-campaign-changed') {
       state.changed.push({ viewer, body: sent })
       return json<SiteCampaignChangedAnswer>({ outcome: viewer === gm ? 'changed' : 'none' })
+    }
+    if (viewer !== null && route.endsWith(' /me/hearing')) {
+      const discord = !viewer.startsWith('account:')
+      const was = state.hearing.get(viewer) ?? { by: null, answered: false, address: null, discord }
+      if (!write) return json<Hearing>(was)
+      const { by } = (sent ?? {}) as { by?: unknown }
+      if (by !== 'email' && by !== 'discord' && by !== 'here') return refuse(400, 'invalid')
+      const now: Hearing = { ...was, by, answered: by !== 'email' || was.address !== null }
+      state.hearing.set(viewer, now)
+      return json<Hearing>(now)
     }
     if (state.membersOnly && !sits(viewer)) return refuse(404, 'not_found')
     const wiki = `/homes/${campaignId}/wiki`

@@ -18,6 +18,7 @@ import { inWords, nudge } from '../attendance/render.ts'
 import { quorumOf, type RuleKind } from '../attendance/quorum.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { dayOf } from '../console/agenda.ts'
+import { DM_NEVER } from './dm-choice.ts'
 import { campaignZone, type ClockOf, readerZone } from '../campaigns/clock.ts'
 import { sessionTitle, targetCircle, type ProjectionTarget } from '../projection/target.ts'
 
@@ -104,7 +105,14 @@ export async function reminderAddressOf(env: Env, person: PersonId): Promise<str
   return null
 }
 
-/** Whether they turned email reminders on, and where those would go. */
+/** `users.email_reminders` of somebody who picked email with no address yet to send it to. */
+export const EMAIL_WAITS = 2
+
+/**
+ * Whether they turned email reminders on, and where those would go. Somebody who picked email
+ * before they had an address gets them from the first look after they add one, in place of the
+ * bot's DMs, which went on until then.
+ */
 export async function emailRemindersOf(
   env: Env,
   person: PersonId
@@ -115,7 +123,13 @@ export async function emailRemindersOf(
     .where(eq(schema.users.id, person))
     .get()
   if (!user) return undefined
-  return { on: user.on === 1, address: await reminderAddressOf(env, person) }
+  const address = await reminderAddressOf(env, person)
+  if (user.on === EMAIL_WAITS && address !== null)
+    await db(env)
+      .update(schema.users)
+      .set({ emailReminders: 1, botDms: DM_NEVER })
+      .where(and(eq(schema.users.id, person), eq(schema.users.emailReminders, EMAIL_WAITS)))
+  return { on: user.on !== 0, address }
 }
 
 /** A reminder, by `emailClaimed`: never on a locked night. */

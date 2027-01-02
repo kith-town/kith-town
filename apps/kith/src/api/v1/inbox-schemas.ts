@@ -116,6 +116,17 @@ export const InboxItem = z
     z.object({ kind: z.literal('recap'), ...inboxBase, session: InboxSession }),
     z
       .object({
+        kind: z.literal('new-recap'),
+        ...inboxBase,
+        session: InboxSession,
+        recapId: z.number().int().openapi({ description: 'What to send back once it is read.' })
+      })
+      .openapi({
+        description:
+          'A GM has written up a session of a campaign you play in, until you’ve read it.'
+      }),
+    z
+      .object({
         kind: z.literal('news'),
         ...inboxBase,
         what: z.enum(['moved', 'changed', 'called-off', 'back-on']),

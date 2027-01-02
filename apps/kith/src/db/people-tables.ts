@@ -37,6 +37,7 @@ export const users = sqliteTable('users', {
    * they sign in with (`src/notify/email-reminders.ts`). 0 unless they turned
    * it on on Account (Jrvs, 16 Dec: off by default).
    */
+  /** 1 on, 2 picked with no address yet (`EMAIL_WAITS`). */
   emailReminders: integer('email_reminders').notNull().default(0),
   /** The IANA zone they chose to see times in; null for wherever their browser is. */
   timezone: text('timezone'),

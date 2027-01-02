@@ -507,7 +507,11 @@ describe('a recap that is due', () => {
     await api('POST', `/sessions/${SESSION_ID}/recap`, await as('gm-1'), { body: 'The mech fell.' })
     expect((await plan()).logs).toHaveLength(1)
     // Half of it is up in Discord, and the rest is still trying.
-    const [job] = await db(env).select().from(schema.jobs).all()
+    const [job] = await db(env)
+      .select()
+      .from(schema.jobs)
+      .where(eq(schema.jobs.id, `recap.post:${log!.id}`))
+      .all()
     await db(env)
       .insert(schema.publications)
       .values({

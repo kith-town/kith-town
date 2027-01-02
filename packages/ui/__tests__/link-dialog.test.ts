@@ -145,3 +145,13 @@ test('with Kith.town away nothing starts: it says to wait, and asks the site to 
   expect(heard).toEqual(['st-retry'])
   expect(element.open).toBe(true)
 })
+
+test('a campaign the site already keeps is linked as it is, with no table to pick', async () => {
+  const { element, heard } = await mount('existing linked')
+  element.tables = TABLES
+  await element.updateComplete
+  expect(inner(element).heading).toBe('Link this campaign to Kith.town')
+  expect(element.shadowRoot?.querySelector('st-select')).toBeNull()
+  part(element, 'link').click()
+  expect(heard).toEqual(['st-link'])
+})

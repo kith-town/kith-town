@@ -5,6 +5,8 @@ import type { CampaignCardData } from '../../src/kith/campaign-card'
 import type { KithSide } from '../../src/kith/side'
 import { KithSideReader } from '../../src/kith/side'
 import type { DiscordReplySample } from '../../src/discord-reply'
+import type { CampaignHearing } from '../../src/kith/hear-how'
+import type { RollRow } from '../../src/roll-list'
 import type { Specimens } from './specimen'
 
 const HOUR = 3_600_000
@@ -47,6 +49,30 @@ const PALETTES = {
   'light, with its own answer colours':
     'color-scheme: light; --st-ground: #fbfaf7; --st-raised: #fbfaf7; --st-sunken: #f0ebe0; --st-ink: #282019; --st-ink-muted: #4a4036; --st-ink-subtle: #4a4036; --st-success: #6f8a4a; --st-warning: #c07a2f'
 }
+const HEARING: CampaignHearing = { by: null, answered: false, address: null, discord: true }
+const ROLLS: readonly RollRow[] = [
+  {
+    id: 'r3',
+    at: NEXT + 2 * HOUR,
+    who: 'Mira',
+    character: 'Ash of the Long Pier',
+    what: 'Steady hands',
+    result: '17, the lamp holds',
+    detail: '9 + 6 + 2',
+    tone: 'good',
+    action: { label: '+1 Dark', name: 'Add 1 Dark from Ash’s roll' }
+  },
+  {
+    id: 'r2',
+    at: NEXT + HOUR,
+    who: 'Dev',
+    character: 'Tam',
+    what: 'Wreck table',
+    result: 'A bell, still ringing under the water after all these years',
+    byGm: true
+  },
+  { id: 'r1', at: NEXT - 168 * HOUR, who: 'Jo', what: '1d20', result: '4' }
+]
 const REPLY: DiscordReplySample = {
   command: '/lookup keeper',
   accent: 0x2f5d46,
@@ -275,6 +301,37 @@ export const RECORDS: Specimens = {
       markup: html`<st-hand-over open campaign="The Salt Road" goes="The campaign, its party and its invite." stays="Your notes and encounters." players='[{"accountId":"a1","name":"Mira"},{"accountId":"a2","name":"Tomas"}]' error="Kith.town can’t be reached, so nothing was changed. Try again in a few minutes."></st-hand-over>`
     }
   ],
+  'st-hear-how': [
+    {
+      state: 'asked',
+      markup: html`<st-hear-how .send=${() => Promise.resolve(HEARING)}></st-hear-how>`
+    },
+    {
+      state: 'email, with no address to send it to',
+      markup: html`<st-hear-how .send=${() => Promise.resolve({ ...HEARING, by: 'email' })}></st-hear-how>`
+    }
+  ],
+  'st-roll-list': [
+    {
+      state: 'two sessions, with older ones to read',
+      markup: html`<st-roll-list more locale="en-GB" .rolls=${ROLLS}></st-roll-list>`
+    },
+    {
+      state: 'reading older ones',
+      markup: html`<st-roll-list more busy locale="en-GB" .rolls=${ROLLS.slice(0, 1)}></st-roll-list>`
+    },
+    { state: 'none yet', markup: html`<st-roll-list>No rolls yet.</st-roll-list>` }
+  ],
+  'st-gm-edits': [
+    {
+      state: 'a few changes',
+      markup: html`<st-gm-edits changes='["HP","Stress"]'></st-gm-edits>`
+    },
+    {
+      state: 'many, by what the game calls its GM',
+      markup: html`<st-gm-edits runner="Keeper" changes='["HP","Stress","Notes","Gold","Inventory","Name"]'></st-gm-edits>`
+    }
+  ],
   'st-link-dialog': [
     {
       state: 'signed in',
@@ -287,6 +344,10 @@ export const RECORDS: Specimens = {
     {
       state: 'linked already',
       markup: html`<st-link-dialog open linked site="Lantern.example" tables='[{"campaignId":"salt-road-1","name":"The Salt Road"},{"campaignId":"low-tide-2","name":"Low Tide"}]'></st-link-dialog>`
+    },
+    {
+      state: 'a campaign the site already keeps',
+      markup: html`<st-link-dialog open existing site="Lantern.example" keeps="Your account, your characters and everything that happens in play." returns="characters go back to their owners’ shelves"></st-link-dialog>`
     },
     {
       state: 'Kith.town away',

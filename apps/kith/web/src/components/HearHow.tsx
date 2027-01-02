@@ -1,30 +1,31 @@
 import { useEffect, useRef } from 'react'
-import { type HearBy, useEmailReminders, useHearBy } from '../account.ts'
-import { useMe } from '../api.ts'
+import { Button } from '@kithtown/ui/react/button'
+import { type HearBy, useHearBy, useHearing } from '../account.ts'
 import { Failed } from './Notice.tsx'
 import { SendButton } from './SendButton.tsx'
+import { ADD_EMAIL } from './SignIns.tsx'
 
 /**
  * Asked of a player who has joined a campaign and never said: how they want to hear about sessions.
- * No answer is picked for them (Jrvs, 2026-12-16), and any of them ends the question.
- * Each is offered only to somebody it can reach.
+ * No answer is picked for them (Jrvs, 2026-12-16), and any of them ends the question, but for email
+ * with no address to send it to: that asks for one. The game sites ask the same (`<st-hear-how>`).
  */
 export function HearHow({ panel = false }: { panel?: boolean }) {
-  const me = useMe()
-  const choice = useEmailReminders()
-  const discord = me.data?.signedIn === true && Boolean(me.data.discord)
-  const set = useHearBy(discord)
+  const choice = useHearing()
+  const set = useHearBy()
   const said = useRef<HTMLParagraphElement>(null)
+  const now = set.data ?? choice.data
   const answered = set.isSuccess
   // The button pressed is gone, so the reader is put where the outcome is.
   useEffect(() => {
     if (answered) said.current?.focus()
   }, [answered])
-  if (!choice.data || (choice.data.answered && !answered && !set.isPending)) return null
-  const { address } = choice.data
-  if (!address && !discord) return null
+  if (!now || (now.answered && !answered && !set.isPending)) return null
+  const waits = now.by === 'email' && now.address === null
   const outcome: Record<HearBy, string> = {
-    email: `Emails go to ${address}.`,
+    email: waits
+      ? 'Kith.town has no email address of yours. Add one and the emails start.'
+      : `Emails go to ${now.address}.`,
     discord:
       'The bot DMs you about every campaign with a Discord server you’re in. Any other stays in your Inbox here.',
     here: 'It all stays in your Inbox here.'
@@ -36,19 +37,34 @@ export function HearHow({ panel = false }: { panel?: boolean }) {
   )
   const body = (
     <>
-      {answered ? (
-        <p role="status" tabIndex={-1} ref={said}>
-          {outcome[set.data]} Change this in <a href="/account">Your account</a>.
-        </p>
+      {now.by !== null && (answered || waits) ? (
+        <>
+          <p role="status" tabIndex={-1} ref={said}>
+            {outcome[now.by]}{' '}
+            {waits ? null : (
+              <>
+                Change this in <a href="/account">Your account</a>.
+              </>
+            )}
+          </p>
+          {waits ? (
+            <div className="row">
+              <Button variant="primary" href={ADD_EMAIL}>
+                Add an email address
+              </Button>
+              {button('here', 'Keep it on Kith.town')}
+            </div>
+          ) : null}
+        </>
       ) : (
         <>
           <p className="muted">
-            Reminders, date polls and changes, for every campaign you’re in. Your Inbox has them
-            either way.
+            Reminders, date polls, changes and recaps, for every campaign you’re in. Your Inbox has
+            them either way.
           </p>
           <div className="row">
-            {address ? button('email', 'Email me') : null}
-            {discord ? button('discord', 'DM me on Discord') : null}
+            {button('email', 'Email me')}
+            {now.discord ? button('discord', 'DM me on Discord') : null}
             {button('here', 'Keep it on Kith.town')}
           </div>
         </>

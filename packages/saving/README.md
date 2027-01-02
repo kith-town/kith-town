@@ -77,6 +77,7 @@ const answer = await handleGmEdit(request, env.DB, characters, {
 - `locked` is what a GM sees and can't change.
 - On the GM's page `createGmCopy` holds the item in memory: `update` changes it, and `state()` is what to show, with the item's GM edits.
 - The player's page reads its own item's with `readGmEdits`.
+- `unseenGmEdits(key, id, edits)` is those the player hasn't seen in this browser, and `sawGmEdits(key, id, edits)` marks them seen: `<st-gm-edits>` of `kithtown/ui` says them over the sheet.
 - A site with a link of its own gives the edit that `source` itself.
 
 ## A site with a link of its own

@@ -103,6 +103,21 @@ export type SafetyChange =
   | { readonly act: 'remove'; readonly id: string }
   | { readonly act: 'suggest'; readonly body: string; readonly anonymous: boolean }
 
+/** How somebody hears about sessions away from their Inbox on Kith.town: nothing there, for `here`. */
+export type HearBy = 'email' | 'discord' | 'here'
+
+/** What somebody in a linked campaign picked, for every campaign they are in on Kith.town. */
+export interface CampaignHearing {
+  /** Null until they pick, and for a mix of older settings. */
+  readonly by: HearBy | null
+  /** Nothing need ask them again. Email with no address yet still asks for one. */
+  readonly answered: boolean
+  /** Where emails go, or would. Null for somebody signed in with Discord alone. */
+  readonly address: string | null
+  /** They have a Discord the bot could DM. */
+  readonly discord: boolean
+}
+
 export type {
   WikiAct,
   WikiAnswers,

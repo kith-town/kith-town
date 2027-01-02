@@ -256,6 +256,7 @@ describe('delete-my-data', () => {
       'survey_answers',
       'survey_templates',
       'unread_news',
+      'unread_recaps',
       'users',
       'wiki_pages'
     ])
@@ -266,6 +267,7 @@ describe('delete-my-data', () => {
       signups: 1,
       join_requests: 1,
       unread_news: 1,
+      unread_recaps: 0,
       sign_in_accounts: 1,
       sign_in_sessions: 1,
       session_logs: 1,
@@ -512,6 +514,7 @@ describe('delete my data, from the console', () => {
       'survey_answers',
       'survey_templates',
       'unread_news',
+      'unread_recaps',
       'users',
       'wiki_pages'
     ])

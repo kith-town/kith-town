@@ -14,6 +14,7 @@ import { answerWords } from '../../notify/join-news.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { inboxOf, markSuggestionFor } from './inbox.ts'
 import { readSessionNews } from './inbox-news.ts'
+import { readRecap } from '../../logs/unread-recap.ts'
 import { Inbox } from './inbox-schemas.ts'
 
 /**
@@ -194,6 +195,25 @@ const newsRoute = createRoute({
   }
 })
 
+const recapReadRoute = createRoute({
+  method: 'post',
+  path: '/recaps/{id}/read',
+  middleware: [writeGuard] as const,
+  summary: 'Say you have read a new recap, so it leaves your inbox',
+  request: {
+    params: z.object({ id: z.coerce.number().int().positive() }),
+    ...body(z.object({}))
+  },
+  responses: {
+    200: json(z.object({ read: z.literal(true) }), 'Read'),
+    400: refusal('Not a recap'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    404: refusal('No such recap in your inbox'),
+    415: refusal('Not JSON')
+  }
+})
+
 const noDateRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/no-date',
@@ -350,6 +370,12 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
     const { newsId } = c.req.valid('json')
     const now = Math.floor(Date.now() / 1000)
     if (!(await readSessionNews(c.env, c.get('userId')!, id, newsId, now)))
+      return refuse(c, 'not_found', 'That isn’t in your Inbox any more.')
+    return c.json({ read: true as const }, 200)
+  })
+
+  v1.openapi(recapReadRoute, async c => {
+    if (!(await readRecap(c.env, c.get('userId')!, c.req.valid('param').id)))
       return refuse(c, 'not_found', 'That isn’t in your Inbox any more.')
     return c.json({ read: true as const }, 200)
   })

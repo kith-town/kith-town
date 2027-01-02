@@ -2054,6 +2054,83 @@
               "kind": {
                 "type": "string",
                 "enum": [
+                  "new-recap"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "session": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "startsAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "startsAt"
+                ]
+              },
+              "recapId": {
+                "type": "integer",
+                "description": "What to send back once it is read."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "session",
+              "recapId"
+            ],
+            "description": "A GM has written up a session of a campaign you play in, until you’ve read it."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
                   "news"
                 ]
               },
@@ -4471,6 +4548,44 @@
         },
         "required": [
           "timezone"
+        ]
+      },
+      "Hearing": {
+        "type": "object",
+        "properties": {
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "email",
+              "discord",
+              "here",
+              null
+            ],
+            "description": "What you picked. Null until you have, or for a mix of settings."
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "Nothing need ask you again. Email picked with no address yet still asks for one."
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discord": {
+            "type": "boolean",
+            "description": "You have a Discord the bot could DM."
+          }
+        },
+        "required": [
+          "by",
+          "answered",
+          "address",
+          "discord"
         ]
       },
       "EmailReminders": {
@@ -8092,6 +8207,106 @@
           },
           "404": {
             "description": "No such news in your inbox",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recaps/{id}/read": {
+      "post": {
+        "summary": "Say you have read a new recap, so it leaves your inbox",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "read": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "read"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a recap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such recap in your inbox",
             "content": {
               "application/json": {
                 "schema": {
@@ -13330,6 +13545,117 @@
           },
           "400": {
             "description": "Not a time zone Kith.town knows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/hearing": {
+      "get": {
+        "summary": "How you hear about sessions",
+        "responses": {
+          "200": {
+            "description": "Your choice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hearing"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Say how you want to hear about sessions",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "by": {
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "discord",
+                      "here"
+                    ]
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "The zone your browser keeps, for the times in the emails."
+                  }
+                },
+                "required": [
+                  "by"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your choice now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hearing"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not one of the three",
             "content": {
               "application/json": {
                 "schema": {
