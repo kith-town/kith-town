@@ -85,6 +85,9 @@ words are for the reader: the site's own where it has some (`CampaignSite.words`
   away.
 - **Putting an older one on Kith** (`bring`): its GM presses once, and its players come with it. A GM
   whose account isn't on Kith yet is sent to sign in first (`signIn`).
+- **Who is out of a session** (`out`): while one is being played (from an hour before its time until
+  three after its end), its GM's site is told who said Out on Kith, so the GM may roll for them.
+  Null for a campaign not on Kith: there its GM says so on the site.
 - **How a player hears about sessions** (`hearing`): email, Discord or only on Kith, one answer for
   every campaign they are in. Nothing is turned on for somebody who hasn't picked.
 - **Joining one** (`invited`, `join`), **leaving** (`leave`), **renaming** (`rename`), **a new invite**

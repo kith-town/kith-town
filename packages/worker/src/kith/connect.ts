@@ -12,6 +12,7 @@ import type { KithSite, KithSiteProps } from './entrypoint'
 import { siteGateway } from './gateway'
 import { type CampaignHearing, isHearBy, kithHearing } from './hearing'
 import type { NotChangedOnKith } from './keep'
+import { outOfCampaign } from './out'
 import { readKithTable } from './read'
 import {
   CampaignRefusal,
@@ -136,6 +137,8 @@ export interface KithCampaigns {
   ): Promise<CampaignHearing | null>
   /** In, maybe or out for its next session; its side after it. */
   answer(me: KithCaller, id: string, sessionId: string, intent: unknown): Promise<KithSideOf>
+  /** For its GM: its players who are out of the session being played now, or null for one not on Kith. */
+  out(me: KithCaller, id: string, now?: number): Promise<readonly string[] | null>
   /** Its safety tools once `change` (a `SafetyChange` a page sent) is made; null for one not on Kith. Log none of it. */
   safety(me: KithCaller, id: string, change?: unknown): Promise<CampaignSafety | null>
   /** Its wiki's request, answered. */
@@ -530,6 +533,10 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
         answerKithSession(kith, me.discordId, campaignId, sessionId, intent as KithIntent)
       )
       return { campaignId, table }
+    },
+    async out(me, id, now) {
+      await runs(me, id)
+      return inWords(outOfCampaign(site, parts, me.discordId, id, now))
     },
     async safety(me, id, raw) {
       await inIt(me, id)

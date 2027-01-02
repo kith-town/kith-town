@@ -11416,6 +11416,7 @@ export type components = {
         CampaignSessions: {
             upcoming: components["schemas"]["AgendaEntry"][];
             underway: components["schemas"]["AgendaEntry"] | null;
+            held?: components["schemas"]["AgendaEntry"] | null;
             past: components["schemas"]["PastSession"][];
         };
         PastSession: {

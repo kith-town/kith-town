@@ -67,6 +67,8 @@ export interface CampaignHome {
   upcoming: HubAgendaRow[]
   /** The one being played right now, begun and not over yet. */
   underway: HubAgendaRow | null
+  /** One whose time came while it was on hold, until its end: a table may be playing it all the same. */
+  held: HubAgendaRow | null
   /**
    * The sessions already played, newest first, each with its episode name if
    * it has one. Empty signed out: the public page says nothing about when.
@@ -220,10 +222,11 @@ async function mayName(
   return canAct(env, viewer.userId, { circleId, campaignId })
 }
 
+/** Whether a session whose time has come is still on, held up or not. */
+const on = (row: HubAgendaRow): boolean => row.state !== 'CANCELLED' && row.state !== 'PLAYED'
+
 /** Whether a session whose time has come is being played. */
-function playing(row: HubAgendaRow): boolean {
-  return !row.inJeopardy && row.state !== 'CANCELLED' && row.state !== 'PLAYED'
-}
+const playing = (row: HubAgendaRow): boolean => !row.inJeopardy && on(row)
 
 /**
  * What does not need another's answer is asked at once: each read crosses to
@@ -251,6 +254,7 @@ async function campaignHome(
     ...seats.claims.map(claim => claim.signup)
   ].some(row => row.userId === viewer.userId)
   const underway = rows.find(row => row.startsAt < asOf && playing(row))
+  const held = rows.find(row => row.startsAt < asOf && row.inJeopardy && on(row))
   return {
     kind: 'campaign',
     slug: listing.id,
@@ -262,6 +266,7 @@ async function campaignHome(
     upcoming: rows.filter(row => row.startsAt >= asOf),
     // Nobody is asked about a session they are in the middle of: a late Out would put it on hold.
     underway: underway ? { ...underway, canAnswer: false } : null,
+    held: held ? { ...held, canAnswer: false } : null,
     past:
       viewer.userId && played
         ? pastSessions(played, member || runs, viewer.userId, wikiLinks, wiki)

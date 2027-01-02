@@ -70,7 +70,7 @@ describe('fakeKith', () => {
     const kith = kithGateway(fakeKith().binding, '2')
     expect((await kith.rsvp('s1', { intent: 'out' })).session).toMatchObject({
       state: 'JEOPARDY',
-      attendance: [{ person: { id: '2' }, intent: 'out' }]
+      attendance: [{ person: { id: 'p2' }, intent: 'out' }]
     })
     expect((await kith.campaignTable('c1')).sessions.upcoming[0]).toMatchObject({
       state: 'JEOPARDY',

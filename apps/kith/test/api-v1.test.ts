@@ -514,7 +514,10 @@ describe('campaigns and sessions', () => {
       .update(schema.sessions)
       .set({ state: 'JEOPARDY' })
       .where(eq(schema.sessions.id, 'u-now'))
-    expect(await read('/campaigns/umbra/sessions')).toMatchObject({ underway: null })
+    expect(await read('/campaigns/umbra/sessions')).toMatchObject({
+      underway: null,
+      held: { sessionId: 'u-now', canAnswer: false }
+    })
     expect((await get('/campaigns/quiet/table')).status).toBe(404)
   })
 

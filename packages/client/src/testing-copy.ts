@@ -7,9 +7,12 @@ import type {
 } from './index'
 import { refuse } from './testing-answers'
 
+/** Kith's own id for whoever signs in as `id`. */
+export const kithId = (id: string): string => `p${id}`
+
 /** A site's copy of the fake Kith's campaign (`./testing.ts`): the first one, and what changes make of it. */
 const named = (id: string): CampaignPerson => ({
-  person: `p${id}`,
+  person: kithId(id),
   ...(id.startsWith('account:') ? { accountId: id.slice(8) } : { discordId: id }),
   name: `Player ${id}`,
   avatarUrl: null

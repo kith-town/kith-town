@@ -48,6 +48,8 @@ export interface ManagedTable {
   readonly concluded: boolean
   /** The session being played now, else the next still to play; `null` when there is none. */
   readonly next: AgendaEntry | null
+  /** One whose time came while it was on hold, until its end: the table may be playing it anyway. */
+  readonly held?: AgendaEntry
   /** Sessions called off before `next` (all of them when there is none), soonest first. */
   readonly calledOff: readonly AgendaEntry[]
   /** The sessions on the calendar after `next`, soonest first (up to `MANAGED_UPCOMING`). */
@@ -112,6 +114,7 @@ export async function readManagedTable(
     gm,
     concluded,
     next,
+    ...(sessions.held && !concluded ? { held: sessions.held } : {}),
     calledOff: upcoming.filter(
       session =>
         session.state === 'CANCELLED' && (next === null || session.startsAt < next.startsAt)
