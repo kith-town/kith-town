@@ -15,6 +15,7 @@ import { canAct } from '../../hub/visibility.ts'
 import { db, schema } from '../../db/index.ts'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { isFull } from '../../campaigns/forming-signup.ts'
+import { invitedTo } from '../../campaigns/again.ts'
 import { waitingAsks } from '../../campaigns/join-requests.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import {
@@ -152,9 +153,10 @@ async function rosterOf(env: Env, campaignId: string) {
     .where(eq(schema.campaignMembers.campaignId, campaignId))
     .orderBy(schema.campaignMembers.joinedAt)
     .all()
-  const [characters, asks, full, campaign] = await Promise.all([
+  const [characters, asks, invited, full, campaign] = await Promise.all([
     charactersOn(env, campaignId),
     waitingAsks(env, campaignId),
+    invitedTo(env, campaignId),
     isFull(env, campaignId),
     db(env)
       .select({ accepting: schema.campaigns.acceptingSignups })
@@ -169,6 +171,7 @@ async function rosterOf(env: Env, campaignId: string) {
       askedAt: ask.askedAt,
       message: ask.message
     })),
+    invited,
     full,
     acceptingSignups: campaign?.accepting === 1,
     asks: (await gmOf(env, campaignId)) ?? null,

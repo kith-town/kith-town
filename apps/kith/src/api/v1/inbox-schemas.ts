@@ -51,6 +51,16 @@ export const InboxItem = z
     }),
     z
       .object({
+        kind: z.literal('invited'),
+        ...inboxBase,
+        gm: z.string().openapi({ description: 'Who invited you.' })
+      })
+      .openapi({
+        description:
+          'A GM invites you by name to play again with the same group: `PUT /campaigns/{id}/invitation`.'
+      }),
+    z
+      .object({
         kind: z.literal('place'),
         ...inboxBase,
         askId: z.string(),
@@ -245,6 +255,7 @@ export const InboxItem = z
       })
   ])
   .openapi('InboxItem')
+export type InboxItem = z.infer<typeof InboxItem>
 
 export const Inbox = z
   .object({ asOf: z.number().int(), items: z.array(InboxItem) })

@@ -7,6 +7,7 @@ import { db, schema } from '../../db/index.ts'
 import { circleOf } from '../../circles/index.ts'
 import { askedForCircle, circlesAskedOf } from '../../discord/admin-dm.ts'
 import { recapWaived } from '../../logs/no-recap.ts'
+import { invitesOf } from '../../campaigns/again.ts'
 import { isFull } from '../../campaigns/forming-signup.ts'
 import { mayAnswer, newPlaces, waitingAsks } from '../../campaigns/join-requests.ts'
 import { gmOf, isGm } from '../../campaigns/roster.ts'
@@ -33,6 +34,7 @@ import { datesToFind } from './inbox-dates.ts'
 import { type Note, noteItems } from './inbox-notes.ts'
 import { pollsWaiting } from './inbox-polls.ts'
 import { sessionNews } from './inbox-news.ts'
+import { gmName } from '../../notify/invited-news.ts'
 import { recapsToRead } from '../../logs/unread-recap.ts'
 
 type Item = z.infer<typeof InboxItem>
@@ -53,6 +55,8 @@ export const STOP_SIGN_DAYS = 14
  *   GMs, whoever runs its circle, and the circle's admin.
  * - **Answered**: they were let in or told not this time, or a seat came up on a
  *   waitlist, until they say "Got it"; and the invite to its Discord server, until they use it.
+ * - **Invited**: a GM invited them by name to play again (`src/campaigns/again.ts`), until they
+ *   join or say not this time.
  * - **Recap**: a session played in the last fortnight that its GM hasn't written
  *   up, for them (`mayRecap`), until they say there won't be one.
  * - **Survey**: an open survey of a table somebody plays at, until they answer
@@ -86,6 +90,7 @@ export async function inboxOf(
       onHold(env, userId, seconds),
       asks(env, userId, acts),
       places(env, userId),
+      invited(env, userId),
       serverInvites(env, userId),
       recapsDue(env, userId, seconds),
       unanswered(env, userId, seconds),
@@ -303,6 +308,19 @@ async function places(env: Env, userId: PersonId): Promise<Item[]> {
     askId: row.askId,
     place: row.place
   }))
+}
+
+async function invited(env: Env, userId: PersonId): Promise<Item[]> {
+  return Promise.all(
+    (await invitesOf(env, userId)).map(async ({ campaignId, name, circleId, invitedAt }) => ({
+      kind: 'invited' as const,
+      id: `invited:${campaignId}`,
+      at: invitedAt,
+      circleId,
+      table: { id: campaignId, name },
+      gm: await gmName(env, campaignId)
+    }))
+  )
 }
 
 async function serverInvites(env: Env, userId: PersonId): Promise<Item[]> {

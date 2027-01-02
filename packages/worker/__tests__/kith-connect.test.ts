@@ -267,6 +267,51 @@ describe('a site’s campaigns over HTTP', () => {
     expect((await ask(gia, `POST ${id}/kith/link/`, {}))?.said).toMatchObject({ campaignId: 'c1' })
   })
 
+  test('the header counts what waits on them, here and on Kith', async () => {
+    const { ask, campaigns, kith } = await pages()
+    const item = {
+      id: 'recap:s1',
+      title: 'Write it up',
+      campaign: 'Mine',
+      at: 5,
+      url: 'https://kith.town/inbox'
+    }
+    kith.state.waiting.set(GM, [item])
+    expect((await ask(gia, 'GET waiting/'))?.said).toEqual({
+      account: gia.accountId,
+      items: [item],
+      edits: []
+    })
+    expect((await ask(pat, 'GET waiting/'))?.said).toEqual({
+      account: pat.accountId,
+      items: [],
+      edits: []
+    })
+    expect(await ask(null, 'GET waiting/')).toMatchObject({ status: 401 })
+    const edit = { id: 'c1', name: 'Wren', at: 7, href: '/characters/c1/' }
+    const routes = {
+      campaigns,
+      path: '/api/campaigns',
+      me: gia,
+      show: async () => null,
+      edits: async () => [edit]
+    }
+    kith.state.up = false
+    const url = `${ORIGIN}/api/campaigns/waiting/`
+    const away = spyOn(console, 'warn').mockImplementation(() => {})
+    const answer = await answerCampaigns(new Request(url), routes)
+    expect(await answer?.json()).toEqual({ account: gia.accountId, items: [], edits: [edit] })
+    expect(away).toHaveBeenCalledTimes(1)
+    away.mockRestore()
+    kith.state.up = true
+    const failed = spyOn(console, 'error').mockImplementation(() => {})
+    const edits = () => Promise.reject(new Error('no table'))
+    const other = await answerCampaigns(new Request(url), { ...routes, edits })
+    expect(await other?.json()).toEqual({ account: gia.accountId, items: [item], edits: [] })
+    expect(failed).toHaveBeenCalledTimes(1)
+    failed.mockRestore()
+  })
+
   test('a player says how they hear about sessions', async () => {
     const { ask, add, started } = await pages()
     const own = await add('g0', 'gm', ['player'])

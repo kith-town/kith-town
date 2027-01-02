@@ -48,6 +48,7 @@ const recapItem = async () =>
 beforeEach(async () => {
   for (const table of [
     'unread_recaps',
+    'named_invites',
     'session_logs',
     'attendance',
     'audit_log',

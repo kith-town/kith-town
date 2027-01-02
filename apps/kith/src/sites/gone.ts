@@ -208,7 +208,7 @@ async function deadTies(
 
 /**
  * A campaign (`?1`) nobody would miss: never met and no date for it, nobody
- * signed up or was seated on Kith, nothing written or asked there, and not one its GM
+ * signed up, was seated on Kith, has an invite waiting or came as its second GM by one, nothing written or asked there, and not one its GM
  * had on Kith before the site's (`PICKED`). Players
  * the site seated (`via` in their audit row) are not counted, nor is its own link.
  */
@@ -217,6 +217,10 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
   AND NOT EXISTS (SELECT 1 FROM surveys WHERE campaign_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM signups WHERE target_type = 'campaign_forming' AND target_id = ?1 AND state != 'out')
   AND NOT EXISTS (SELECT 1 FROM join_requests WHERE campaign_id = ?1 AND state = 'pending')
+  AND NOT EXISTS (SELECT 1 FROM named_invites WHERE campaign_id = ?1 AND declined_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM played_again p JOIN campaign_members m
+    ON m.campaign_id = p.campaign_id AND m.role = 'gm' AND m.user_id IS NOT p.made_by
+    WHERE p.campaign_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM wiki_pages WHERE campaign_id = ?1
     AND (changed_at IS NOT NULL OR gm_notes != ''))
   AND NOT ${SAID_SOMETHING}

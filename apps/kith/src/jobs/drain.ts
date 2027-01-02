@@ -49,7 +49,9 @@ import { STOP_SIGN_JOB, retryStopSign } from '../hub/safety.ts'
 import { SUGGESTION_JOB, notifySuggestion } from '../hub/suggestions.ts'
 import { STOP_RESUMED_JOB, sayResumed } from '../hub/stop-now.ts'
 import { REST_NOTICE_JOB, postRestNotice } from '../campaigns/rest-notice.ts'
+import { INVITED_JOB } from '../campaigns/again.ts'
 import { settlePlace } from '../campaigns/place.ts'
+import { dmInvited } from '../notify/invited-news.ts'
 import { PLACE_JOB } from './place.ts'
 import { NOBODY_LEFT_JOB, nobodyLeft } from '../campaigns/nobody-left.ts'
 import { CUTS_JOB, bakeMissingCuts } from '../cms/media-cuts.ts'
@@ -532,6 +534,14 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       const { askId, place } = job.payload as { askId?: string; place?: Answered }
       if (!askId || !place) throw new Error(`${ANSWER_JOB} job ${job.id} has no askId or place`)
       return dmPlace(env, { askId, place })
+    }
+
+    /** Somebody invited by name to play again: tell them. */
+    case INVITED_JOB: {
+      const { campaignId, userId } = job.payload as { campaignId?: string; userId?: PersonId }
+      if (!campaignId || !userId)
+        throw new Error(`${INVITED_JOB} job ${job.id} has no campaignId or userId`)
+      return dmInvited(env, { campaignId, userId })
     }
 
     /** Somebody in a campaign, or out of one: their invite to its circle's Discord server. */

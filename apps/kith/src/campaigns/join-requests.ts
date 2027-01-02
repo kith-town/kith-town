@@ -11,6 +11,7 @@ import { campaignTarget, track } from '../obs/funnel.ts'
 import type { PersonId } from '../people.ts'
 import { isAtTable } from './claims.ts'
 import { INVITE_REFUSALS, takeSeat } from './invites.ts'
+import { inviteUsed } from './joined-anyway.ts'
 import { gmOf } from './roster.ts'
 
 /**
@@ -337,6 +338,7 @@ export async function placeSettled(env: Env, campaignId: string, userId: PersonI
     : waiting && forming
       ? 'waitlisted'
       : null
+  if (place !== null) await inviteUsed(env, campaignId, userId)
   const find = () => d.select().from(joinRequests).where(askOf(campaignId, userId)).get()
   let row = await find()
   if (!row && waiting && place !== 'in') {

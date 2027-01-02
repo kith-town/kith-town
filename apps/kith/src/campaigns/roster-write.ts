@@ -13,6 +13,7 @@ import { roleJob } from '../hub/game-role.ts'
 import { forgetPlace, nextInQueue } from './forming-signup.ts'
 import { characterFromSignup } from './signup-character.ts'
 import { takenOff } from './seat-record.ts'
+import { forgetInvite } from './joined-anyway.ts'
 import { dropLostAnswers, settleUpcoming } from './starting.ts'
 import { InvalidCampaign } from './write.ts'
 import { SITES, type Site } from '../sites/index.ts'
@@ -202,6 +203,7 @@ export async function putMember(
         // touching `joined_at` would rewrite when somebody joined.
         set: Object.keys(rest).length > 0 ? rest : { userId: input.userId }
       }),
+    forgetInvite(d, campaignId, input.userId),
     ...(role === 'player' ? [characterFromSignup(d, input.userId, campaignId)] : []),
     ...(input.characterName === undefined
       ? []
@@ -329,6 +331,7 @@ export async function removeMember(
   // the log cannot be read around afterwards.
   const write = d.batch([
     d.delete(schema.campaignMembers).where(where),
+    forgetInvite(d, campaignId, userId),
     takenOff(
       d,
       campaignId,

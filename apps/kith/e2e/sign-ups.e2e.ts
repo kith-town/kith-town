@@ -179,6 +179,7 @@ const party = (over: object = {}) => ({
     { person: person('p-2', 'Wren'), characterName: null, state: 'in' },
     { person: person('p-3', 'Eli'), characterName: null, state: 'interested' }
   ],
+  invited: [],
   joining: [
     {
       id: 'ask-1',
@@ -272,6 +273,7 @@ test('making somebody a ghost is said beside the party, and undone there', async
 }) => {
   const seated = (ghost: boolean) =>
     party({
+      invited: [],
       joining: [],
       members: ['Ada', 'Bram'].map(name => ({
         person: person(name.toLowerCase(), name),

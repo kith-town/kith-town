@@ -45,6 +45,9 @@ export interface KithSideCalls<Side extends KithSide = KithSide> {
   readonly last?: Side | undefined
 }
 
+/** Fired on `window` as an answer is saved, for a count of what waits (`<st-waiting>`). */
+export const KITH_ANSWERED = 'st-kith-answered'
+
 /** What is known of it: neither until the first answer, `failed` only while nothing was ever read. */
 export interface KithSideSnapshot<Side extends KithSide = KithSide> {
   readonly side?: Side
@@ -103,7 +106,9 @@ export class KithSideReader<Side extends KithSide = KithSide> {
         side.table?.next?.sessionId === next.sessionId
           ? { ...side, table: { ...side.table, next: { ...side.table.next, myIntent: answer } } }
           : side
-    )
+    ).then(() => {
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event(KITH_ANSWERED))
+    })
   }
 
   /** Hides the tab from everyone here, or shows it. Throws what the site's call does. */

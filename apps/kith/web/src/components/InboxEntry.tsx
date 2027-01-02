@@ -9,12 +9,8 @@ export const refused = (error: Error): ReactNode => (
   <span className="inbox-error">{error.message}</span>
 )
 
-type Shell = (
-  heading: string,
-  detail: ReactNode,
-  actions?: ReactNode,
-  below?: ReactNode
-) => ReactNode
+/** An item's own box, under its heading (`headingOf`). */
+export type Shell = (detail: ReactNode, actions?: ReactNode, below?: ReactNode) => ReactNode
 type Of<K extends InboxItem['kind']> = Extract<InboxItem, { kind: K }>
 export interface EntryProps<K extends InboxItem['kind']> {
   item: Of<K>

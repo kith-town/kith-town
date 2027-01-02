@@ -166,7 +166,13 @@ export const Campaign = z
       .nullable()
       .openapi({ description: 'Your own feed of it; only for its players.' }),
     links: z.array(TableLink),
-    pages: z.array(PageSummary)
+    pages: z.array(PageSummary),
+    again: z.literal(true).optional().openapi({
+      description: 'It has concluded, and you are the GM who may play again with its group.'
+    }),
+    follows: z.object({ id: z.string(), name: z.string() }).optional().openapi({
+      description: 'The concluded campaign its GM made it from, for somebody who was in that one.'
+    })
   })
   .openapi('Campaign')
 

@@ -237,6 +237,7 @@ test('Party holds still where there is no server to search and no invite link', 
     'GET /campaigns/lantern/members': {
       asks: 'person-1',
       signups: [],
+      invited: [],
       joining: [],
       full: false,
       acceptingSignups: true,

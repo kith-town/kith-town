@@ -1,9 +1,12 @@
 import type { PersonId } from '../people.ts'
 import { and, eq, gt, inArray, isNotNull, isNull, or, ne, notExists, sql } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
 import { refusedOn } from '../db/refused.ts'
+import { mintId } from '../db/ids.ts'
+import { KITH_ID } from '../sites/index.ts'
 import { slugify } from '../slug.ts'
 import { isTimeZone } from '../db/settings.ts'
 import { anchorKept } from './anchor-kept.ts'
@@ -132,11 +135,32 @@ async function roleIsFree(
     )
 }
 
+/**
+ * A new campaign's id. Of a name in other letters than these only its digits would be left, which
+ * any other such name may have too: it gets a mark of its own. So does one longer than a
+ * game site takes (`KITH_ID`), cut short, for a campaign that must `fit`.
+ */
+function campaignId(name: string, fit: boolean): string {
+  const latin = /[a-z]/i.test(name) || (/\d/.test(name) && !/\p{L}/u.test(name))
+  const slug = latin ? slugify(name) : 'campaign'
+  if (latin && (!fit || KITH_ID.test(slug))) return slug
+  return `${slug.slice(0, 57).replace(/-+$/, '')}-${mintId().slice(0, 6)}`
+}
+
 export async function createCampaign(
   env: Env,
   input: CampaignInput,
   actor: PersonId,
-  circleId: string = HOME_CIRCLE
+  circleId: string = HOME_CIRCLE,
+  {
+    also = () => [],
+    fit = false
+  }: {
+    /** What is written with it, or not at all: statements about the campaign of this id. */
+    also?: (id: string) => BatchItem<'sqlite'>[]
+    /** Its id must be one a game site takes, however long its name. */
+    fit?: boolean
+  } = {}
 ): Promise<string> {
   // Required on a create in a way it is not on an edit. Without this, a body
   // with no name reached `slugify(undefined)`: a bad request wearing a fault's clothes.
@@ -145,7 +169,7 @@ export async function createCampaign(
   }
   validate(input)
 
-  const id = slugify(input.name)
+  const id = campaignId(input.name, fit)
   const existing = await db(env)
     .select({ id: schema.campaigns.id })
     .from(schema.campaigns)
@@ -176,7 +200,8 @@ export async function createCampaign(
       targetType: 'campaign',
       targetId: id,
       detail: { after: columns(input) }
-    })
+    }),
+    ...also(id)
   ])
 
   // FORMING by default, and nobody gets to skip that here: starting a campaign

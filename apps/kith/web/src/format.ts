@@ -1,3 +1,4 @@
+import { listed, sessionOf, spoken } from '../../src/api/v1/inbox-heading.ts'
 import { wallClockOf } from '../../src/campaigns/recurrence.ts'
 import type { GameSummary } from './api.ts'
 import { shownZone } from './zone.ts'
@@ -76,18 +77,6 @@ export function happened(unix: number, now = Date.now()): string {
   const days = daysUntil(unix, now)
   const day = days === 0 ? 'Today' : days === -1 ? 'Yesterday' : onDay(unix)
   return `${day}, ${time(unix)}`
-}
-
-/** Which of its campaign's sessions a title names: "Session 4" of "The Ember Court — Session 4". */
-export function sessionOf(title: string, campaign: string): string | null {
-  const start = `${campaign} — `
-  return title.startsWith(start) ? title.slice(start.length) : null
-}
-
-/** A session in a sentence: "Session 4 of The Ember Court", or its own title where it has no other. */
-export function spoken(title: string, campaign: string | null | undefined): string {
-  const session = campaign ? sessionOf(title, campaign) : null
-  return session ? `${session} of ${campaign}` : title
 }
 
 /** "December", of "2026-12". */
@@ -239,7 +228,4 @@ export function leadChip(game: Pick<GameSummary, 'kind' | 'lead'>): string | nul
   return `GM: ${game.lead.name}`
 }
 
-const and = new Intl.ListFormat('en', { type: 'conjunction' })
-
-/** Names as somebody would say them: "Cleo", "Cleo and Sam". */
-export const listed = (names: string[]): string => and.format(names)
+export { listed, sessionOf, spoken }

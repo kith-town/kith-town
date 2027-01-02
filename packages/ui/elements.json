@@ -397,6 +397,10 @@
         "type": "string"
       },
       {
+        "name": "againLabel",
+        "type": "string"
+      },
+      {
         "name": "scheduleLabel",
         "type": "string"
       },
@@ -1302,6 +1306,23 @@
     "props": [
       { "name": "session", "type": "SessionAfter | null" },
       { "name": "level", "type": "number" }
+    ],
+    "events": []
+  },
+  {
+    "module": "kith/waiting",
+    "name": "Waiting",
+    "tag": "st-waiting",
+    "wrappers": ["react"],
+    "types": {
+      "kith/waiting": ["WaitingEdit"]
+    },
+    "reexportTypes": true,
+    "props": [
+      { "name": "src", "type": "string" },
+      { "name": "account", "type": "string" },
+      { "name": "runner", "type": "string" },
+      { "name": "unseen", "type": "(edit: WaitingEdit) => boolean", "astro": false }
     ],
     "events": []
   },

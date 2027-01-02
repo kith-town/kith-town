@@ -62,6 +62,7 @@ export interface CampaignCardProps {
   readonly comingLabel?: string | undefined
   readonly recapLabel?: string | undefined
   readonly kithLabel?: string | undefined
+  readonly againLabel?: string | undefined
   readonly scheduleLabel?: string | undefined
   readonly waiting?: CampaignCardWaiting | undefined
   readonly nowLabel?: string | undefined

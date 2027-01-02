@@ -34,6 +34,7 @@ beforeEach(async () => {
     Response.json({ id: 'msg-1', channel_id: 'chan-1' })) as typeof fetch
   for (const table of [
     'unread_recaps',
+    'named_invites',
     'session_logs',
     'publications',
     'attendance',

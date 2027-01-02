@@ -33,6 +33,7 @@ import { type FakeWikiPage, wikiAnswer } from './testing-wiki'
 export type { FakeWikiPage } from './testing-wiki'
 
 type Lines = Answer<'/homes/{slug}/lines', 'get'>
+type Waiting = Answer<'/me/waiting', 'get'>
 type Hearing = Answer<'/me/hearing', 'get'>
 type Intent = 'in' | 'out' | 'maybe'
 
@@ -80,6 +81,8 @@ export interface FakeKithState {
   met: boolean
   /** How each person hears about sessions: nobody has said, to start with, nor has an address. */
   hearing: Map<string, Hearing>
+  /** What waits in their Inbox, by person. */
+  waiting: Map<string, Waiting['items']>
   /** The campaign's lines and veils. */
   lines: Lines['lines']
   /** The pages of its wiki, hidden ones too. */
@@ -137,6 +140,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     stopsUp: new Map(),
     met: true,
     hearing: new Map(),
+    waiting: new Map(),
     lines: [],
     wiki: [],
     conduct: { campaign: null, gms: [] },
@@ -383,6 +387,8 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       state.changed.push({ viewer, body: sent })
       return json<SiteCampaignChangedAnswer>({ outcome: viewer === gm ? 'changed' : 'none' })
     }
+    if (viewer !== null && route === 'GET /me/waiting')
+      return json<Waiting>({ items: state.waiting.get(viewer) ?? [] })
     if (viewer !== null && route.endsWith(' /me/hearing')) {
       const discord = !viewer.startsWith('account:')
       const was = state.hearing.get(viewer) ?? { by: null, answered: false, address: null, discord }

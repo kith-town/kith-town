@@ -11,6 +11,7 @@ export default {
     './src/db/block-table.ts',
     './src/db/news-table.ts',
     './src/db/push-table.ts',
+    './src/db/again-tables.ts',
     './src/db/wiki-tables.ts'
   ],
   out: './drizzle',

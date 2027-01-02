@@ -11,11 +11,12 @@ export const NOBODY_LEFT_JOB = 'campaign.nobody-left'
 /** How long a site has to say who played whom before the campaign ends without it. */
 const SITE_SAYS_SECONDS = 24 * 3600
 
-/** The campaigns somebody has a seat in, or signed up for. */
+/** The campaigns somebody has a seat in, signed up for, or is invited to. */
 export async function campaignsIn(env: Env, person: PersonId): Promise<string[]> {
   const { results } = await env.DB.prepare(
     `SELECT campaign_id AS id FROM campaign_members WHERE user_id = ?1
-     UNION SELECT target_id FROM signups WHERE target_type = 'campaign_forming' AND user_id = ?1`
+     UNION SELECT target_id FROM signups WHERE target_type = 'campaign_forming' AND user_id = ?1
+     UNION SELECT campaign_id FROM named_invites WHERE user_id = ?1`
   )
     .bind(person)
     .all<{ id: string }>()
@@ -46,7 +47,8 @@ export function lookForNobody(
 /**
  * Nobody is in a campaign (`?1`), and nobody can run it (`canAct`). Ghosts and bots are not
  * somebody (a seat says so, whatever its signup does); a person whose account is switched off is. Never one still hidden from a game site's
- * GM who hasn't signed in (`src/sites/backport.ts`): it is waiting for them.
+ * GM who hasn't signed in (`src/sites/backport.ts`), or with an invite waiting on somebody to be
+ * its GM (`src/campaigns/again.ts`): it is waiting for them.
  */
 const NOBODY = `NOT EXISTS (SELECT 1 FROM campaign_members m JOIN users u ON u.person_id = m.user_id
     WHERE m.campaign_id = ?1 AND m.ghost = 0 AND coalesce(u.bot, 0) = 0)
@@ -56,7 +58,8 @@ const NOBODY = `NOT EXISTS (SELECT 1 FROM campaign_members m JOIN users u ON u.p
       AND NOT EXISTS (SELECT 1 FROM campaign_members m WHERE m.campaign_id = ?1 AND m.user_id = s.user_id))
   AND NOT EXISTS (SELECT 1 FROM campaigns c JOIN circles ci ON ci.id = coalesce(c.circle_id, '${FIRST_CIRCLE_ID}')
     JOIN users u ON u.person_id = ci.owner_user_id WHERE c.id = ?1)
-  AND NOT EXISTS (SELECT 1 FROM site_backports WHERE campaign_id = ?1 AND uncovered_at IS NULL)`
+  AND NOT EXISTS (SELECT 1 FROM site_backports WHERE campaign_id = ?1 AND uncovered_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM named_invites WHERE campaign_id = ?1 AND role = 'gm' AND declined_at IS NULL)`
 
 /**
  * A campaign somebody left with their account: if nobody is left, it goes when it is empty, as

@@ -29,7 +29,8 @@ import { tokens } from '../internal/styles'
 import { stampMark } from '../internal/kithtown-stamp-mark'
 import { day, sessionDay, time, when } from '../internal/campaign-card-dates'
 import { seatsLeft } from '../internal/campaign-card-seats'
-import { campaignWord, cssString, initial, initials, safeUrl } from '../internal/campaign-card-text'
+import { campaignWord, cssString, goLabel, safeUrl } from '../internal/campaign-card-text'
+import { initial, initials } from '../internal/campaign-card-text'
 import { memberStyles } from '../internal/campaign-card-member-styles'
 import { publicStyles } from '../internal/campaign-card-public-styles'
 import type {
@@ -111,6 +112,7 @@ export class StCampaignCard extends StElement {
     recapLabel: { type: String, attribute: 'recap-label' },
     kithLabel: { type: String, attribute: 'kith-label' },
     scheduleLabel: { type: String, attribute: 'schedule-label' },
+    againLabel: { type: String, attribute: 'again-label' },
     nowLabel: { type: String, attribute: 'now-label' },
     lockedLabel: { type: String, attribute: 'locked-label' },
     holdLabel: { type: String, attribute: 'hold-label' },
@@ -196,6 +198,8 @@ export class StCampaignCard extends StElement {
   declare kithLabel: string
   /** That button for a GM with nothing scheduled. */
   declare scheduleLabel: string
+  /** That button for a GM who may play again with a concluded campaign's group. */
+  declare againLabel: string
   /**
    * Member variant, with no `campaign`: why there is none, so the section keeps
    * its place and says so. A `campaign` always wins.
@@ -262,6 +266,7 @@ export class StCampaignCard extends StElement {
     this.recapLabel = 'Last recap'
     this.kithLabel = 'Open on Kith.town'
     this.scheduleLabel = 'Schedule it on Kith.town'
+    this.againLabel = 'Play again with this group'
     this.nowLabel = 'On now'
     this.lockedLabel = 'Locked in. Answers are closed.'
     this.holdLabel = 'On hold. It may move or be called off.'
@@ -357,7 +362,6 @@ export class StCampaignCard extends StElement {
     const answer = game.answer
     const canAnswer = game.answer !== undefined && game.next !== null
     const gm = game.role === 'gm'
-    const go = gm && game.next === null && !game.concluded ? this.scheduleLabel : this.kithLabel
     const coming = this.#coming(game)
     const channel = this.#channel(game, gm)
     const aside = coming !== nothing || channel !== nothing
@@ -373,7 +377,7 @@ export class StCampaignCard extends StElement {
           href=${safeUrl(this.href ?? game.url) ?? nothing}
           target=${this.target ?? nothing}
           rel=${relFor(undefined, this.target) ?? nothing}
-          >${go}${svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3h8v8M13 3 4 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>`}</a
+          >${goLabel(this, game)}${svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3h8v8M13 3 4 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>`}</a
         >
       </header>
       <div class=${aside ? 'body beside' : 'body'} part="body">

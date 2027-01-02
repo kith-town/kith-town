@@ -9,7 +9,6 @@ export function NoDateYet({ item, shell, onDone }: EntryProps<'find-date'>) {
   const id = item.table?.id ?? ''
   const name = item.table?.name ?? 'your campaign'
   return shell(
-    `Find a date for ${name}`,
     <>
       {item.players === 1 ? '1 player has' : `${item.players} players have`} joined, and nothing is
       on the calendar. Offer some days, and they’ll say which ones work.

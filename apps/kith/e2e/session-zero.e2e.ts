@@ -51,6 +51,7 @@ const record = {
 const members = {
   members: [],
   signups: [{ person: cleo, state: 'in', characterName: null }],
+  invited: [],
   joining: [],
   acceptingSignups: true,
   full: false,

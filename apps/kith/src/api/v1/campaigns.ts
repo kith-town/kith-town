@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { circleOf, circleOfCampaign } from '../../circles/index.ts'
+import { againOf, followsOf, isItsGm } from '../../campaigns/again.ts'
 import { homeBase, type CampaignHome } from '../../hub/home-base.ts'
 import { listingFor } from '../../hub/listings.ts'
 import { isPlayingIn } from '../../hub/membership.ts'
@@ -70,6 +71,21 @@ async function homeOf(
   return homeBase(env, id, viewer, origin, now)
 }
 
+/**
+ * The campaign it was made from, to bring a character along from, and for a concluded one's GM
+ * that they may play again. Nothing for most.
+ */
+async function around(env: Env, home: CampaignHome, userId: PersonId | undefined) {
+  if (!userId) return {}
+  const { id, state } = home.listing
+  if (state === 'CONCLUDED')
+    return (await isItsGm(env, id, userId)) && !(await againOf(env, id, userId))
+      ? { again: true as const }
+      : {}
+  const follows = await followsOf(env, id, userId)
+  return follows ? { follows } : {}
+}
+
 export async function campaignOf(
   env: Env,
   id: string,
@@ -78,7 +94,8 @@ export async function campaignOf(
   now: Date
 ): Promise<z.infer<typeof Campaign> | undefined> {
   const home = await homeOf(env, id, userId, origin, now)
-  return home ? Campaign.parse({ id: home.slug, ...home }) : undefined
+  if (!home) return undefined
+  return Campaign.parse({ id: home.slug, ...home, ...(await around(env, home, userId)) })
 }
 
 export async function rosterOf(
@@ -112,9 +129,9 @@ export async function campaignTableOf(
   now: Date
 ): Promise<z.infer<typeof CampaignTable> | undefined> {
   const home = await homeOf(env, id, userId, origin, now)
-  return home
-    ? CampaignTable.parse({ campaign: { id: home.slug, ...home }, sessions: home })
-    : undefined
+  if (!home) return undefined
+  const campaign = { id: home.slug, ...home, ...(await around(env, home, userId)) }
+  return CampaignTable.parse({ campaign, sessions: home })
 }
 
 /**

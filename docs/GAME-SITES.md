@@ -62,12 +62,13 @@ exists already adds:
 5. Its stop sign, `CampaignSite.stops`. `stopsInD1(sql)`, over `KITH_STOPS_SQL`'s table, for a site
    whose pages ask for it; `{ hear }` for one whose live rooms keep it and show it on every open
    screen.
-6. Its routes: `answerCampaigns(request, { campaigns, path, me, show, list })` answers every address
-   below `path`. The site says what a campaign looks like (`show`).
+6. Its routes: `answerCampaigns(request, { campaigns, path, me, show, list, edits })` answers every address
+   below `path`. The site says what a campaign looks like (`show`)
+   and which characters a GM edited lately (`edits`; `gmEdited` of `kithtown/saving/d1`).
 7. Its `KithSite`, the class Kith's binding calls:
    `class KithSite extends kithEntrypoint(WorkerEntrypoint<Env, KithSiteProps>, env => ({ campaigns, accountPage })) {}`.
 8. `kithCampaigns(site).check()` once a night.
-9. The pages, from `kithtown/kith/ui`: `<st-link-dialog>` before a campaign is started
+9. The pages, from `kithtown/kith/ui`: `<st-waiting>` in the header, `<st-link-dialog>` before a campaign is started
    and, `existing`, where one isn't on Kith yet, `<st-hear-how>` for a player who has joined,
    `<st-after-session>` on a campaign's first page, `<st-next-step>` over a character in no
    campaign and a campaign of one, `<st-kith-tab>` on one, and `<st-hand-over>` for its GM; and `<st-stop-sign>`,
@@ -97,6 +98,13 @@ words are for the reader: the site's own where it has some (`CampaignSite.words`
 - **After a session** (`table.after` of its Kith side, drawn by `<st-after-session>`): for two weeks
   its GM has a card to write the recap and pick the next date, until each is done, and everybody in
   it has one line with both once they are there.
+- **What waits on somebody** (`inbox`, or `GET waiting/`, drawn by `<st-waiting>`): a count in the
+  header of every page, of what is in their Inbox on Kith and of their characters a GM edited. Each
+  opens where it can be answered. Kith away, only the edits are counted.
+- **Playing again** (`follows`): a concluded campaign's GM makes the next one on Kith, on the same
+  site, and its players say yes or not this time. `side` answers `follows`, this site's key for the
+  concluded one, to somebody who was in both: the site offers to bring their character along. Lines
+  and veils are never copied.
 - **How a player hears about sessions** (`hearing`): email, Discord or only on Kith, one answer for
   every campaign they are in. Nothing is turned on for somebody who hasn't picked.
 - **Joining one** (`invited`, `join`), **leaving** (`leave`), **renaming** (`rename`), **a new invite**

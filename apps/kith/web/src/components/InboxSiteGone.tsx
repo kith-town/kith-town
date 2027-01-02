@@ -26,7 +26,6 @@ export function SiteGone({ item, shell, onDone }: EntryProps<'site-gone'>) {
     onSettled: () => client.invalidateQueries()
   })
   return shell(
-    `${name} was deleted on ${item.site}`,
     <>It’s still on Kith.town. Conclude it, or keep running it here.</>,
     <>
       <SendButton slot="actions" sending={answer.isPending} onClick={() => setAsking('conclude')}>

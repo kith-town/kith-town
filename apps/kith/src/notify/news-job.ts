@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { type Db, db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { AGAIN } from '../jobs/arm.ts'
+import type { PersonId } from '../people.ts'
 import { regularMovesOwed, type RegularMove } from '../sessions/changed-news.ts'
 
 /**
@@ -26,6 +27,8 @@ export type News =
   /** Somebody asks to join, for whoever answers; and the answer, for them (`join-news.ts`). */
   | { what: 'ask'; askId: string }
   | { what: 'place'; askId: string; place: 'in' | 'waitlisted' | 'declined' | 'left-out' }
+  /** Its GM invited them by name, to play again (`src/campaigns/again.ts`). */
+  | { what: 'invited'; campaignId: string; userId: PersonId }
   /** On after all: played without somebody, or put back on. `at` is when it was decided, of the date it had. */
   | {
       what: 'goes-ahead' | 'back-on'
@@ -64,9 +67,11 @@ const aboutOf = (news: News) =>
         ? `${news.askId}:${news.place}`
         : 'askId' in news
           ? news.askId
-          : news.what === 'new-days'
-            ? news.campaignId
-            : news.sessionId
+          : news.what === 'invited'
+            ? `${news.campaignId}:${news.userId}`
+            : news.what === 'new-days'
+              ? news.campaignId
+              : news.sessionId
 
 const newsJob = (news: News) => ({
   id: newsJobId(news.what, aboutOf(news)),

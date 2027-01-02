@@ -1,4 +1,5 @@
 import { personAvailability } from '../db/availability-table.ts'
+import { namedInvites as invitesTable, playedAgain } from '../db/again-tables.ts'
 import { unreadNews as newsTable, unreadRecaps as recapsTable } from '../db/news-table.ts'
 import { pushDevices } from '../db/push-table.ts'
 import { wikiEdits, wikiPages } from '../db/wiki-tables.ts'
@@ -9,6 +10,7 @@ import { db, schema } from '../db/index.ts'
 import { funnelEvents as funnelTable } from '../db/retired-tables.ts'
 import { discordOf } from '../db/users.ts'
 import { blockedBy } from '../hub/blocks.ts'
+import { keptApart } from '../hub/kept-apart.ts'
 import { conductOf } from '../hub/conduct.ts'
 import type { PersonId } from '../people.ts'
 import { signInAccountOf } from '../console/session.ts'
@@ -71,6 +73,7 @@ export async function exportUserData(
     siteLinks,
     unreadNews,
     unreadRecaps,
+    namedInvites,
     wiki,
     feedback,
     whenYouCanPlay
@@ -135,6 +138,7 @@ export async function exportUserData(
       .all(),
     d.select().from(newsTable).where(eq(newsTable.userId, person)).all(),
     d.select().from(recapsTable).where(eq(recapsTable.userId, person)).all(),
+    d.select().from(invitesTable).where(eq(invitesTable.userId, person)).all(),
     // Each save they made of a page in a campaign's wiki.
     d
       .select({
@@ -176,6 +180,7 @@ export async function exportUserData(
       .get()
   ])
 
+  const apart = await keptApart(env, person)
   return {
     exportedAt: Math.floor(now.getTime() / 1000),
     user,
@@ -208,6 +213,9 @@ export async function exportUserData(
     siteLinks,
     unreadNews,
     unreadRecaps,
+    playedAgain: await d.select().from(playedAgain).where(eq(playedAgain.madeBy, person)).all(),
+    // Without one a block stands in the way of, which their Inbox keeps from them too.
+    namedInvites: namedInvites.filter(invite => !apart.has(invite.campaignId)),
     feedback,
     // The browsers Kith notifies them in. Without the addresses: they are how to reach each.
     notifiedDevices: (

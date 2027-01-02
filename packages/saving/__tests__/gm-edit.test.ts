@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from 'bun:test'
-import { type GmEdit, handleGmEdit, handleSavedList } from '../src/d1'
+import { type GmEdit, gmEdited, handleGmEdit, handleSavedList } from '../src/d1'
 import { createGmCopy, type GmCopy, readGmEdits } from '../src/gm-copy'
 import { database, type Me } from './devices'
 
@@ -230,4 +230,18 @@ it('goes by the server’s clock where the GM’s is behind', async () => {
   copy.update(hp(2))
   await copy.send()
   expect(body().play.hp).toBe(2)
+})
+
+it('an account’s items its GM edited lately, by their newest edit', async () => {
+  const mine = await post('/api/items/', [op({ name: 'Mine' }, 10)])
+  expect(await gmEdited(db, 'ana', clock)).toEqual([])
+  const seq = mine.items?.[0]?.updatedAt ?? null
+  const gm = await post('/gm/', [op({ play: { hp: 2 } }, seq)])
+  const next = await post('/gm/', [op({ play: { hp: 3 } }, gm.items?.[0]?.updatedAt ?? null)])
+  const kept = await post('/gm/', [op({ updatedAt: 5 }, next.items?.[0]?.updatedAt ?? null)])
+  expect(kept.items).toHaveLength(1)
+  const [last] = await readGmEdits('/api/items/', 'item-a')
+  expect(await gmEdited(db, 'ana', clock)).toEqual([{ list: 'items', id: 'item-a', at: last!.ts }])
+  expect(await gmEdited(db, 'bo', clock)).toEqual([])
+  expect(await gmEdited(db, 'ana', clock + 31 * 24 * 60 * 60_000)).toEqual([])
 })

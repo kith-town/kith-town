@@ -346,13 +346,22 @@ describe('st-campaign-card', () => {
   })
 
   test('member: a concluded campaign says so, and has its GM set nothing up', async () => {
-    const gone = { ...MEMBER, role: 'gm', next: null, channel: null, concluded: true } as const
+    const gone = {
+      ...MEMBER,
+      role: 'gm',
+      next: null,
+      channel: null,
+      concluded: true,
+      again: true
+    } as const
     const card = await mount(gone, 'variant="member"')
     const said = card.shadowRoot?.querySelector('[part="next"]')?.textContent ?? ''
     expect(said).toContain('This campaign has concluded.')
     expect(said).not.toContain('Set its day')
     expect(card.shadowRoot?.querySelector('[part="channel"]')).toBeNull()
-    expect(card.shadowRoot?.querySelector('[part="go"]')?.textContent).toContain(card.kithLabel)
+    expect(card.shadowRoot?.querySelector('[part="go"]')?.textContent).toContain(card.againLabel)
+    const played = await mount({ ...gone, again: undefined }, 'variant="member"')
+    expect(played.shadowRoot?.querySelector('[part="go"]')?.textContent).toContain(card.kithLabel)
   })
 
   test('member: with no campaign, keeps its place and says why', async () => {

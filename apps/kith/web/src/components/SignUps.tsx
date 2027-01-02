@@ -6,7 +6,7 @@ import { useListing, type Person } from '../api.ts'
 import { ago } from '../format.ts'
 import { useAskAnswer, useAskAnswers } from '../inbox.ts'
 import { useInTurn } from '../in-turn.ts'
-import { useAccepting, type RosterAsk, type RosterSignup } from '../roster.ts'
+import { useAccepting, type RosterAsk, type RosterList, type RosterSignup } from '../roster.ts'
 import { useListPlace } from '../said.ts'
 import { Face } from './Face.tsx'
 import { BlockPerson } from './BlockPerson.tsx'
@@ -46,6 +46,29 @@ function Named({
         )}
       </span>
     </span>
+  )
+}
+
+/** Whom its GM invited to play again, and who isn't in it. Nothing at all once everybody is. */
+export function InvitedByName({ invited }: { invited: RosterList['invited'] }) {
+  if (!invited.length) return null
+  return (
+    <section className="panel">
+      <div className="panel-head label">
+        <h2>Invited</h2>
+        <span className="num">{invited.length}</span>
+      </div>
+      <div className="panel-body">
+        <ul className="people-list">
+          {invited.map(({ person, declined }) => (
+            <li key={person.id}>
+              <Named person={person} />
+              <span className="muted small">{declined ? 'Not this time' : 'No answer yet'}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   )
 }
 

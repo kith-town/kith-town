@@ -46,6 +46,8 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['unread_news', 'user_id'],
   ['unread_recaps', 'user_id'],
   ['push_devices', 'user_id'],
+  ['named_invites', 'user_id'],
+  ['played_again', 'made_by'],
   ['feed_aliases', 'user_id'],
   ['person_ids', 'user_id']
 ]
@@ -122,6 +124,10 @@ export async function mergePeople(
           FROM users f WHERE f.person_id = ?2)
        WHERE person_id = ?1`
     ).bind(to, from)
+  )
+  // Both played the same one again: the second campaign still follows it, by nobody (`played_again`).
+  statements.push(
+    env.DB.prepare('UPDATE played_again SET made_by = NULL WHERE made_by = ?').bind(from)
   )
   // What could not move (a seat or answer `to` already had) goes with `from`'s own row.
   for (const [table, column] of PERSON_COLUMNS)
