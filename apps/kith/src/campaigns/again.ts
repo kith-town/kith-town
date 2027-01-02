@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
+import { circleHour } from '../attendance/day-of.ts'
 import { circleOf } from '../circles/index.ts'
 import { ownCircle } from '../circles/own.ts'
 import { gameWordsOf, putGameWords } from '../cms/game-words.ts'
@@ -12,13 +13,14 @@ import { rearmStatements } from '../jobs/arm.ts'
 import { newsStatement } from '../notify/news-job.ts'
 import type { PersonId } from '../people.ts'
 import type { Site } from '../sites/index.ts'
+import { campaignZone } from './clock.ts'
 import { notGhost } from './ghosts.ts'
 import { joinAsPlayer, type Redeemed } from './invites.ts'
 import { createCampaign, InvalidCampaign } from './write.ts'
 
 /**
  * Playing again with the same group: a concluded campaign's GM makes a new one with its settings,
- * and invites its players by name. Each says yes or not this time from their own Inbox, and nobody
+ * and invites the others in it by name. Each says yes or not this time from their own Inbox, and nobody
  * is in it until they do.
  *
  * Its lines and veils stay with the old one and are asked for again: the GM is never told who added
@@ -30,8 +32,17 @@ export const INVITED_JOB = 'campaign.invited'
 
 const now = () => Math.floor(Date.now() / 1000)
 
-/** A concluded campaign's players, whom its GM may invite to the next. */
-export async function groupOf(env: Env, campaignId: string): Promise<Person[]> {
+/** Whether they are a GM of it, first or not: any of them may play again with the group. */
+export async function isItsGm(env: Env, campaignId: string, userId: PersonId): Promise<boolean> {
+  const seat = await db(env).query.campaignMembers.findFirst({
+    columns: { role: true },
+    where: (row, { and, eq }) => and(eq(row.campaignId, campaignId), eq(row.userId, userId))
+  })
+  return seat?.role === 'gm'
+}
+
+/** Everybody in a concluded campaign but the GM asking, who may invite them to the next. */
+export async function groupOf(env: Env, campaignId: string, asking: PersonId): Promise<Person[]> {
   const { campaignMembers, users } = schema
   const rows = await db(env)
     .select({ user: users })
@@ -40,7 +51,7 @@ export async function groupOf(env: Env, campaignId: string): Promise<Person[]> {
     .where(
       and(
         eq(campaignMembers.campaignId, campaignId),
-        eq(campaignMembers.role, 'player'),
+        ne(campaignMembers.userId, asking),
         notGhost,
         isNull(users.offAt)
       )
@@ -105,7 +116,7 @@ export async function siteOfCampaign(env: Env, campaignId: string): Promise<Site
 }
 
 /**
- * Make the next campaign of a concluded one, as its GM, and invite `people` of its players. Answers
+ * Make the next campaign of a concluded one, as its GM, and invite `people` of its group. Answers
  * its id; `already` with the one made before. Refuses a name as any new campaign does.
  */
 export async function playAgain(
@@ -120,7 +131,7 @@ export async function playAgain(
   // A circle they don't run is its own GM's to add campaigns to. Its channels stay with it.
   const same = await canAct(env, gm, { circleId: circleOf(from) })
   const voice = same ? from.discordVoiceChannelId : null
-  const group = new Set((await groupOf(env, from.id)).map(person => person.id))
+  const group = new Set((await groupOf(env, from.id, gm)).map(person => person.id))
   const invited = [...new Set(people)].filter(person => group.has(person)) as PersonId[]
   const invitedAt = now()
   const d = db(env)
@@ -162,10 +173,12 @@ export async function playAgain(
         locationType: voice === null ? 'external' : from.locationType,
         usualPlace: from.usualPlace,
         durationMinutes: from.durationMinutes,
-        timezone: from.timezone,
+        // In another circle, what it had from the old one's would change.
+        timezone: same ? from.timezone : await campaignZone(env, from),
         quorum: from.quorum,
         capacity: from.capacity,
-        dayOfHour: from.dayOfHour,
+        dayOfHour:
+          same || from.dayOfHour !== null ? from.dayOfHour : await circleHour(env, circleOf(from)),
         playerDms: from.playerDms === 1,
         acceptingSignups: from.acceptingSignups === 1
       },

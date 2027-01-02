@@ -3,8 +3,7 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { circleOf, circleOfCampaign } from '../../circles/index.ts'
-import { againOf, followsOf } from '../../campaigns/again.ts'
-import { isGm } from '../../campaigns/roster.ts'
+import { againOf, followsOf, isItsGm } from '../../campaigns/again.ts'
 import { homeBase, type CampaignHome } from '../../hub/home-base.ts'
 import { listingFor } from '../../hub/listings.ts'
 import { isPlayingIn } from '../../hub/membership.ts'
@@ -80,7 +79,7 @@ async function around(env: Env, home: CampaignHome, userId: PersonId | undefined
   if (!userId) return {}
   const { id, state } = home.listing
   if (state === 'CONCLUDED')
-    return (await isGm(env, id, userId)) && !(await againOf(env, id))
+    return (await isItsGm(env, id, userId)) && !(await againOf(env, id))
       ? { again: true as const }
       : {}
   const follows = await followsOf(env, id, userId)

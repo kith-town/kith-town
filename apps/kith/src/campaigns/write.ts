@@ -5,6 +5,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
 import { refusedOn } from '../db/refused.ts'
+import { mintId } from '../db/ids.ts'
 import { slugify } from '../slug.ts'
 import { isTimeZone } from '../db/settings.ts'
 import { anchorKept } from './anchor-kept.ts'
@@ -133,6 +134,15 @@ async function roleIsFree(
     )
 }
 
+/**
+ * A new campaign's id. Of a name in other letters than these only its digits would be left, which
+ * any other such name may have too: it gets a mark of its own.
+ */
+function campaignId(name: string): string {
+  const latin = /[a-z]/i.test(name) || (/\d/.test(name) && !/\p{L}/u.test(name))
+  return latin ? slugify(name) : `campaign-${mintId().slice(0, 6)}`
+}
+
 export async function createCampaign(
   env: Env,
   input: CampaignInput,
@@ -148,7 +158,7 @@ export async function createCampaign(
   }
   validate(input)
 
-  const id = slugify(input.name)
+  const id = campaignId(input.name)
   const existing = await db(env)
     .select({ id: schema.campaigns.id })
     .from(schema.campaigns)

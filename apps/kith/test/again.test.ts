@@ -9,6 +9,8 @@ import { createApp } from '../src/http/app.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import type { PersonId } from '../src/people.ts'
 import { exportUserData } from '../src/privacy/export.ts'
+import { removeIfEmpty } from '../src/sites/gone.ts'
+import { resetSettings } from './reset-settings.ts'
 import { as, caller, isIn, NO_SITES, testEnv } from './helpers.ts'
 import { addCampaign, addMember, addPerson } from './rows.ts'
 
@@ -74,6 +76,7 @@ beforeEach(async () => {
   ]) {
     await env.DB.exec(`DELETE FROM ${table}`)
   }
+  await resetSettings()
   await addCampaign(OLD, {
     name: 'Ember',
     state: 'CONCLUDED',
@@ -157,6 +160,36 @@ describe('playing again', () => {
     expect([await says(GM), await says(ADA)]).toEqual([true, undefined])
     await made([])
     expect(await says(GM)).toBeUndefined()
+  })
+
+  it('a second GM may too, and the first is one they may invite', async () => {
+    await addMember(OLD, ORGANIZER, { role: 'gm', joinedAt: Math.floor(Date.now() / 1000) + 9 })
+    const theirs = (await (await group(ORGANIZER)).json()) as { people: { id: string }[] }
+    expect(theirs.people.map(({ id }) => id).sort()).toEqual([ADA, BO, GM])
+    const res = await again([GM], 'Ember 2', ORGANIZER)
+    expect(res.status).toBe(201)
+    expect(await waits(GM)).toMatchObject([{ campaign: 'Ember 2' }])
+  })
+
+  it('in another circle, keeps the clock the old circle gave it', async () => {
+    await db(env).update(schema.campaigns).set({ timezone: null })
+    await setSetting(env, SETTING_KEYS.timezone, 'America/New_York', FIRST_CIRCLE_ID)
+    await setSetting(env, SETTING_KEYS.dayOfHour, 7, FIRST_CIRCLE_ID)
+    const id = await made([])
+    const row = await db(env).query.campaigns.findFirst({ where: eq(schema.campaigns.id, id) })
+    expect(row).toMatchObject({ timezone: 'America/New_York', dayOfHour: 7 })
+  })
+
+  it('a name in other letters has an address of its own', async () => {
+    const res = await again([], 'Пепел 2')
+    expect(((await res.json()) as { id: string }).id).toMatch(/^campaign-[a-z0-9]+$/)
+  })
+
+  it('stays when its site deletes it with an invite waiting', async () => {
+    const id = await made([ADA])
+    expect(await removeIfEmpty(env, id, GM as PersonId, {})).toBe(false)
+    await answer(ADA, id, 'decline')
+    expect(await removeIfEmpty(env, id, GM as PersonId, {})).toBe(true)
   })
 
   it('each says yes or not this time, once', async () => {

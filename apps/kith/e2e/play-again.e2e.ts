@@ -35,7 +35,7 @@ test('its GM picks who to invite, and is shown the way to the new campaign', asy
   const panel = page.locator('#again')
   await expect(panel.getByLabel('Name')).toHaveValue('The Lantern Road 2')
   await panel.getByRole('checkbox', { name: 'Bo' }).uncheck()
-  await panel.getByRole('button', { name: 'Make it and invite 1 player' }).click()
+  await panel.getByRole('button', { name: 'Make it and invite 1 person' }).click()
   await expect(panel.getByRole('link', { name: 'The Lantern Road 2' })).toBeVisible()
   expect(sent).toEqual([{ name: 'The Lantern Road 2', people: [ADA.id] }])
 })

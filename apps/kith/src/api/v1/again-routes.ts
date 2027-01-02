@@ -3,12 +3,12 @@ import {
   againOf,
   answerInvite,
   groupOf,
+  isItsGm,
   nextName,
   playAgain,
   siteOfCampaign
 } from '../../campaigns/again.ts'
 import { INVITE_REFUSALS } from '../../campaigns/invites.ts'
-import { isGm } from '../../campaigns/roster.ts'
 import { InvalidCampaign } from '../../campaigns/write.ts'
 import { makeOnAsWell } from '../../sites/making.ts'
 import { Id, body, json, refusal, refuse, waitUntilOf, writeGuard, type V1Env } from './http.ts'
@@ -27,7 +27,9 @@ const offerRoute = createRoute({
       z
         .object({
           name: z.string().openapi({ description: 'A name to start from.' }),
-          people: z.array(Person).openapi({ description: 'Its players, whom you may invite.' }),
+          people: z
+            .array(Person)
+            .openapi({ description: 'Everybody else in it, whom you may invite.' }),
           again: z
             .object({ id: z.string(), name: z.string() })
             .nullable()
@@ -57,7 +59,7 @@ const againRoute = createRoute({
           people: z
             .array(z.string().max(80))
             .max(50)
-            .openapi({ description: 'Whom to invite. Anybody who wasn’t a player is left out.' })
+            .openapi({ description: 'Whom to invite. Anybody who wasn’t in it is left out.' })
         })
         .strict()
     )
@@ -108,7 +110,7 @@ export function againRoutes(v1: OpenAPIHono<V1Env>): void {
     userId: V1Env['Variables']['userId']
   ) => {
     const campaign = await campaignToRun(env, id, userId)
-    return userId && campaign?.state === 'CONCLUDED' && (await isGm(env, id, userId))
+    return userId && campaign?.state === 'CONCLUDED' && (await isItsGm(env, id, userId))
       ? campaign
       : undefined
   }
@@ -118,7 +120,10 @@ export function againRoutes(v1: OpenAPIHono<V1Env>): void {
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const from = await concluded(c.env, c.req.valid('param').id, userId)
     if (!from) return refuse(c, 'not_found', NOT_YOURS)
-    const [people, again] = await Promise.all([groupOf(c.env, from.id), againOf(c.env, from.id)])
+    const [people, again] = await Promise.all([
+      groupOf(c.env, from.id, userId),
+      againOf(c.env, from.id)
+    ])
     return c.json({ name: nextName(from.name), people, again }, 200)
   })
 

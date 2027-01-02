@@ -15,7 +15,7 @@ interface Group {
 
 /**
  * On a concluded campaign's Overview, for its GM: a new campaign with the same settings, and an
- * invite to each of its players they pick. Once there is one, the way to it.
+ * invite to each of the others in it they pick. Once there is one, the way to it.
  */
 export function PlayAgain({ id }: { id: string }) {
   const path = `/api/v1/campaigns/${encodeURIComponent(id)}/again`
@@ -104,7 +104,7 @@ export function PlayAgain({ id }: { id: string }) {
             <SubmitButton sending={make.isPending} disabled={name.trim() === ''}>
               {invited.length === 0
                 ? 'Make campaign'
-                : `Make it and invite ${invited.length === 1 ? '1 player' : `${invited.length} players`}`}
+                : `Make it and invite ${invited.length === 1 ? '1 person' : `${invited.length} people`}`}
             </SubmitButton>
           </div>
         </form>

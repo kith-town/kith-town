@@ -2115,7 +2115,7 @@ export type paths = {
                 content: {
                     "application/json": {
                         name: string;
-                        /** @description Whom to invite. Anybody who wasn’t a player is left out. */
+                        /** @description Whom to invite. Anybody who wasn’t in it is left out. */
                         people: string[];
                     };
                 };
@@ -12455,7 +12455,7 @@ export type components = {
         PlayAgain: {
             /** @description A name to start from. */
             name: string;
-            /** @description Its players, whom you may invite. */
+            /** @description Everybody else in it, whom you may invite. */
             people: components["schemas"]["Person"][];
             /** @description The campaign you made to play again. Null before you have. */
             again: {

@@ -3064,7 +3064,7 @@
             "items": {
               "$ref": "#/components/schemas/Person"
             },
-            "description": "Its players, whom you may invite."
+            "description": "Everybody else in it, whom you may invite."
           },
           "again": {
             "type": [
@@ -8918,7 +8918,7 @@
                       "maxLength": 80
                     },
                     "maxItems": 50,
-                    "description": "Whom to invite. Anybody who wasn’t a player is left out."
+                    "description": "Whom to invite. Anybody who wasn’t in it is left out."
                   }
                 },
                 "required": [
