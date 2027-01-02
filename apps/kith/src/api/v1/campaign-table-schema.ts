@@ -7,6 +7,8 @@ export const CampaignSessions = z
     upcoming: z.array(AgendaEntry),
     /** Begun and not over yet. */
     underway: z.union([AgendaEntry, z.null()]),
+    /** Begun and not over yet, but on hold when its time came: somebody was out and nobody settled it. */
+    held: z.union([AgendaEntry, z.null()]).optional(),
     past: z.array(PastSession)
   })
   .openapi('CampaignSessions')

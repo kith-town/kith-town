@@ -24,7 +24,7 @@ import {
   type TablesToLink
 } from './index'
 import { json, refuse } from './testing-answers'
-import { changed, firstCopy } from './testing-copy'
+import { changed, firstCopy, kithId } from './testing-copy'
 import { type FakeWikiPage, wikiAnswer } from './testing-wiki'
 
 export type { FakeWikiPage } from './testing-wiki'
@@ -206,7 +206,10 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     endsAt,
     state: standing(),
     location: null,
-    attendance: [...state.intents].map(([id, intent]) => ({ person: person(id), intent }))
+    attendance: [...state.intents].map(([id, intent]) => ({
+      person: { ...person(id), id: kithId(id) },
+      intent
+    }))
   })
 
   const next = (viewer: string | null): AgendaEntry => {

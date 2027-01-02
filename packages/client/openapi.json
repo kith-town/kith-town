@@ -1070,6 +1070,16 @@
               }
             ]
           },
+          "held": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgendaEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "past": {
             "type": "array",
             "items": {

@@ -1,4 +1,5 @@
 import { describe, expect, spyOn, test } from 'bun:test'
+import type { KithClient } from '@kithtown/client'
 import { seedAccounts } from '../src/d1/testing'
 import {
   answerCampaigns,
@@ -9,6 +10,7 @@ import {
   kithCampaigns,
   kithEntrypoint
 } from '../src/kith/index'
+import { outOfSession } from '../src/kith/out'
 import { copyOf, GM, OTHER, PLAYER, person, site } from './kith-site'
 
 const ORIGIN = 'https://site.example'
@@ -283,6 +285,81 @@ describe('a site’s campaigns over HTTP', () => {
       hearing: { by: 'here', answered: true }
     })
     expect(await ask(oz, `GET ${hearing}`)).toMatchObject({ status: 404 })
+  })
+
+  test('its GM asks who is out of the session being played', async () => {
+    const { ask, add, campaigns, started, kith } = await pages()
+    const own = await add('g0', 'gm', ['player'])
+    expect((await ask(gia, `GET ${own}/kith/out/`))?.said).toEqual({ out: null })
+    await ask(pat, 'POST join/', { invite: await started() })
+    kith.state.intents.set(PLAYER, 'out').set(GM, 'out')
+    // The next one is a week away.
+    expect((await ask(gia, 'GET row-g1/kith/out/'))?.said).toEqual({ out: [] })
+    expect(await ask(pat, 'GET row-g1/kith/out/')).toMatchObject({ status: 403 })
+    const { table } = await campaigns.side(gia, 'row-g1')
+    const { startsAt = 0, endsAt = 0 } = table?.next ?? {}
+    const at = (now: number) => campaigns.out(gia, 'row-g1', now)
+    expect(await at(startsAt - 3_601)).toEqual([])
+    expect(await at(startsAt - 3_600)).toEqual(['player'])
+    expect(await at(endsAt + 3 * 3_600 - 1)).toEqual(['player'])
+    expect(await at(endsAt + 3 * 3_600)).toEqual([])
+    kith.state.intents.set(PLAYER, 'maybe')
+    expect(await at(startsAt)).toEqual([])
+    kith.state.up = false
+    await expect(at(startsAt)).rejects.toMatchObject({ code: 'unreachable' })
+  })
+
+  test('a session that runs late is asked about by its past', async () => {
+    const { ask, started, kith, sql, own } = await pages()
+    await ask(pat, 'POST join/', { invite: await started() })
+    const { copy } = kith.state
+    if (copy === null) throw new Error('not linked')
+    const client = (state: string) =>
+      ({
+        campaignTable: async () => ({
+          campaign: { id: 'c1', listing: { name: 'Mine', state: 'RUNNING' } },
+          sessions: {
+            underway: null,
+            upcoming: [],
+            past: [{ sessionId: 's1', startsAt: 100_000, recaps: [] }]
+          }
+        }),
+        session: async () => ({
+          state,
+          startsAt: 100_000,
+          endsAt: 110_000,
+          attendance: [{ person: { id: `p${PLAYER}` }, intent: 'out' }]
+        })
+      }) as unknown as KithClient
+    const out = (state: string) => outOfSession(client(state), sql, copy, own.naming, 112_000)
+    expect(await out('PLAYED')).toEqual(['player'])
+    expect(await out('CANCELLED')).toEqual([])
+  })
+
+  test('a session played while still on hold counts, and a refusal is no empty answer', async () => {
+    const { ask, started, kith, sql, own } = await pages()
+    await ask(pat, 'POST join/', { invite: await started() })
+    const { copy } = kith.state
+    if (copy === null) throw new Error('not linked')
+    const when = { startsAt: 100_000, endsAt: 110_000 }
+    const sessions = { underway: null, held: { sessionId: 's1', ...when }, upcoming: [], past: [] }
+    const client = {
+      campaignTable: async () => ({
+        campaign: { id: 'c1', listing: { name: 'Mine', state: 'RUNNING' } },
+        sessions
+      }),
+      session: async () => ({
+        state: 'JEOPARDY',
+        ...when,
+        attendance: [{ person: { id: `p${PLAYER}` }, intent: 'out' }]
+      })
+    } as unknown as KithClient
+    expect(await outOfSession(client, sql, copy, own.naming, 101_000)).toEqual(['player'])
+    const no = Object.assign(new Error('No.'), { code: 'forbidden' })
+    const refusing = { campaignTable: () => Promise.reject(no) } as unknown as KithClient
+    await expect(outOfSession(refusing, sql, copy, own.naming, 101_000)).rejects.toMatchObject({
+      status: 403
+    })
   })
 
   test('who pressed the stop sign is unsaid once they leave on Kith', async () => {

@@ -56,7 +56,8 @@ const decoded = (part: string): string => {
  * - `GET <id>/kith/` its Kith side. `PUT <id>/kith/answer/ {sessionId, intent}` answers its next
  *   session, `GET` and `POST <id>/kith/safety/` are its safety tools, and `POST <id>/kith/wiki/`
  *   its wiki. `POST <id>/kith/link/`: its GM links one that isn't on Kith. `GET <id>/kith/hearing/`
- *   and `PUT {by, timezone?}` are how the reader hears about sessions.
+ *   and `PUT {by, timezone?}` are how the reader hears about sessions. `GET <id>/kith/out/`: for
+ *   its GM, who is out of the session being played now.
  * - `GET` and `POST <id>/stop/` see and press its stop sign, and `DELETE <id>/stop/?at=` takes it
  *   down, on a site that keeps it in `stopsInD1`.
  *
@@ -202,6 +203,8 @@ async function one(
       const { by, timezone } = await sent(request)
       return json({ hearing: await campaigns.hearing(me, id, by ?? null, timezone) })
     }
+    case 'GET kith out':
+      return json({ out: await campaigns.out(me, id) })
     // Never logged: nobody is told who added a line.
     case 'GET kith safety':
       return json({ safety: await campaigns.safety(me, id) })
