@@ -10,6 +10,7 @@ import { createApp } from '../src/http/app.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { mergePeople } from '../src/people-move.ts'
 import type { DiscordId, PersonId } from '../src/people.ts'
+import { deleteUserData } from '../src/privacy/delete.ts'
 import { exportUserData } from '../src/privacy/export.ts'
 import { waitsIn } from '../src/api/v1/inbox-heading.ts'
 import { waitingOn } from '../src/api/v1/waiting.ts'
@@ -210,6 +211,18 @@ describe('playing again', () => {
     expect(await (await api('GET', `/campaigns/${id}`, await as(ADA))).json()).toMatchObject({
       follows: { id: OLD }
     })
+  })
+
+  it('whoever made it is gone: it waits for a second GM to answer, and ends if they decline', async () => {
+    await addMember(OLD, ORGANIZER, { role: 'gm' })
+    const id = ((await (await again([GM, ADA], 'Ember 2', ORGANIZER)).json()) as { id: string }).id
+    await deleteUserData(env, ORGANIZER as PersonId)
+    await drainJobs(bindings())
+    expect(await waits(ADA)).toHaveLength(1)
+    expect(await waits(GM)).toHaveLength(1)
+    await answer(GM, id, 'decline')
+    await drainJobs(bindings())
+    expect(await waits(ADA)).toEqual([])
   })
 
   it('one person with two accounts, both of whom played again: each still follows the old one', async () => {

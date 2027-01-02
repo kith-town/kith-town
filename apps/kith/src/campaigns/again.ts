@@ -18,6 +18,7 @@ import { campaignZone } from './clock.ts'
 import { notGhost } from './ghosts.ts'
 import { joinAsPlayer, type Redeemed } from './invites.ts'
 import { joinedAnyway } from './joined-anyway.ts'
+import { lookForNobody } from './nobody-left.ts'
 import { putMember } from './roster-write.ts'
 import { createCampaign, InvalidCampaign } from './write.ts'
 
@@ -323,6 +324,8 @@ export async function answerInvite(
       .update(namedInvites)
       .set({ declinedAt: now() })
       .where(and(eq(namedInvites.campaignId, campaignId), eq(namedInvites.userId, userId)))
+    // Its GM may be gone, and it was waiting for this one.
+    if (invite.role === 'gm') await lookForNobody(env, userId, [campaignId], 0).run()
     return 'declined'
   }
   if (invite.role === 'gm') {
