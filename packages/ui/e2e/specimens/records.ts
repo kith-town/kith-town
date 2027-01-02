@@ -73,6 +73,20 @@ const ROLLS: readonly RollRow[] = [
   },
   { id: 'r1', at: NEXT - 168 * HOUR, who: 'Jo', what: '1d20', result: '4' }
 ]
+const LONG_ROLLS: readonly RollRow[] = [
+  'Critical success',
+  'Unspectacular',
+  '12 physical',
+  'x'.repeat(80)
+].map((result, n) => ({
+  id: `l${n}`,
+  at: NEXT - n * HOUR,
+  who: 'Mira',
+  character: 'Ash of the Long Pier',
+  what: 'Steady hands, in a storm',
+  result,
+  detail: '9 + 6 + 2'
+}))
 const REPLY: DiscordReplySample = {
   command: '/lookup keeper',
   accent: 0x2f5d46,
@@ -319,6 +333,10 @@ export const RECORDS: Specimens = {
     {
       state: 'reading older ones',
       markup: html`<st-roll-list more busy locale="en-GB" .rolls=${ROLLS.slice(0, 1)}></st-roll-list>`
+    },
+    {
+      state: 'results of long words',
+      markup: html`<st-roll-list locale="en-GB" .rolls=${LONG_ROLLS}></st-roll-list>`
     },
     { state: 'none yet', markup: html`<st-roll-list>No rolls yet.</st-roll-list>` }
   ],

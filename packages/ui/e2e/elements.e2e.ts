@@ -74,6 +74,32 @@ for (const state of ['member, a long name', 'member, a session named with a link
     expect(wide[0]).toBeLessThanOrEqual(wide[1] ?? 0)
   })
 
+test('a roll list on a phone breaks a result between words, never inside one', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.evaluate(() => {
+    // The column a site leaves it, inside a card.
+    document.body.style.inlineSize = '15rem'
+    return window.specimens.show('st-roll-list', 'results of long words')
+  })
+  const results = page.locator('st-roll-list .result')
+  await expect(results).toHaveCount(4)
+  const split = await results.evaluateAll(all =>
+    all.flatMap(result => {
+      const text = [...result.childNodes].find(node => node instanceof Text && node.data.trim())
+      return [...(text?.textContent ?? '').matchAll(/\S+/g)].flatMap(({ 0: word, index }) => {
+        const range = document.createRange()
+        range.setStart(text as Node, index)
+        range.setEnd(text as Node, index + word.length)
+        return range.getClientRects().length > 1 ? [word] : []
+      })
+    })
+  )
+  // Only a word with no room of its own, which stays inside the list.
+  expect(split).toEqual(['x'.repeat(80)])
+  const list = page.locator('st-roll-list .all')
+  expect(await list.evaluate(all => all.scrollWidth - all.clientWidth)).toBe(0)
+})
+
 test('a menu whose button scrolls away keeps the focus on its item', async ({ page }) => {
   await page.evaluate(() => {
     document.body.innerHTML =

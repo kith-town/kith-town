@@ -59,6 +59,7 @@ export class StRollList extends StElement {
       }
       .all {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--_space-4);
       }
       .day {
@@ -92,8 +93,10 @@ export class StRollList extends StElement {
         color: var(--_ink-muted);
         font-size: var(--_text-sm);
       }
+      /* It gives way to nothing, so a short result is not broken inside a word on a phone. */
       .end {
         display: flex;
+        flex: none;
         flex-wrap: wrap;
         align-items: center;
         justify-content: end;
