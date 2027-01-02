@@ -58,7 +58,7 @@ const againRoute = createRoute({
           name: z.string().trim().min(1).max(100),
           people: z
             .array(z.string().max(80))
-            .max(50)
+            .max(200)
             .openapi({ description: 'Whom to invite. Anybody who wasn’t in it is left out.' })
         })
         .strict()

@@ -87,7 +87,9 @@ export function headingOf(item: InboxItem): string {
 
 /**
  * Whether it still waits on them, for a count: a poll somebody has answered stays in the list to
- * change, but asks nothing more, and a deactivated account is only something to know.
+ * change, but asks nothing more, nor does a session they are counted in on, and a deactivated account is only something to know.
  */
 export const waitsIn = (item: InboxItem): boolean =>
-  item.kind !== 'account-off' && (item.kind !== 'poll' || item.settles || !item.answered)
+  item.kind !== 'account-off' &&
+  (item.kind !== 'answer' || !item.countedIn) &&
+  (item.kind !== 'poll' || item.settles || !item.answered)

@@ -9,6 +9,7 @@ import { createApp } from '../src/http/app.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import type { PersonId } from '../src/people.ts'
 import { exportUserData } from '../src/privacy/export.ts'
+import { waitsIn } from '../src/api/v1/inbox-heading.ts'
 import { KITH_ID } from '../src/sites/index.ts'
 import { removeIfEmpty } from '../src/sites/gone.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -194,6 +195,12 @@ describe('playing again', () => {
   it('a name in other letters has an address of its own', async () => {
     const res = await again([], 'Пепел 2')
     expect(((await res.json()) as { id: string }).id).toMatch(/^campaign-[a-z0-9]+$/)
+  })
+
+  it('a session they are counted in on is not counted as waiting', () => {
+    const item = { kind: 'answer', countedIn: false } as Parameters<typeof waitsIn>[0]
+    expect(waitsIn(item)).toBe(true)
+    expect(waitsIn({ ...item, countedIn: true } as typeof item)).toBe(false)
   })
 
   it('a long name has an address its game site takes', async () => {
