@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { person } from './people-tables.ts'
 import { campaigns, users } from './schema.ts'
 
@@ -12,15 +12,13 @@ export const playedAgain = sqliteTable(
     fromId: text('from_id')
       .notNull()
       .references(() => campaigns.id, { onDelete: 'cascade' }),
-    madeBy: person('made_by')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Null once they delete their account: what it followed still stands for the rest. */
+    madeBy: person('made_by').references(() => users.id, { onDelete: 'set null' }),
     campaignId: text('campaign_id')
-      .notNull()
-      .unique()
+      .primaryKey()
       .references(() => campaigns.id, { onDelete: 'cascade' })
   },
-  t => [primaryKey({ columns: [t.fromId, t.madeBy] })]
+  t => [uniqueIndex('played_again_once').on(t.fromId, t.madeBy)]
 )
 
 /**

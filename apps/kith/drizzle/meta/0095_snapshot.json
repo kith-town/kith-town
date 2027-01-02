@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a7774c6f-7fbd-4d68-9841-0998152905a2",
+  "id": "ad2c97ba-a84b-45c4-89c7-1f031fca9016",
   "prevId": "77c01672-009d-4e82-9294-f539baf16e55",
   "tables": {
     "attendance": {
@@ -4589,22 +4589,23 @@
           "name": "made_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "campaign_id": {
           "name": "campaign_id",
           "type": "text",
-          "primaryKey": false,
+          "primaryKey": true,
           "notNull": true,
           "autoincrement": false
         }
       },
       "indexes": {
-        "played_again_campaign_id_unique": {
-          "name": "played_again_campaign_id_unique",
+        "played_again_once": {
+          "name": "played_again_once",
           "columns": [
-            "campaign_id"
+            "from_id",
+            "made_by"
           ],
           "isUnique": true
         }
@@ -4633,7 +4634,7 @@
           "columnsTo": [
             "person_id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "played_again_campaign_id_campaigns_id_fk": {
@@ -4650,15 +4651,7 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "played_again_from_id_made_by_pk": {
-          "columns": [
-            "from_id",
-            "made_by"
-          ],
-          "name": "played_again_from_id_made_by_pk"
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

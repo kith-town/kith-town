@@ -320,7 +320,7 @@ export async function answerInvite(
     .where(eq(playedAgain.campaignId, campaignId))
     .get()
   if (from && (await isItsGm(env, from.fromId, userId))) {
-    await putMember(env, campaignId, { userId, role: 'gm' }, from.madeBy)
+    await putMember(env, campaignId, { userId, role: 'gm' }, from.madeBy ?? userId)
     await joinedAnyway(env, campaignId, userId, 'in')
     return { ok: true, campaignId, outcome: 'seated' }
   }

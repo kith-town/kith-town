@@ -97,10 +97,22 @@ test('a page opened signed out forgets what the tab kept; one that does not know
 })
 
 test('signing out forgets what the tab kept', async () => {
-  await waiting()
+  const element = await waiting()
   expect(sessionStorage.getItem('st-waiting')).not.toBeNull()
+  // An answer still on its way is not kept either.
+  window.dispatchEvent(new Event(KITH_ANSWERED))
   clearDrafts()
+  await settled(element)
   expect(sessionStorage.getItem('st-waiting')).toBeNull()
+  expect(count(element)).toBeNull()
+})
+
+test('a session that is over shows nothing of whose it was', async () => {
+  const element = await waiting()
+  globalThis.fetch = (async () => new Response(null, { status: 401 })) as unknown as typeof fetch
+  window.dispatchEvent(new Event(KITH_ANSWERED))
+  await settled(element)
+  expect(count(element)).toBeNull()
 })
 
 test('something answered on the page is counted no more', async () => {

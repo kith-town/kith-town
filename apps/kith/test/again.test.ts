@@ -186,10 +186,26 @@ describe('playing again', () => {
     })
     expect(seat?.role).toBe('gm')
     expect(await waits(GM)).toEqual([])
+    expect(await removeIfEmpty(env, id, ORGANIZER as PersonId, {})).toBe(false)
     // Each has their own, and hears nothing of the other's.
     expect(await (await group()).json()).toMatchObject({ again: null })
     expect((await again([], 'Ember Two')).status).toBe(201)
     expect(await (await group()).json()).toMatchObject({ again: { name: 'Ember Two' } })
+  })
+
+  it('whoever made it deletes their account: it still follows the old one', async () => {
+    await addMember(OLD, ORGANIZER, { role: 'gm' })
+    const id = ((await (await again([GM, ADA], 'Ember 2', ORGANIZER)).json()) as { id: string }).id
+    await env.DB.prepare('DELETE FROM users WHERE person_id = ?').bind(ORGANIZER).run()
+    await answer(ADA, id, 'join')
+    expect((await answer(GM, id, 'join')).status).toBe(200)
+    const seat = await db(env).query.campaignMembers.findFirst({
+      where: (row, { and, eq }) => and(eq(row.campaignId, id), eq(row.userId, GM as never))
+    })
+    expect(seat?.role).toBe('gm')
+    expect(await (await api('GET', `/campaigns/${id}`, await as(ADA))).json()).toMatchObject({
+      follows: { id: OLD }
+    })
   })
 
   it('in another circle, keeps the clock the old circle gave it', async () => {

@@ -61,9 +61,6 @@ function keep(kept: Kept | null): void {
   }
 }
 
-// Signed out with `signOutHere`, here or in another tab: nothing of theirs stays in this one.
-whenCleared(() => keep(null))
-
 export class StWaiting extends StElement {
   static override styles: CSSResultGroup = [
     tokens,
@@ -149,6 +146,7 @@ export class StWaiting extends StElement {
   declare told: Waiting
   #asked = 0
   #later: ReturnType<typeof setTimeout> | undefined
+  #unlisten: (() => void) | undefined
 
   constructor() {
     super()
@@ -158,6 +156,7 @@ export class StWaiting extends StElement {
 
   override connectedCallback(): void {
     super.connectedCallback()
+    this.#unlisten = whenCleared(this.#forget)
     document.addEventListener('visibilitychange', this.#back)
     window.addEventListener(EDITS_SEEN, this.#seen)
     window.addEventListener('storage', this.#seen)
@@ -167,10 +166,19 @@ export class StWaiting extends StElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback()
     clearTimeout(this.#later)
+    this.#unlisten?.()
     document.removeEventListener('visibilitychange', this.#back)
     window.removeEventListener(EDITS_SEEN, this.#seen)
     window.removeEventListener('storage', this.#seen)
     window.removeEventListener(KITH_ANSWERED, this.#answered)
+  }
+
+  /** Signed out, here (`signOutHere`) or in another tab: nothing of theirs stays, or comes late. */
+  readonly #forget = (): void => {
+    clearTimeout(this.#later)
+    this.#asked = 0
+    this.told = NONE
+    keep(null)
   }
 
   readonly #seen = (): void => this.requestUpdate()
@@ -214,6 +222,7 @@ export class StWaiting extends StElement {
     this.#asked = asked
     try {
       const res = await fetch(src, { credentials: 'same-origin', cache: 'no-store' })
+      if (res.status === 401 && this.#asked === asked) this.#forget()
       if (!res.ok) return
       const { items, edits } = (await res.json()) as Waiting
       // Somebody else by now, or asked again since.
