@@ -83,6 +83,7 @@ beforeEach(async () => {
     circleId: FIRST_CIRCLE_ID,
     capacity: 5,
     quorum: 3,
+    visibility: 'public',
     discordRoleId: 'role-1',
     timezone: 'Europe/Paris'
   })
@@ -127,6 +128,7 @@ describe('playing again', () => {
       state: 'FORMING',
       capacity: 5,
       quorum: 3,
+      visibility: 'public',
       timezone: 'Europe/Paris',
       discordRoleId: null
     })

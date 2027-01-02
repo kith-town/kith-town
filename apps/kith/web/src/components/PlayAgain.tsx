@@ -100,7 +100,8 @@ export function PlayAgain({ id }: { id: string }) {
             </fieldset>
           ) : null}
           <p className="muted">
-            It keeps this campaign’s settings. Lines and veils are asked for again.
+            It keeps this campaign’s settings, but not its regular day. Lines and veils are asked
+            for again.
           </p>
           {make.error ? <Failed>{make.error.message}</Failed> : null}
           <div className="row">
