@@ -26,7 +26,7 @@ import {
   type EmailAbout,
   SITE,
   clockOf,
-  emailClaimed,
+  sendClaimed,
   onHoldLabel,
   timesFor
 } from './email-reminders.ts'
@@ -43,7 +43,7 @@ import { withoutLinks } from '../wiki-words.ts'
  * one is on hold for its GM. Discord says all of it in the campaign's channel,
  * which a campaign needs no more than it needs a Discord (Jrvs, Dec 22), so
  * whoever turned email on hears it there. The same switch, address and ledger
- * as the reminders (`emailClaimed`), so each goes once and only to them.
+ * as the reminders (`sendClaimed`), so each goes once and only to them.
  *
  * Each has a job to itself and throws what that job should try again: the
  * ledger keeps whoever was told from being told twice.
@@ -76,7 +76,7 @@ async function tellAll(
   let missed = 0
   for (const person of people) {
     const at = await timesFor(env, person, clock)
-    if ((await emailClaimed(env, subject, person, label, title, words(at), again)) === 'missed')
+    if ((await sendClaimed(env, subject, person, label, title, words(at), again)) === 'missed')
       missed++
   }
   for (const person of dms)

@@ -10,6 +10,7 @@ export default {
     './src/db/availability-table.ts',
     './src/db/block-table.ts',
     './src/db/news-table.ts',
+    './src/db/push-table.ts',
     './src/db/wiki-tables.ts'
   ],
   out: './drizzle',

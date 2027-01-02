@@ -18,7 +18,7 @@ export const SiteSession = z
       }),
       emailTimezone: z.string().nullable().optional().openapi({
         description:
-          'The zone Kith.town last heard their browser keep. Only while it emails them reminders and they have chosen none. kith.town only.'
+          'The zone Kith.town last heard their browser keep. Only while it emails them reminders, or notifies their devices, and they have chosen none. kith.town only.'
       }),
       organiser: z.boolean(),
       server: z.enum(['member', 'pending', 'approved', 'declined']),

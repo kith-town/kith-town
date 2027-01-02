@@ -19,6 +19,8 @@ import { quorumOf, type RuleKind } from '../attendance/quorum.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { dayOf } from '../console/agenda.ts'
 import { DM_NEVER } from './dm-choice.ts'
+import { devicesOf, noticeOf, notify } from './push-devices.ts'
+import type { Pushed } from './web-push.ts'
 import { campaignZone, type ClockOf, readerZone } from '../campaigns/clock.ts'
 import { sessionTitle, targetCircle, type ProjectionTarget } from '../projection/target.ts'
 
@@ -75,7 +77,8 @@ function inZone(seconds: number, timeZone: string): string {
  * Email reminders (Jrvs, 16 Dec: "Yes, off by default, configurable in
  * settings"): the attendance ladder's nudge, by email, to whoever turned them
  * on on Account. Beside the DM, not instead of it: somebody with Discord can
- * have both, and somebody without has the email and their Inbox.
+ * have both, and somebody without has the email and their Inbox. Whoever asked for
+ * notifications on their devices has those in place of either (`push-devices.ts`).
  *
  * The address is the one they sign in with: an email account's own, once
  * confirmed, or the one Google gave. Kith asks for no other.
@@ -132,7 +135,7 @@ export async function emailRemindersOf(
   return { on: user.on !== 0, address }
 }
 
-/** A reminder, by `emailClaimed`: never on a locked night. */
+/** A reminder, by `sendClaimed`: never on a locked night. */
 async function emailOnce(
   env: Env,
   target: ProjectionTarget,
@@ -146,7 +149,7 @@ async function emailOnce(
     targetId: target.session.id,
     circleId: targetCircle(target)
   }
-  return emailClaimed(env, about, person, label, subject, lines)
+  return sendClaimed(env, about, person, label, subject, lines)
 }
 
 /** The label of "it's on hold", once per date asked about. `withdrawGmAsk` forgets it with the ask. */
@@ -158,14 +161,56 @@ export interface EmailAbout {
   circleId: string
 }
 
+/** An email, to whoever turned them on and has an address. Undefined for anybody else. */
+async function emailTo(
+  env: Env,
+  person: PersonId,
+  subject: string,
+  lines: readonly string[]
+): Promise<(() => Promise<Pushed>) | undefined> {
+  const { EMAIL } = env
+  if (!EMAIL) return undefined
+  const choice = await emailRemindersOf(env, person)
+  const to = choice?.on ? choice.address : null
+  if (to === null) return undefined
+  return async () => {
+    await EMAIL.send({
+      from: { name: 'Kith.town', email: env.EMAIL_FROM ?? DEFAULT_FROM },
+      to,
+      subject,
+      text: [
+        ...lines,
+        '',
+        `You get these because you turned on email reminders. Turn them off on your Account page: ${SITE}/account`
+      ].join('\n')
+    })
+    return 'sent'
+  }
+}
+
+/** The same to their devices, for whoever asked for that instead. */
+async function notifyTo(
+  env: Env,
+  person: PersonId,
+  subject: string,
+  lines: readonly string[]
+): Promise<(() => Promise<Pushed>) | undefined> {
+  const { PUSH_KEY } = env
+  const theirs = PUSH_KEY ? await devicesOf(env, person) : undefined
+  if (!PUSH_KEY || !theirs?.on || theirs.devices.length === 0) return undefined
+  return () => notify(env, PUSH_KEY, person, noticeOf(subject, lines))
+}
+
 /**
- * One email, once per person and label: claimed in the publications ledger
+ * One email, or one notification on the devices of whoever asked for those instead, once per
+ * person and label: claimed in the publications ledger
  * before the send, so a retried run never sends twice (one that errored is not
- * tried again, unless `again`: it may have gone). Never throws: an email that fails must not
+ * tried again, unless `again`: it may have gone). Both are claimed as `email`, so changing from
+ * one to the other never says the same thing again. Never throws: one that fails must not
  * stop the post or the DMs beside it. `missed` is one that never got as far as
  * its claim, so a job with nothing else to do can try it again. Only to whoever turned them on.
  */
-export async function emailClaimed(
+export async function sendClaimed(
   env: Env,
   about: EmailAbout,
   person: PersonId,
@@ -180,9 +225,9 @@ export async function emailClaimed(
 ): Promise<'sent' | 'off' | 'failed' | 'missed'> {
   let claimed = false
   try {
-    if (!env.EMAIL) return 'off'
-    const choice = await emailRemindersOf(env, person)
-    if (!choice?.on || !choice.address || (await isOff(env, person))) return 'off'
+    const send =
+      (await notifyTo(env, person, subject, lines)) ?? (await emailTo(env, person, subject, lines))
+    if (!send || (await isOff(env, person))) return 'off'
     const ref = {
       surface: 'email',
       kind: 'message',
@@ -196,17 +241,9 @@ export async function emailClaimed(
       if (!(await retakeUnfinished(env, ref))) return 'missed'
     }
     claimed = true
+    let went: Pushed
     try {
-      await env.EMAIL.send({
-        from: { name: 'Kith.town', email: env.EMAIL_FROM ?? DEFAULT_FROM },
-        to: choice.address,
-        subject,
-        text: [
-          ...lines,
-          '',
-          `You get these because you turned on email reminders. Turn them off on your Account page: ${SITE}/account`
-        ].join('\n')
-      })
+      went = await send()
     } catch (error) {
       // Kept claimed: a send that errored may still have gone (a timeout), and
       // a reminder twice is worse than one missed. Their Inbox still has it.
@@ -216,10 +253,15 @@ export async function emailClaimed(
       } else await recordFailure(env, ref, String(error).slice(0, 200))
       throw error
     }
+    if (went === 'gone') {
+      // None of their devices is there any more: nobody was told.
+      await release(env, ref)
+      return 'off'
+    }
     await record(env, ref, 'sent')
     return 'sent'
   } catch (error) {
-    console.error('reminder email failed', about.targetId, person, error)
+    console.error('reminder failed', about.targetId, person, error)
     return claimed ? 'failed' : 'missed'
   }
 }

@@ -258,6 +258,8 @@ describe('GET /api/v1/openapi.json', () => {
       '/me/blocks/{userId}',
       '/me/conduct',
       '/me/data',
+      '/me/devices',
+      '/me/devices/forget',
       '/me/dms',
       '/me/email-reminders',
       '/me/hearing',

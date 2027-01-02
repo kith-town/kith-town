@@ -190,7 +190,9 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
         discord: user.discordId !== null,
         // Where somebody is, roughly: for the site's own pages, not a game site or an API token.
         ...(otherDoor(c) ? {} : { timezone: user.timezone }),
-        ...(!otherDoor(c) && user.emailReminders === 1 && user.timezone === null
+        ...(!otherDoor(c) &&
+        (user.emailReminders === 1 || user.pushNotices === 1) &&
+        user.timezone === null
           ? { emailTimezone: user.emailTimezone }
           : {}),
         organiser,

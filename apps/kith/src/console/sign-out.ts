@@ -3,7 +3,8 @@ import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
 import { HAND_OFF_SITES } from '../hand-off-sites.ts'
 import { clear, SESSION_COOKIE } from './cookies.ts'
-import { endSession } from './session.ts'
+import { dropDevices } from '../notify/push-devices.ts'
+import { endSession, sessionFrom } from './session.ts'
 
 /**
  * The browser's kit session closed: on signing out, and as a new one opens on
@@ -14,6 +15,22 @@ export async function closeEarlier(env: Env, cookie: string | undefined): Promis
   await endSession(env, cookie).catch(error =>
     console.error('sign-in: could not close the earlier session', error)
   )
+}
+
+/** The browser signing out is notified no more, by the push address it sends with that. Best effort too. */
+async function forgetDevice(
+  env: Env,
+  cookie: string | undefined,
+  sent: Promise<unknown>
+): Promise<void> {
+  try {
+    const { device } = ((await sent) ?? {}) as { device?: unknown }
+    const session =
+      typeof device === 'string' ? await sessionFrom(env, cookie, new Date()) : undefined
+    if (session) await dropDevices(env, session.userId, [String(device)])
+  } catch (error) {
+    console.error('sign-out: could not forget the device', error)
+  }
 }
 
 /** The page on a game site to go back to; Kith's own front page for a site it does not list. */
@@ -32,6 +49,11 @@ function backTo(site: string | undefined, to: string | undefined): string {
 export function signOutRoutes(app: Hono<{ Bindings: Env; Variables: { userId: PersonId } }>): void {
   app.post('/console/logout', async c => {
     // The cookie is cleared whatever happens: signing out never fails.
+    await forgetDevice(
+      c.env,
+      c.req.header('cookie'),
+      c.req.json().catch(() => undefined)
+    )
     await closeEarlier(c.env, c.req.header('cookie'))
     c.header('set-cookie', clear(SESSION_COOKIE))
     return c.redirect('/', 302)

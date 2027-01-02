@@ -6,12 +6,16 @@ import type { PersonId } from '../people.ts'
 import { DM_ALWAYS, DM_NEVER } from './dm-choice.ts'
 import { noteNoEmail, saidNoEmail } from './email-choice.ts'
 import { EMAIL_WAITS, emailRemindersOf } from './email-reminders.ts'
+import { devicesOf, stopNotices } from './push-devices.ts'
 
 export type HearBy = 'email' | 'discord' | 'here'
 
 /** How somebody hears about sessions away from their Inbox, as the one question puts it. */
 export interface Hearing {
-  /** What they picked. Null until they have, and for a mix kept from when each was its own setting. */
+  /**
+   * What they picked. Null until they have, for a mix kept from when each was its own setting, and
+   * for notifications on their devices, which only a browser on Kith.town can turn on (`devicesOf`).
+   */
   by: HearBy | null
   /** Nothing need ask them any more. */
   answered: boolean
@@ -35,8 +39,14 @@ export async function hearingOf(env: Env, person: PersonId): Promise<Hearing | u
     .get()
   if (!user || !reminders) return undefined
   const { on: email, address } = reminders
-  const [saidNo, discordId] = await Promise.all([saidNoEmail(env, person), discordOf(env, person)])
+  const [saidNo, discordId, devices] = await Promise.all([
+    saidNoEmail(env, person),
+    discordOf(env, person),
+    devicesOf(env, person)
+  ])
   const discord = discordId !== null
+  // With none of their devices left, they hear nowhere but here, and are asked again.
+  if (devices?.on) return { by: null, answered: devices.devices.length > 0, address, discord }
   const waits = email && address === null
   const other =
     !discord || user.dms === DM_NEVER ? 'here' : user.dms === DM_ALWAYS ? 'discord' : null
@@ -68,6 +78,7 @@ export async function hearBy(
           : { emailReminders: 0, emailTimezone: null, ...dms })
     })
     .where(eq(users.id, person))
+  await stopNotices(env, person)
   if (by !== 'email') await noteNoEmail(env, person)
   else if (zone !== undefined)
     await d

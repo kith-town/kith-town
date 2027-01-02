@@ -91,6 +91,10 @@ They live in the `kith-town-ci` 1Password Environment, not in GitHub, which hold
 - A key that starts with `KITH_` is one of the Worker's runtime secrets (`KITH_DISCORD_BOT_TOKEN`
   is its `DISCORD_BOT_TOKEN`), pushed by every production deploy. Edit it in 1Password, never with
   `cf workers secrets update`, or the next deploy overwrites the change.
+- `KITH_PUSH_KEY` signs notifications to people's devices (`src/notify/web-push.ts`): a pair made with
+  `bun scripts/push-key.ts`. Without it nobody is offered them. A new one stops every device that was
+  added, until its owner turns notifications on there again. Staging's is its own, set by hand as
+  `PUSH_KEY`.
 - `KITH_DISCORD_APPLICATION_ID`, `KITH_DISCORD_BOT_TOKEN` and `KITH_DISCORD_GUILD_ID` also register
   the slash commands after a production deploy (`scripts/register-commands.ts`).
 - `SLACK_ALERTS_WEBHOOK_URL` is the webhook for a red main: a Discord one, for #alerts, with

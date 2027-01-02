@@ -4670,7 +4670,7 @@
               "here",
               null
             ],
-            "description": "What you picked. Null until you have, or for a mix of settings."
+            "description": "What you picked. Null until you have, for a mix of settings, or for notifications on your devices (`/me/devices`)."
           },
           "answered": {
             "type": "boolean",
@@ -4731,6 +4731,34 @@
         "required": [
           "botDms",
           "always"
+        ]
+      },
+      "Devices": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What a browser subscribes with. Null while notifications aren’t set up here."
+          },
+          "on": {
+            "type": "boolean",
+            "description": "You asked for notifications."
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The browsers that get them, each by the SHA-256 of its push address, base64url. None while on: the last one is gone."
+          }
+        },
+        "required": [
+          "key",
+          "on",
+          "devices"
         ]
       },
       "Availability": {
@@ -5525,7 +5553,7 @@
                   "string",
                   "null"
                 ],
-                "description": "The zone Kith.town last heard their browser keep. Only while it emails them reminders and they have chosen none. kith.town only."
+                "description": "The zone Kith.town last heard their browser keep. Only while it emails them reminders, or notifies their devices, and they have chosen none. kith.town only."
               },
               "organiser": {
                 "type": "boolean"
@@ -13656,8 +13684,8 @@
     },
     "/me/timezone/seen": {
       "put": {
-        "summary": "The zone your browser keeps, for the times in your reminder emails",
-        "description": "Kept only while Kith.town emails you reminders and you have chosen no zone.",
+        "summary": "The zone your browser keeps, for the times in your reminders",
+        "description": "Kept only while Kith.town emails you reminders or notifies your devices, and you have chosen no zone.",
         "requestBody": {
           "required": true,
           "content": {
@@ -14016,6 +14044,195 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BotDms"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/devices": {
+      "get": {
+        "summary": "Whether your devices are notified about sessions",
+        "responses": {
+          "200": {
+            "description": "Your choice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Devices"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Hear about sessions by notifications in this browser",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "p256dh": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "auth": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "endpoint",
+                  "p256dh",
+                  "auth"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your choice now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Devices"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a browser’s push subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Notifications aren’t set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/devices/forget": {
+      "post": {
+        "summary": "Stop notifying this browser",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "endpoint"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your choice now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Devices"
                 }
               }
             }

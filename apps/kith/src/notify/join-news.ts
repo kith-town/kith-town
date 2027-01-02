@@ -20,7 +20,7 @@ import { ButtonStyle, ComponentType } from '../discord/types.ts'
 import type { Env } from '../env.ts'
 import { postOnce } from '../obs/tell-admin.ts'
 import { type PersonId, mention } from '../people.ts'
-import { emailClaimed, SITE } from './email-reminders.ts'
+import { sendClaimed, SITE } from './email-reminders.ts'
 
 /**
  * What is said about somebody asking to join a campaign: to whoever answers it, and
@@ -169,7 +169,7 @@ export async function emailAsk(env: Env, askId: string, again: boolean): Promise
   const { ask, campaign, person } = facts
   let missed = 0
   for (const to of await askedOf(env, facts)) {
-    const sent = await emailClaimed(
+    const sent = await sendClaimed(
       env,
       about(facts),
       to,
@@ -194,7 +194,7 @@ export async function emailPlace(env: Env, told: Told, again: boolean): Promise<
   if (!facts) return
   const { campaign } = facts
   const words = PLACE_WORDS[told.place](campaign.name)
-  const sent = await emailClaimed(
+  const sent = await sendClaimed(
     env,
     about(facts),
     facts.ask.userId,

@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useMe } from '../api.ts'
 import { useInbox, waitingIn } from '../inbox.ts'
+import { useOnlyYours } from '../account.ts'
 import { signOut } from '../sign-out.ts'
 import { signInHref, signUpHref } from '../signin.ts'
 import { AccountMenu } from '@kithtown/ui/react/account-menu'
@@ -67,6 +68,7 @@ export function Header({
   const held = me ? null : accountWidth()
   const signedIn = me ? me.signedIn : held !== null
   const inbox = useInbox(me?.signedIn === true)
+  useOnlyYours(me?.signedIn ? me.user.id : undefined)
   const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
   const waiting = waitingIn(inbox.data?.items ?? [])
   // The page that is drawn, not the address: that changes first, with the last page still up.

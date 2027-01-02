@@ -6086,8 +6086,8 @@ export type paths = {
         };
         get?: never;
         /**
-         * The zone your browser keeps, for the times in your reminder emails
-         * @description Kept only while Kith.town emails you reminders and you have chosen no zone.
+         * The zone your browser keeps, for the times in your reminders
+         * @description Kept only while Kith.town emails you reminders or notifies your devices, and you have chosen no zone.
          */
         put: {
             parameters: {
@@ -6473,6 +6473,193 @@ export type paths = {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether your devices are notified about sessions */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your choice */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Devices"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /** Hear about sessions by notifications in this browser */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        endpoint: string;
+                        p256dh: string;
+                        auth: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Your choice now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Devices"];
+                    };
+                };
+                /** @description Not a browser’s push subscription */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Notifications aren’t set up */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/devices/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop notifying this browser */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        endpoint: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Your choice now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Devices"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -12364,7 +12551,7 @@ export type components = {
         };
         Hearing: {
             /**
-             * @description What you picked. Null until you have, or for a mix of settings.
+             * @description What you picked. Null until you have, for a mix of settings, or for notifications on your devices (`/me/devices`).
              * @enum {string|null}
              */
             by: "email" | "discord" | "here" | null;
@@ -12384,6 +12571,14 @@ export type components = {
             botDms: boolean;
             /** @description Whether or not a campaign’s GM turned its DMs on, and when a session moves or is off too. */
             always: boolean;
+        };
+        Devices: {
+            /** @description What a browser subscribes with. Null while notifications aren’t set up here. */
+            key: string | null;
+            /** @description You asked for notifications. */
+            on: boolean;
+            /** @description The browsers that get them, each by the SHA-256 of its push address, base64url. None while on: the last one is gone. */
+            devices: string[];
         };
         Availability: {
             /** @description Days of the week, 0 for Sunday. Empty: they haven’t said. */
@@ -12591,7 +12786,7 @@ export type components = {
             discord: boolean;
             /** @description The IANA zone they chose to see times in; null for their browser’s own. kith.town only. */
             timezone?: string | null;
-            /** @description The zone Kith.town last heard their browser keep. Only while it emails them reminders and they have chosen none. kith.town only. */
+            /** @description The zone Kith.town last heard their browser keep. Only while it emails them reminders, or notifies their devices, and they have chosen none. kith.town only. */
             emailTimezone?: string | null;
             organiser: boolean;
             /** @enum {string} */

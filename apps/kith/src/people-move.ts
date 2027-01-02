@@ -45,9 +45,14 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['feedback', 'sender'],
   ['unread_news', 'user_id'],
   ['unread_recaps', 'user_id'],
+  ['push_devices', 'user_id'],
   ['feed_aliases', 'user_id'],
   ['person_ids', 'user_id']
 ]
+
+/** In a merge, once the rows have moved: one of the two asked for notifications, and a device is there for them. */
+const NOTIFIED = `(max(f.push_notices, users.push_notices) = 1
+  AND EXISTS (SELECT 1 FROM push_devices WHERE user_id = ?1))`
 
 /** Who somebody plays, on a roster row and a signup alike: moved as a set. */
 const character = ['character_name', 'character_sheet_url', 'character_set_at', 'character_site']
@@ -105,11 +110,14 @@ export async function mergePeople(
       from,
       to
     ),
-    // What either of them chose stays chosen: reminders by email turned on, the
-    // bot's DMs turned off or asked for, a time zone picked.
+    // What either of them chose stays chosen: reminders by email turned on,
+    // notifications asked for, the bot's DMs turned off or asked for, a time zone picked.
     env.DB.prepare(
-      `UPDATE users SET (email_reminders, bot_dms, timezone, email_timezone) =
-         (SELECT max(f.email_reminders, users.email_reminders), CASE WHEN min(f.bot_dms, users.bot_dms) = 0 THEN 0 ELSE max(f.bot_dms, users.bot_dms) END,
+      `UPDATE users SET (email_reminders, push_notices, bot_dms, timezone, email_timezone) =
+         (SELECT CASE WHEN ${NOTIFIED} THEN 0 ELSE max(f.email_reminders, users.email_reminders) END,
+                 CASE WHEN ${NOTIFIED} OR max(f.email_reminders, users.email_reminders) = 0
+                   THEN max(f.push_notices, users.push_notices) ELSE 0 END,
+                 CASE WHEN min(f.bot_dms, users.bot_dms) = 0 THEN 0 ELSE max(f.bot_dms, users.bot_dms) END,
                  coalesce(users.timezone, f.timezone), CASE WHEN coalesce(users.timezone, f.timezone) IS NULL THEN coalesce(users.email_timezone, f.email_timezone) END
           FROM users f WHERE f.person_id = ?2)
        WHERE person_id = ?1`

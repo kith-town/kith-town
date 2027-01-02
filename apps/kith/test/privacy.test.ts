@@ -209,6 +209,10 @@ describe('delete-my-data', () => {
     ).run()
     // Somebody they blocked.
     await env.DB.prepare("INSERT INTO blocks (user_id, blocked_id) VALUES ('1001', '1009')").run()
+    // A phone they are notified on.
+    await env.DB.prepare(
+      "INSERT INTO push_devices (endpoint, user_id, p256dh, auth) VALUES ('https://web.push.apple.com/a', '1001', 'k', 'a')"
+    ).run()
     // When they can play.
     await env.DB.prepare(
       "INSERT INTO person_availability (user_id, days, timezone) VALUES ('1001', '[5]', 'UTC')"
@@ -246,6 +250,7 @@ describe('delete-my-data', () => {
       'join_requests',
       'person_availability',
       'person_conduct',
+      'push_devices',
       'session_logs',
       'sign_in_accounts',
       'sign_in_sessions',
@@ -268,6 +273,7 @@ describe('delete-my-data', () => {
       join_requests: 1,
       unread_news: 1,
       unread_recaps: 0,
+      push_devices: 1,
       sign_in_accounts: 1,
       sign_in_sessions: 1,
       session_logs: 1,
@@ -504,6 +510,7 @@ describe('delete my data, from the console', () => {
       'join_requests',
       'person_availability',
       'person_conduct',
+      'push_devices',
       'session_logs',
       'sign_in_accounts',
       'sign_in_sessions',
