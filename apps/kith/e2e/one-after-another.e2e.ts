@@ -18,6 +18,7 @@ async function party(page: Page, refuses?: string) {
   let readsAreSlow = false
   const asking = new Set(['Esme', 'Finn'])
   const members = () => ({
+    invited: [],
     joining: [...asking].map(name => ({
       id: name,
       person: person(name),

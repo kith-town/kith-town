@@ -1,7 +1,10 @@
 import { eq } from 'drizzle-orm'
 import { invitesOf, type NamedInvite } from '../campaigns/again.ts'
 import { gmOf } from '../campaigns/roster.ts'
+import { circleOf } from '../circles/index.ts'
+import { playedAgain } from '../db/again-tables.ts'
 import { db, schema } from '../db/index.ts'
+import { getSetting, SETTING_KEYS } from '../db/settings.ts'
 import { currentPerson } from '../db/users.ts'
 import { dmOnce } from '../discord/admin-dm.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
@@ -38,6 +41,21 @@ const about = ({ campaignId, circleId, invitedAt }: NamedInvite) => ({
   circleId
 })
 
+/**
+ * The circle whose server the DM goes by: the one they played in, which they are likeliest to be
+ * on, or the new one's. A new campaign may be in a circle of its GM's with no Discord.
+ */
+async function dmCircle(env: Env, { campaignId, circleId }: NamedInvite): Promise<string> {
+  const from = await db(env)
+    .select({ circleId: schema.campaigns.circleId })
+    .from(playedAgain)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, playedAgain.fromId))
+    .where(eq(playedAgain.campaignId, campaignId))
+    .get()
+  const before = from && circleOf(from)
+  return before && (await getSetting(env, SETTING_KEYS.guildId, before)) ? before : circleId
+}
+
 /** The job: DM them, if they take the bot's DMs. */
 export async function dmInvited(env: Env, invited: Invited): Promise<void> {
   const told = await waiting(env, invited)
@@ -52,6 +70,7 @@ export async function dmInvited(env: Env, invited: Invited): Promise<void> {
   await dmOnce(env, {
     to,
     ...about(invite),
+    circleId: await dmCircle(env, invite),
     label: `invited:${to}`,
     payload: {
       content: `${escapeMarkdown(gm)} invites you to play **${escapeMarkdown(invite.name)}**.\nJoin, or say not this time: ${SITE}/inbox`,

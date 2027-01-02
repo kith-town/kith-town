@@ -195,7 +195,7 @@ export async function playAgain(
       },
       gm,
       same ? circleOf(from) : await ownCircle(env, gm),
-      withIt
+      { also: withIt, fit: true }
     )
   } catch (error) {
     // The other press has the name, or the place.

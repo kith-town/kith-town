@@ -9,6 +9,7 @@ import { createApp } from '../src/http/app.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import type { PersonId } from '../src/people.ts'
 import { exportUserData } from '../src/privacy/export.ts'
+import { KITH_ID } from '../src/sites/index.ts'
 import { removeIfEmpty } from '../src/sites/gone.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, caller, isIn, NO_SITES, testEnv } from './helpers.ts'
@@ -195,6 +196,11 @@ describe('playing again', () => {
     expect(((await res.json()) as { id: string }).id).toMatch(/^campaign-[a-z0-9]+$/)
   })
 
+  it('a long name has an address its game site takes', async () => {
+    const res = await again([], `The ${'very '.repeat(16)}long road 2`)
+    expect(((await res.json()) as { id: string }).id).toMatch(KITH_ID)
+  })
+
   it('stays when its site deletes it with an invite waiting', async () => {
     const id = await made([ADA])
     expect(await removeIfEmpty(env, id, GM as PersonId, {})).toBe(false)
@@ -237,12 +243,10 @@ describe('playing again', () => {
 
   it('tells each of them once by DM, and nobody who answered', async () => {
     const id = await made([ADA, BO])
-    // She doesn't run the circle of the old one, so it is in a circle of her own.
-    const { circleId } = (await db(env).query.campaigns.findFirst({
-      where: eq(schema.campaigns.id, id)
-    }))!
-    expect(circleId).not.toBe(FIRST_CIRCLE_ID)
-    await setSetting(env, SETTING_KEYS.guildId, 'g1', circleId!)
+    // In a circle of the GM's own, with no Discord: told by the server they played on.
+    const row = await db(env).query.campaigns.findFirst({ where: eq(schema.campaigns.id, id) })
+    expect(row?.circleId).not.toBe(FIRST_CIRCLE_ID)
+    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
     await answer(BO, id, 'decline')
     for (let turn = 0; turn < 3; turn++) await drainJobs(bindings())
     const told = sent.filter(words => words.includes('invites you to play'))
