@@ -1,5 +1,6 @@
 // What a game site's campaign pages ask its Worker, answered over HTTP (see ./index.ts). Who may
 // do what, and the words for why not, are `kithCampaigns`'s; a site says what a campaign looks like.
+import type { Waiting, WaitingEdit } from '@kithtown/core/kith'
 import { errorJson, json, sameOrigin } from '../http'
 import type { KithCampaigns } from './connect'
 import { CampaignRefusal } from './refusal'
@@ -15,6 +16,8 @@ export interface CampaignRoutes {
   show(id: string, me: KithCaller): Promise<object | null>
   /** The ones they run and play in, as JSON. Without it, `GET ` is the site's to answer. */
   list?(me: KithCaller): Promise<object>
+  /** Their characters a GM edited lately, newest edit of each, for the count in the header. */
+  edits?(me: KithCaller): Promise<readonly WaitingEdit[]>
 }
 
 /** The longest thing a page sends: a name, an id, or a line with every character escaped. */
@@ -46,6 +49,7 @@ const decoded = (part: string): string => {
  * The answer to a request under `path`, or null for one that is the site's own:
  *
  * - `GET ` the ones they are in.
+ * - `GET waiting/` what waits on them on Kith, and which characters their GM edited (`<st-waiting>`).
  * - `GET start/` whether they may start one, and what it could be linked to. `POST {link: true}`
  *   links their account; `POST {id?, name?, kithCampaignId?}` starts one.
  * - `GET join/<invite>/` what an invite is for, signed in or not. `POST join/ {invite}` joins it.
@@ -117,11 +121,22 @@ async function answered(
     const [cameIn, listed] = await Promise.all([campaigns.comeIn(me.accountId), routes.list(me)])
     return json(cameIn ? await routes.list(me) : listed)
   }
+  if (ask === 'GET waiting ') {
+    const [items, edits] = await Promise.all([
+      campaigns.inbox(me),
+      // One of the two can't be read: the other still counts.
+      routes.edits?.(me).catch((error: unknown) => {
+        console.error('[kith] no GM edits to count', error)
+        return []
+      })
+    ])
+    return json({ items, edits: edits ?? [] } satisfies Waiting)
+  }
   if (ask === 'GET start ') return json(await campaigns.look(me))
   if (ask === 'POST start ') {
     const { link, id, name, kithCampaignId: picked } = await sent(request)
     if (link === true) return json(await campaigns.look(me, { link: true }))
-    if (id === 'start' || id === 'join') return errorJson(400, 'Not a campaign')
+    if (id === 'start' || id === 'join' || id === 'waiting') return errorJson(400, 'Not a campaign')
     for (const one of [id, picked])
       if (one !== undefined && (typeof one !== 'string' || !CODE.test(one)))
         return errorJson(400, 'Not a campaign')
@@ -138,7 +153,7 @@ async function answered(
     if (typeof invite !== 'string' || !CODE.test(invite)) throw new CampaignRefusal('badInvite')
     return show((await campaigns.join(me, invite)).id)
   }
-  if (first === 'start' || first === 'join' || rest.length > 0) return null
+  if (first === 'start' || first === 'join' || first === 'waiting' || rest.length > 0) return null
   return one(request, url, { id: first, sub: [second, third], me, show }, campaigns)
 }
 

@@ -38,3 +38,13 @@ export function campaignWord(game: CampaignCardData): CampaignWord {
   if (game.open && free && !within) return 'open'
   return game.state === 'FORMING' ? 'forming' : 'running'
 }
+
+/** What the button to Kith.town says: for a GM, what there is to do there next. */
+export function goLabel(
+  says: Readonly<Record<'kithLabel' | 'scheduleLabel' | 'againLabel', string>>,
+  game: CampaignCardData
+): string {
+  if (game.again) return says.againLabel
+  if (game.role !== 'gm' || game.concluded) return says.kithLabel
+  return game.next === null ? says.scheduleLabel : says.kithLabel
+}

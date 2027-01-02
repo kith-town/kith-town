@@ -702,6 +702,29 @@
             "items": {
               "$ref": "#/components/schemas/PageSummary"
             }
+          },
+          "again": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "It has concluded, and you are the GM who may play again with its group."
+          },
+          "follows": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "The concluded campaign its GM made it from, for somebody who was in that one."
           }
         },
         "required": [
@@ -1737,6 +1760,63 @@
               "message",
               "full"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "invited"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "gm": {
+                "type": "string",
+                "description": "Who invited you."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "gm"
+            ],
+            "description": "A GM invites you by name to play again with the same group: `PUT /campaigns/{id}/invitation`."
           },
           {
             "type": "object",
@@ -2922,6 +3002,96 @@
           "busy"
         ]
       },
+      "Waiting": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The same as long as it waits."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "What it is, in one line."
+                },
+                "campaign": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The campaign’s name."
+                },
+                "at": {
+                  "type": "integer",
+                  "description": "When it started waiting, unix seconds."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "Where to answer it."
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "campaign",
+                "at",
+                "url"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "PlayAgain": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "A name to start from."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "description": "Its players, whom you may invite."
+          },
+          "again": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "The campaign you made to play again. Null before you have."
+          }
+        },
+        "required": [
+          "name",
+          "people",
+          "again"
+        ]
+      },
       "TableToRun": {
         "type": "object",
         "properties": {
@@ -3586,6 +3756,26 @@
             },
             "description": "Who asks to join it and waits for an answer: `PUT /asks/{id}`."
           },
+          "invited": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "$ref": "#/components/schemas/Person"
+                },
+                "declined": {
+                  "type": "boolean",
+                  "description": "They said not this time."
+                }
+              },
+              "required": [
+                "person",
+                "declined"
+              ]
+            },
+            "description": "Whom its GM invited by name, and who isn’t in it."
+          },
           "full": {
             "type": "boolean",
             "description": "Every seat is taken."
@@ -3600,6 +3790,7 @@
           "asks",
           "signups",
           "joining",
+          "invited",
           "full",
           "acceptingSignups"
         ]
@@ -8597,6 +8788,368 @@
           },
           "404": {
             "description": "Not a suggestion you may read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/waiting": {
+      "get": {
+        "summary": "What waits on you in your Inbox, in a line each",
+        "responses": {
+          "200": {
+            "description": "Newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Waiting"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/again": {
+      "get": {
+        "summary": "Who you could play again with, for a concluded campaign you GM",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayAgain"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a concluded campaign you GM",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Make a new campaign to play again with a concluded one’s group, and invite them",
+        "description": "It starts forming, with the old one’s settings and you as its GM, and on the same game site. Each player you pick says yes or not this time from their Inbox. Lines and veils are never copied.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "people": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "maxItems": 50,
+                    "description": "Whom to invite. Anybody who wasn’t a player is left out."
+                  }
+                },
+                "required": [
+                  "name",
+                  "people"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made, or made before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Its address: /campaigns/{id}."
+                    },
+                    "also": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "site": {
+                              "type": "string",
+                              "description": "A game site Kith.town knows, by its name there: `duality-town`."
+                            },
+                            "url": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "site",
+                            "url"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "site": {
+                              "type": "string",
+                              "description": "A game site Kith.town knows, by its name there: `duality-town`."
+                            },
+                            "refusal": {
+                              "type": "string"
+                            },
+                            "slow": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ],
+                              "description": "It is still being made there, and will be linked by itself."
+                            }
+                          },
+                          "required": [
+                            "site",
+                            "refusal"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No name, or a name already taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a concluded campaign you GM",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/invitation": {
+      "put": {
+        "summary": "Join a campaign its GM invited you to by name, or say not this time",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "join",
+                      "decline"
+                    ]
+                  }
+                },
+                "required": [
+                  "answer"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where that leaves you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "place": {
+                      "type": "string",
+                      "enum": [
+                        "in",
+                        "waitlisted",
+                        "declined"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "place"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not an answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No invite waiting on you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is full, or over",
             "content": {
               "application/json": {
                 "schema": {

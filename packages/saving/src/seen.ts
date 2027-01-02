@@ -27,6 +27,9 @@ export function unseenGmEdits<Edit extends { readonly ts: number }>(
   return edits.filter(edit => edit.ts > seen)
 }
 
+/** Fired on `window` as some are seen, for a count of them elsewhere on the page (`<st-waiting>`). */
+export const GM_EDITS_SEEN = 'st-gm-edits-seen'
+
 /** They have seen these: none of them is news again in this browser. */
 export function sawGmEdits(
   key: string,
@@ -40,5 +43,7 @@ export function sawGmEdits(
     localStorage.setItem(key, JSON.stringify({ ...seen, [id]: newest }))
   } catch {
     // A full or blocked store: it is said again next time.
+    return
   }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(GM_EDITS_SEEN))
 }

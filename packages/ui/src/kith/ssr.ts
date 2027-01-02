@@ -11,6 +11,7 @@ import './next-step'
 import './safety'
 import './sign-in'
 import './tab'
+import './waiting'
 import './wiki'
 
 export { elementMarkup, renderElement, renderToString } from '../ssr'

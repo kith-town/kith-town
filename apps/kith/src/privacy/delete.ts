@@ -1,3 +1,4 @@
+import { namedInvites } from '../db/again-tables.ts'
 import { unreadNews, unreadRecaps } from '../db/news-table.ts'
 import { pushDevices } from '../db/push-table.ts'
 import { wikiPages } from '../db/wiki-tables.ts'
@@ -90,6 +91,10 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(pushDevices)
     .where(eq(pushDevices.userId, person))
     .returning({ userId: pushDevices.userId })
+  const invited = await d
+    .delete(namedInvites)
+    .where(eq(namedInvites.userId, person))
+    .returning({ campaignId: namedInvites.campaignId })
 
   // A recap is somebody's own words about an evening, not a fact about the
   // campaign the way an `audit_log` row is — so forgetting the person removes
@@ -319,6 +324,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       unread_news: news.length,
       unread_recaps: recaps.length,
       push_devices: devices.length,
+      named_invites: invited.length,
       session_logs: logs.length,
       wiki_pages: wiki.length,
       stop_signs: stopSigns.length,

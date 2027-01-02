@@ -1,5 +1,6 @@
 import type { PersonId } from '../people.ts'
 import { and, eq, gt, inArray, isNotNull, isNull, or, ne, notExists, sql } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
@@ -136,7 +137,9 @@ export async function createCampaign(
   env: Env,
   input: CampaignInput,
   actor: PersonId,
-  circleId: string = HOME_CIRCLE
+  circleId: string = HOME_CIRCLE,
+  /** What is written with it, or not at all: statements about the campaign of this id. */
+  also: (id: string) => BatchItem<'sqlite'>[] = () => []
 ): Promise<string> {
   // Required on a create in a way it is not on an edit. Without this, a body
   // with no name reached `slugify(undefined)`: a bad request wearing a fault's clothes.
@@ -176,7 +179,8 @@ export async function createCampaign(
       targetType: 'campaign',
       targetId: id,
       detail: { after: columns(input) }
-    })
+    }),
+    ...also(id)
   ])
 
   // FORMING by default, and nobody gets to skip that here: starting a campaign

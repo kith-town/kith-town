@@ -134,6 +134,36 @@ export interface CampaignHearing {
   readonly discord: boolean
 }
 
+/** One thing waiting on somebody in their Inbox on Kith.town. */
+export interface WaitingItem {
+  readonly id: string
+  /** What it is, in one line. */
+  readonly title: string
+  readonly campaign: string | null
+  /** When it started waiting, unix seconds. */
+  readonly at: number
+  /** Where to answer it. */
+  readonly url: string
+}
+
+/** A character of theirs that their GM edited, on a game site. */
+export interface WaitingEdit {
+  /** The character's, as the site's own notice of the edit has it. */
+  readonly id: string
+  readonly name: string
+  /** When the newest edit was made, in milliseconds. */
+  readonly at: number
+  /** Its page here. */
+  readonly href: string
+}
+
+/** What waits on somebody signed in to a game site, for the count in its header. */
+export interface Waiting {
+  /** Newest first. */
+  readonly items: readonly WaitingItem[]
+  readonly edits: readonly WaitingEdit[]
+}
+
 export type {
   WikiAct,
   WikiAnswers,

@@ -1,7 +1,9 @@
 // What a campaign, a table and a reference page show. Lanternfall is an invented game.
 import type { CampaignSafety } from '../../src/kith/safety'
 import { html, nothing } from 'lit'
+import { ref } from 'lit/directives/ref.js'
 import type { SessionAfter } from '../../src/kith/after-session'
+import type { StWaiting, Waiting } from '../../src/kith/waiting'
 import type { CampaignCardData } from '../../src/kith/campaign-card'
 import type { KithSide } from '../../src/kith/side'
 import { KithSideReader } from '../../src/kith/side'
@@ -12,6 +14,28 @@ import type { Specimens } from './specimen'
 
 const HOUR = 3_600_000
 const NEXT = Date.UTC(2099, 0, 16, 19)
+
+const WAITING: Waiting = {
+  items: [
+    {
+      id: 'answer:s1',
+      title: 'Are you coming to Session 4 of The Ember Court?',
+      campaign: 'The Ember Court',
+      at: NEXT / 1000,
+      url: '#answer'
+    },
+    { id: 'survey:1', title: 'How was it?', campaign: 'The Ember Court', at: 1, url: '#survey' }
+  ],
+  edits: [{ id: 'c1', name: 'Wren', at: 1, href: '#wren' }]
+}
+
+/** Opened once it is drawn. */
+const opened = (element?: Element) => {
+  const waiting = element as StWaiting | undefined
+  void waiting?.updateComplete.then(() =>
+    waiting.shadowRoot?.querySelector<HTMLElement>('button')?.click()
+  )
+}
 
 const AFTER: SessionAfter = {
   sessionId: 's11',
@@ -348,6 +372,14 @@ export const RECORDS: Specimens = {
     {
       state: 'for its players',
       markup: html`<st-after-session .session=${{ ...AFTER, writeUrl: null, dateUrl: null, recap: { body: 'We won.' }, next: NEXT / 1000 }}></st-after-session>`
+    }
+  ],
+  'st-waiting': [
+    {
+      state: 'closed, and open',
+      markup: html`<div style="display: flex; justify-content: flex-end; min-block-size: 16rem">
+        <st-waiting .told=${WAITING} ${ref(opened)}></st-waiting>
+      </div>`
     }
   ],
   'st-next-step': [

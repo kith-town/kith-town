@@ -12,6 +12,7 @@ import { OnABreak } from '../components/Lifecycle.tsx'
 import { NextSession } from '../components/NextSession.tsx'
 import { Unloaded } from '../components/Notice.tsx'
 import { Linked } from '../components/WikiLink.tsx'
+import { PlayAgain } from '../components/PlayAgain.tsx'
 import { RosterRows } from '../components/Roster.tsx'
 import { SessionZeroChecklist } from '../components/SessionZeroChecklist.tsx'
 import { type Said, SaidNotice, SessionMoves } from '../components/SessionMoves.tsx'
@@ -72,6 +73,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
             : 'This campaign has concluded.'}
         </p>
       ) : null}
+      {runs && listing.state === 'CONCLUDED' ? <PlayAgain id={id} /> : null}
       {stopped && !next && !off.length ? null : (
         <section className="panel">
           <div className="panel-head label">

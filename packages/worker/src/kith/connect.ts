@@ -4,13 +4,14 @@
 // site's own, and its `CampaignSite` changes it. Everything that won't do what it was asked throws a
 // `CampaignRefusal`.
 import type { CampaignChange, CampaignCopy } from '@kithtown/client'
-import type { CampaignSafety } from '@kithtown/core/kith'
+import type { CampaignSafety, WaitingItem } from '@kithtown/core/kith'
 import { bringer, type KithBrought } from './bring'
 import { type CampaignStop, campaignStop } from './campaign-stop'
 import { type CampaignParts, campaignParts } from './campaigns'
 import type { KithSite, KithSiteProps } from './entrypoint'
 import { siteGateway } from './gateway'
 import { type CampaignHearing, isHearBy, kithHearing } from './hearing'
+import { kithInbox, siteFollows } from './inbox'
 import type { NotChangedOnKith } from './keep'
 import { outOfCampaign } from './out'
 import { type SitePlay, type ToldKith, tellPlayed } from './played'
@@ -125,6 +126,8 @@ export interface KithCampaigns {
     by?: unknown,
     timezone?: unknown
   ): Promise<CampaignHearing | null>
+  /** What waits in their Inbox on Kith, newest first. None while Kith is away. Never throws. */
+  inbox(me: KithCaller): Promise<readonly WaitingItem[]>
   /** In, maybe or out for its next session; its side after it. */
   answer(me: KithCaller, id: string, sessionId: string, intent: unknown): Promise<KithSideOf>
   /** For its GM: its players who are out of the session being played now, or null for one not on Kith. */
@@ -319,7 +322,7 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
     const got = await readKithTable(siteGateway(kith, me.discordId), campaignId)
     if (got === 'away') return { campaignId, table: null, why: 'away' }
     if (got === 'refused') return { campaignId, table: null, why: 'unseated' }
-    return { campaignId, table: got }
+    return { campaignId, table: got, ...(await siteFollows(sql, got)) }
   }
 
   const brought = bringer({ sql, parts, starter, side, no })
@@ -520,6 +523,7 @@ export function kithCampaigns(site: CampaignSite): KithCampaigns {
       if ((await parts.linkOf(id)) === null) return null
       return inWords(kithHearing(kith, me.discordId, by, timezone))
     },
+    inbox: me => kithInbox(kith, me.discordId),
     async answer(me, id, sessionId, intent) {
       if (typeof intent !== 'string' || !KITH_INTENTS.has(intent)) throw no('badAnswer')
       await inIt(me, id)

@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { InboxItem as Item } from '@kithtown/ui/react/inbox-item'
 import { Status, type StatusTone } from '@kithtown/ui/react/status'
 import { useAgenda, useCircles, useIntent } from '../api.ts'
+import { headingOf } from '../../../src/api/v1/inbox-heading.ts'
 import { useGmCall, useInbox, useNoRecap, useSuggestionRead, type InboxItem } from '../inbox.ts'
 import { AskDays } from '../components/AskDays.tsx'
 import { RecapForm, useRecapDraft } from '../components/RecapForm.tsx'
@@ -14,7 +15,7 @@ import { CALL_OFF, callOffAsk } from '../call-off.ts'
 import { ago, isoDay, listed, onDay, spoken, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
 import { type EntryProps, refused } from '../components/InboxEntry.tsx'
-import { ANSWERED, Ask, Place } from '../components/InboxJoining.tsx'
+import { ANSWERED, Ask, Invited, Place } from '../components/InboxJoining.tsx'
 import { NewRecap, News } from '../components/InboxNews.tsx'
 import { NoDateYet } from '../components/InboxNoDate.tsx'
 import { InboxPoll } from '../components/InboxPoll.tsx'
@@ -51,6 +52,7 @@ export function Inbox() {
     return () => clearInterval(timer)
   }, [])
   const items = inbox.data?.items ?? []
+  useOpenedAt(inbox.isSuccess)
   // Only the day itself brings a session here, so one still short of yeses is said to be on the Agenda.
   const agenda = useAgenda('mine')
   const newHere = useNewHere()
@@ -97,7 +99,7 @@ export function Inbox() {
               {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops a list's role once its markers are styled away */}
               <ul role="list" className={id === 'later' ? 'inbox quiet' : 'inbox'}>
                 {mine.map(item => (
-                  <li key={item.id}>
+                  <li key={item.id} id={item.id}>
                     <InboxEntry item={item} circle={circleName(item.circleId)} onDone={setDone} />
                   </li>
                 ))}
@@ -115,6 +117,7 @@ const WAITED_ON: ReadonlySet<InboxItem['kind']> = new Set([
   'on-hold',
   'short',
   'ask',
+  'invited',
   'poll',
   'find-date',
   'answer',
@@ -133,6 +136,14 @@ const GROUPS = [
     has: (item: InboxItem) => !WAITED_ON.has(item.kind)
   }
 ]
+
+/** Brings the item the address names into view once it is drawn: a game site's count links to each. */
+function useOpenedAt(drawn: boolean) {
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (drawn && hash) document.getElementById(decodeURIComponent(hash))?.scrollIntoView()
+  }, [drawn, hash])
+}
 
 function InboxFrame({ items, children }: { items: InboxItem[]; children: ReactNode }) {
   return (
@@ -173,6 +184,7 @@ const KIND: Record<Exclude<InboxItem['kind'], 'place'>, { label: string; tone: S
   'on-hold': { label: 'On hold', tone: 'warning' },
   short: { label: 'Short of players', tone: 'warning' },
   ask: { label: 'Asking to join', tone: 'warning' },
+  invited: { label: 'Invite', tone: 'warning' },
   'server-invite': { label: 'Discord invite', tone: 'brand' },
   poll: { label: 'Date poll', tone: 'warning' },
   'find-date': { label: 'No date yet', tone: 'warning' },
@@ -205,15 +217,10 @@ function InboxEntry({
   const datetime = dayOnly
     ? isoDay(new Date(item.at * 1000))
     : new Date(item.at * 1000).toISOString()
-  const shell = (
-    heading: string,
-    detail: ReactNode,
-    actions: ReactNode = null,
-    below: ReactNode = null
-  ) => (
+  const shell = (detail: ReactNode, actions: ReactNode = null, below: ReactNode = null) => (
     <>
       <Item
-        heading={heading}
+        heading={headingOf(item)}
         time={dayOnly ? onDay(item.at) : ago(item.at)}
         datetime={datetime}
         quiet={!WAITED_ON.has(item.kind)}
@@ -234,7 +241,6 @@ function InboxEntry({
       return <OnHold item={item} shell={shell} onDone={onDone} />
     case 'short':
       return shell(
-        `${titled(item)} is short of players`,
         <>
           {stamp(item.session.startsAt)}. {item.saidIn} of the {item.required} it needs said yes.
           {item.silent.length > 0 ? ` No answer yet: ${item.silent.join(', ')}.` : ''}
@@ -249,11 +255,12 @@ function InboxEntry({
       )
     case 'ask':
       return <Ask item={item} shell={shell} onDone={onDone} />
+    case 'invited':
+      return <Invited item={item} shell={shell} onDone={onDone} />
     case 'place':
       return <Place item={item} shell={shell} onDone={onDone} />
     case 'server-invite':
       return shell(
-        `Join ${item.circle} on Discord`,
         <>
           Your campaign there has a Discord server. This invite is yours alone, and goes from here a
           little after you use it.
@@ -283,9 +290,6 @@ function InboxEntry({
       return <News item={item} shell={shell} onDone={onDone} />
     case 'stop-sign':
       return shell(
-        item.person
-          ? `${item.person.name} put up a Stop Sign at ${item.game}`
-          : `A Stop Sign went up at ${item.game}`,
         <>
           Raised {onDay(item.at)}. Talk to your players before the next session.{' '}
           {deliveryLine(item.delivery)}
@@ -302,7 +306,6 @@ function InboxEntry({
       return <SiteGone item={item} shell={shell} onDone={onDone} />
     case 'account-off':
       return shell(
-        `${item.who} has deactivated their Kith.town account`,
         <>
           They’re still {item.signedUp ? 'signed up to' : 'in the party of'}{' '}
           {item.table?.name ?? 'the campaign'}, and still counted{item.signedUp ? '' : ' as coming'}
@@ -320,7 +323,6 @@ function InboxEntry({
       return <Lines item={item} shell={shell} onDone={onDone} />
     case 'survey':
       return shell(
-        item.title,
         <>Only the campaign’s GM and its circle’s GM see your answers.</>,
         <Button
           slot="actions"
@@ -358,7 +360,6 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
   const title = titled(item)
   const off = callOffAsk(title, item.session.startsAt, item.tellsDiscord)
   return shell(
-    `${who} can’t make ${title}`,
     <>{stamp(item.session.startsAt)}. Everyone else counts as coming.</>,
     <>
       <SendButton
@@ -417,7 +418,6 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
   const title = titled(item)
   const begun = readText(useRecapDraft(id)) !== undefined
   return shell(
-    `Write up ${title}`,
     <>Played {onDay(startsAt)}.</>,
     open ? null : (
       <>
@@ -472,7 +472,6 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
 function Suggestion({ item, shell, onDone }: EntryProps<'suggestion'>) {
   const mark = useSuggestionRead()
   return shell(
-    `A suggestion for ${item.game}`,
     <>
       “{item.body}” {item.author ? `From ${item.author.name}.` : 'Left anonymously.'}
     </>,
@@ -501,7 +500,6 @@ function Lines({ item, shell, onDone }: EntryProps<'lines'>) {
   const mark = useSuggestionRead()
   const navigate = useNavigate()
   return shell(
-    `New line or veil in ${item.game}`,
     null,
     <SendButton
       slot="actions"
@@ -553,7 +551,6 @@ function Answer({ item, shell, onDone }: EntryProps<'answer'>) {
     )
   }
   return shell(
-    item.countedIn ? `${titled(item)} is today` : `Are you coming to ${titled(item)}?`,
     <>
       {stamp(item.session.startsAt)}.
       {item.intent === 'in'

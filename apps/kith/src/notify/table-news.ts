@@ -33,6 +33,7 @@ import {
 import { heard } from './heard.ts'
 import type { ClockOf } from '../campaigns/clock.ts'
 import { NEWS_DM, dmNews } from './news-dm.ts'
+import { emailInvited } from './invited-news.ts'
 import { emailAsk, emailPlace } from './join-news.ts'
 import { type News, newsJobId } from './news-job.ts'
 import { recapReaders } from '../logs/unread-recap.ts'
@@ -105,6 +106,8 @@ export function emailNews(env: Env, news: News, tried = 0): Promise<void> {
       return emailAsk(env, news.askId, again)
     case 'place':
       return emailPlace(env, news, again)
+    case 'invited':
+      return emailInvited(env, news, again)
     case 'new-days':
       return emailNewDays(env, news, again)
     case 'moved':

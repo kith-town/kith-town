@@ -57,6 +57,14 @@ export const RosterMembers = z
         })
       )
       .openapi({ description: 'Who asks to join it and waits for an answer: `PUT /asks/{id}`.' }),
+    invited: z
+      .array(
+        z.object({
+          person: Person,
+          declined: z.boolean().openapi({ description: 'They said not this time.' })
+        })
+      )
+      .openapi({ description: 'Whom its GM invited by name, and who isn’t in it.' }),
     full: z.boolean().openapi({ description: 'Every seat is taken.' }),
     acceptingSignups: z.boolean().openapi({
       description: 'People may ask to join from its page. An invite link works either way.'

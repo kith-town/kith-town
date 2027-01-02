@@ -901,6 +901,18 @@
         "default": "./dist/ui/kith/react/after-session.js"
       }
     },
+    "./kith/ui/waiting": {
+      "import": {
+        "types": "./dist/ui/kith/waiting.d.ts",
+        "default": "./dist/ui/kith/waiting.js"
+      }
+    },
+    "./kith/ui/react/waiting": {
+      "import": {
+        "types": "./dist/ui/kith/react/waiting.d.ts",
+        "default": "./dist/ui/kith/react/waiting.js"
+      }
+    },
     "./kith/ui/next-step": {
       "import": {
         "types": "./dist/ui/kith/next-step.d.ts",

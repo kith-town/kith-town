@@ -1,19 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { spoken, stamp, time } from '../format.ts'
+import { stamp, time } from '../format.ts'
 import type { InboxItem } from '../inbox.ts'
 
 type News = Extract<InboxItem, { kind: 'news' }>
-
-const NOW = {
-  moved: 'has moved',
-  changed: 'has changed',
-  'called-off': 'is off',
-  'back-on': 'is back on'
-}
-
-export const newsTitle = ({ session, table, what }: News): string =>
-  `${spoken(session.title, table?.name)} ${NOW[what]}`
 
 /** What is new about a session, in the Inbox: when it is now, and when it was. */
 export function NewsWords({

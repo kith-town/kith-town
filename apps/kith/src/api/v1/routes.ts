@@ -35,6 +35,8 @@ import { circleFor, meFor } from './me.ts'
 import { describeSites } from './site-contract.ts'
 import { siteRoutes } from './site.ts'
 import { inboxRoutes } from './inbox-routes.ts'
+import { waitingRoutes } from './waiting.ts'
+import { againRoutes } from './again-routes.ts'
 import { makeOnRoutes } from './make-on-routes.ts'
 import { pollSettleRoutes } from './poll-settle-routes.ts'
 import { circleRoutes } from './circle-routes.ts'
@@ -435,6 +437,8 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   })
 
   inboxRoutes(v1)
+  waitingRoutes(v1)
+  againRoutes(v1)
   pollSettleRoutes(v1)
   tableRoutes(v1)
   campaignRoutes(v1)

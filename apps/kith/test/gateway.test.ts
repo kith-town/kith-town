@@ -575,6 +575,7 @@ describe('writes', () => {
     expect(gatewayRefusal('PUT', '/campaigns/c/signup')).toBeUndefined()
     expect(gatewayRefusal('POST', '/homes/h/stop')).toBeUndefined()
     expect(gatewayRefusal('PUT', '/homes/h/character')).toBeUndefined()
+    expect(gatewayRefusal('GET', '/me/waiting')).toBeUndefined()
     expect(gatewayRefusal('GET', '/me/hearing')).toBeUndefined()
     expect(gatewayRefusal('PUT', '/me/hearing')).toBeUndefined()
     expect(gatewayRefusal('PUT', '/me/email-reminders')).not.toBeUndefined()

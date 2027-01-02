@@ -168,6 +168,8 @@ export interface KithClient {
   wikiPicture(slug: string, picture: ArrayBuffer, type: string): Promise<{ url: string }>
   /** The codes of conduct a campaign goes by: its own, and its GMs'. */
   conduct(slug: string): Promise<Answer<'/homes/{slug}/conduct', 'get'>>
+  /** What waits on you in your Inbox on kith.town, in a line each: for a game site's header. */
+  waiting(): Promise<Answer<'/me/waiting', 'get'>>
   /** How you hear about sessions away from your Inbox: by email, by the bot’s DMs, or not at all. */
   hearing(): Promise<Answer<'/me/hearing', 'get'>>
   /** Say which. Email without an address starts once you add one on kith.town. */
@@ -412,6 +414,7 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     wikiPicture: (slug, picture, type) =>
       call('POST', `/homes/${id(slug)}/wiki-pictures`, new Blob([picture], { type })),
     conduct: slug => call('GET', `/homes/${id(slug)}/conduct`),
+    waiting: () => call('GET', '/me/waiting'),
     hearing: () => call('GET', '/me/hearing'),
     hearBy: body => call('PUT', '/me/hearing', body),
     suggest: (slug, body) => call('POST', `/homes/${id(slug)}/suggestions`, body),

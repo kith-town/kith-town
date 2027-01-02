@@ -8,6 +8,8 @@ export interface CampaignCardData {
   readonly state: 'RUNNING' | 'FORMING' | 'HIATUS'
   /** It has concluded, for good: the member card says so, and offers nothing to set up. */
   readonly concluded?: boolean | undefined
+  /** The reader is the GM who may play again with its group. */
+  readonly again?: boolean | undefined
   /** Takes signups right now. */
   readonly open: boolean
   /** The game it plays: "Daggerheart". */

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useAvailability } from '../availability.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { type InboxItem, usePollAnswer } from '../inbox.ts'
+import type { Shell } from './InboxEntry.tsx'
 import { fullWhen, spoken, stamp } from '../format.ts'
 import { PollSettle } from './PollSettle.tsx'
 import { StopPoll } from './StopPoll.tsx'
@@ -24,7 +25,7 @@ export function InboxPoll({
   onRefused
 }: {
   item: PollItem
-  shell: (heading: string, detail: ReactNode, actions?: ReactNode, below?: ReactNode) => ReactNode
+  shell: Shell
   onDone: (words: ReactNode) => void
   onRefused: (error: Error) => void
 }) {
@@ -34,9 +35,6 @@ export function InboxPoll({
   const name = item.table?.name ?? 'the campaign'
   const close = () => setOpen(null)
   return shell(
-    item.session
-      ? `${spoken(item.session.title, item.table?.name)} needs a new date`
-      : `When can ${name} play its first session?`,
     <>
       {item.session ? `It was ${stamp(item.session.startsAt)}. ` : null}
       {item.asks

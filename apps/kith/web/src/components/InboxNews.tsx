@@ -1,19 +1,19 @@
 import { Button } from '@kithtown/ui/react/button'
+import { headingOf } from '../../../src/api/v1/inbox-heading.ts'
 import { onDay } from '../format.ts'
 import { useNewsRead, useRecapRead } from '../inbox.ts'
 import { type EntryProps, refused } from './InboxEntry.tsx'
-import { NewsWords, newsTitle } from './NewsWords.tsx'
+import { NewsWords } from './NewsWords.tsx'
 import { SendButton } from './SendButton.tsx'
 
 export function News({ item, shell, onDone }: EntryProps<'news'>) {
   const read = useNewsRead()
   const { session } = item
   return shell(
-    newsTitle(item),
     <NewsWords item={item} />,
     <SendButton
       slot="actions"
-      label={`Got it: ${newsTitle(item)}`}
+      label={`Got it: ${headingOf(item)}`}
       sending={read.isPending}
       onClick={() => {
         onDone(null)
@@ -32,9 +32,7 @@ export function News({ item, shell, onDone }: EntryProps<'news'>) {
 export function NewRecap({ item, shell, onDone }: EntryProps<'new-recap'>) {
   const read = useRecapRead()
   const { session, table, recapId } = item
-  const title = `There’s a recap of ${session.title}`
   return shell(
-    title,
     <>Your GM wrote it up {onDay(item.at)}.</>,
     <>
       <Button
@@ -47,7 +45,7 @@ export function NewRecap({ item, shell, onDone }: EntryProps<'new-recap'>) {
       </Button>
       <SendButton
         slot="actions"
-        label={`Got it: ${title}`}
+        label={`Got it: ${headingOf(item)}`}
         sending={read.isPending}
         onClick={() => {
           onDone(null)

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { waitsIn } from '../../src/api/v1/inbox-heading.ts'
 import { api } from './api.ts'
 import { useWaiting } from './in-turn.ts'
 import { ROSTER, type RosterList } from './roster.ts'
@@ -14,15 +15,8 @@ export const useInbox = (enabled = true) =>
     enabled
   })
 
-/**
- * How many still wait on you, for the count in the menu: a poll you have
- * answered stays in the list to change, but asks nothing more, and a deleted
- * account is only something to know.
- */
-export const waitingIn = (items: readonly InboxItem[]): number =>
-  items.filter(
-    item => item.kind !== 'account-off' && (item.kind !== 'poll' || item.settles || !item.answered)
-  ).length
+/** How many still wait on you, for the count in the menu. */
+export const waitingIn = (items: readonly InboxItem[]): number => items.filter(waitsIn).length
 
 function useInboxRefresh() {
   const client = useQueryClient()
@@ -135,6 +129,22 @@ export function useAskAnswer() {
         now => now && { ...now, joining: now.joining.filter(ask => ask.id !== askId) }
       ),
     // A new player changes the roster, its sessions' counts and its page: all of it again.
+    onSettled: () => {
+      void client.invalidateQueries()
+    }
+  })
+}
+
+/** An invite by name: join, or not this time. */
+export function useInvitation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ campaignId, answer }: { campaignId: string; answer: 'join' | 'decline' }) =>
+      api<{ place: 'in' | 'waitlisted' | 'declined' }>(
+        `/api/v1/campaigns/${encodeURIComponent(campaignId)}/invitation`,
+        { method: 'PUT', body: { answer } }
+      ),
+    // A new campaign of theirs is on every page that lists them.
     onSettled: () => {
       void client.invalidateQueries()
     }

@@ -70,6 +70,10 @@ export interface ManagedTable {
    * do after it (`writeUrl`, `dateUrl`), for anybody in it its recap and the next date.
    */
   readonly after?: AfterSession
+  /** It has concluded, and they are the GM who may play again with its group, and hasn't yet. */
+  readonly again?: true
+  /** The concluded campaign its GM made it from, for somebody who was in that one. */
+  readonly follows?: { readonly id: string; readonly name: string }
 }
 
 /** Why there is no table to show: Kith can't be asked just now, or it won't show this person one. */
@@ -130,7 +134,9 @@ export async function readManagedTable(
     recent: sessions.past
       .filter(session => session.sessionId !== sessions.underway?.sessionId)
       .slice(0, MANAGED_RECENT),
-    ...(sessions.after ? { after: sessions.after } : {})
+    ...(sessions.after ? { after: sessions.after } : {}),
+    ...(campaign.again ? { again: true as const } : {}),
+    ...(campaign.follows ? { follows: campaign.follows } : {})
   }
 }
 

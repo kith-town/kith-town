@@ -1,0 +1,79 @@
+import { eq } from 'drizzle-orm'
+import { invitesOf, type NamedInvite } from '../campaigns/again.ts'
+import { gmOf } from '../campaigns/roster.ts'
+import { db, schema } from '../db/index.ts'
+import { currentPerson } from '../db/users.ts'
+import { dmOnce } from '../discord/admin-dm.ts'
+import { escapeMarkdown } from '../discord/markdown.ts'
+import type { Env } from '../env.ts'
+import { personFrom } from '../hub/people.ts'
+import type { PersonId } from '../people.ts'
+import { DM_NEVER } from './dm-choice.ts'
+import { sendClaimed, SITE } from './email-reminders.ts'
+
+/**
+ * Somebody a GM invited by name to play again (`src/campaigns/again.ts`), told by DM and by email, each if
+ * they have it on. Their Inbox has the invite either way, and is where they answer it.
+ */
+type Invited = { campaignId: string; userId: PersonId }
+
+/** The invite, while it still waits on them: answered already, or its campaign over, it is no news. */
+async function waiting(env: Env, { campaignId, userId }: Invited) {
+  const to = await currentPerson(env, userId)
+  const invite = (await invitesOf(env, to)).find(one => one.campaignId === campaignId)
+  return invite && { to, invite, gm: await gmName(env, campaignId) }
+}
+
+/** What to call whoever runs it. */
+export async function gmName(env: Env, campaignId: string): Promise<string> {
+  const gm = await gmOf(env, campaignId)
+  const user =
+    gm && (await db(env).select().from(schema.users).where(eq(schema.users.id, gm)).get())
+  return user ? personFrom(user).name : 'The GM'
+}
+
+const about = ({ campaignId, circleId, invitedAt }: NamedInvite) => ({
+  // Its own each time: an address may be another campaign's by now.
+  targetId: `invited:${campaignId}:${invitedAt}`,
+  circleId
+})
+
+/** The job: DM them, if they take the bot's DMs. */
+export async function dmInvited(env: Env, invited: Invited): Promise<void> {
+  const told = await waiting(env, invited)
+  if (!told) return
+  const { to, invite, gm } = told
+  const user = await db(env)
+    .select({ botDms: schema.users.botDms, dmState: schema.users.dmState })
+    .from(schema.users)
+    .where(eq(schema.users.id, to))
+    .get()
+  if (!user || user.botDms === DM_NEVER || user.dmState === 'closed') return
+  await dmOnce(env, {
+    to,
+    ...about(invite),
+    label: `invited:${to}`,
+    payload: {
+      content: `${escapeMarkdown(gm)} invites you to play **${escapeMarkdown(invite.name)}**.\nJoin, or say not this time: ${SITE}/inbox`,
+      components: [],
+      allowed_mentions: { parse: [], roles: [] }
+    }
+  })
+}
+
+/** The same by email. */
+export async function emailInvited(env: Env, invited: Invited, again: boolean): Promise<void> {
+  const told = env.EMAIL ? await waiting(env, invited) : undefined
+  if (!told) return
+  const { to, invite, gm } = told
+  const sent = await sendClaimed(
+    env,
+    about(invite),
+    to,
+    'invited',
+    `${gm} invites you to play ${invite.name}`,
+    [`${gm} invites you to play ${invite.name}.`, 'Join, or say not this time:', `${SITE}/inbox`],
+    again
+  )
+  if (sent === 'missed') throw new Error(`invite to ${invite.campaignId}: not told yet`)
+}

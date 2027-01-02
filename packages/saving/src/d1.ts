@@ -21,6 +21,8 @@ import { valueAt, withValueAt } from './merge'
 import { type Body, createApplyOp, fieldsOf, type Op, type OpInput, patched, type Unit } from './op'
 import { FOR_ACCOUNT, GM_EDIT, GM_EDITS, SAVED } from './wire'
 
+export { type GmEdited, gmEdited } from './gm-edited'
+
 /** One D1 statement, and the slice of a binding this uses. */
 export interface D1Statement {
   bind(...values: unknown[]): D1Statement

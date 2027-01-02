@@ -29,7 +29,7 @@ import { useNarrow } from '../narrow.ts'
 import { Face } from './Face.tsx'
 import { BlockPerson } from './BlockPerson.tsx'
 import { AddMember, InvitePanel, refusesLink } from './RosterInvite.tsx'
-import { Asking, SignUps } from './SignUps.tsx'
+import { Asking, InvitedByName, SignUps } from './SignUps.tsx'
 import { useServerParts } from '../places.ts'
 import { SubmitButton } from './SubmitButton.tsx'
 import { Character } from './Character.tsx'
@@ -182,6 +182,7 @@ export function RosterEdit({ id }: { id: string }) {
       {members.data && settled ? (
         <Asking asks={members.data.joining} full={members.data.full} forming={forming} />
       ) : null}
+      {members.data && settled ? <InvitedByName invited={members.data.invited} /> : null}
       {members.data && settled ? (
         <section className="panel party">
           <div className="panel-head label">

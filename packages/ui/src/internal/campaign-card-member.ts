@@ -16,6 +16,8 @@ export interface MemberTable {
   readonly runs: boolean
   /** Whether it has concluded; left out, it is still going. */
   readonly concluded?: boolean | undefined
+  /** Whether they may play again with its group, now it has concluded. */
+  readonly again?: boolean | undefined
   /** Whether they are its GM; left out, `runs` says. */
   readonly gm?: boolean | undefined
   /** Whether they have a seat at it. */
@@ -73,6 +75,7 @@ export function memberCampaign(table: MemberTable): CampaignCardData {
     name: table.name,
     state: 'RUNNING',
     concluded: table.concluded,
+    again: table.again,
     open: false,
     system: null,
     tagline: null,

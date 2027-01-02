@@ -2004,6 +2004,304 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What waits on you in your Inbox, in a line each */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Waiting"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{id}/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who you could play again with, for a concluded campaign you GM */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its group */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlayAgain"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a concluded campaign you GM */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make a new campaign to play again with a concluded one’s group, and invite them
+         * @description It starts forming, with the old one’s settings and you as its GM, and on the same game site. Each player you pick says yes or not this time from their Inbox. Lines and veils are never copied.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @description Whom to invite. Anybody who wasn’t a player is left out. */
+                        people: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Made, or made before */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Its address: /campaigns/{id}. */
+                            id: string;
+                            also?: {
+                                /** @description A game site Kith.town knows, by its name there: `duality-town`. */
+                                site: string;
+                                url: string;
+                            } | {
+                                /** @description A game site Kith.town knows, by its name there: `duality-town`. */
+                                site: string;
+                                refusal: string;
+                                /**
+                                 * @description It is still being made there, and will be linked by itself.
+                                 * @enum {boolean}
+                                 */
+                                slow?: true;
+                            };
+                        };
+                    };
+                };
+                /** @description No name, or a name already taken */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a concluded campaign you GM */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Join a campaign its GM invited you to by name, or say not this time */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        answer: "join" | "decline";
+                    };
+                };
+            };
+            responses: {
+                /** @description Where that leaves you */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            place: "in" | "waitlisted" | "declined";
+                        };
+                    };
+                };
+                /** @description Not an answer */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No invite waiting on you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description It is full, or over */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/polls/{id}/settle": {
         parameters: {
             query?: never;
@@ -11583,6 +11881,16 @@ export type components = {
             calendarUrl: string | null;
             links: components["schemas"]["TableLink"][];
             pages: components["schemas"]["PageSummary"][];
+            /**
+             * @description It has concluded, and you are the GM who may play again with its group.
+             * @enum {boolean}
+             */
+            again?: true;
+            /** @description The concluded campaign its GM made it from, for somebody who was in that one. */
+            follows?: {
+                id: string;
+                name: string;
+            };
         };
         Listing: {
             /** @enum {string} */
@@ -11822,6 +12130,20 @@ export type components = {
             message: string | null;
             /** @description Every seat is taken: let in, they go on the waitlist of a forming one; a running one can’t let them in. */
             full: boolean;
+        } | {
+            /** @enum {string} */
+            kind: "invited";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            /** @description Who invited you. */
+            gm: string;
         } | {
             /** @enum {string} */
             kind: "place";
@@ -12116,6 +12438,31 @@ export type components = {
                 runs: boolean;
             }[];
         };
+        Waiting: {
+            items: {
+                /** @description The same as long as it waits. */
+                id: string;
+                /** @description What it is, in one line. */
+                title: string;
+                /** @description The campaign’s name. */
+                campaign: string | null;
+                /** @description When it started waiting, unix seconds. */
+                at: number;
+                /** @description Where to answer it. */
+                url: string;
+            }[];
+        };
+        PlayAgain: {
+            /** @description A name to start from. */
+            name: string;
+            /** @description Its players, whom you may invite. */
+            people: components["schemas"]["Person"][];
+            /** @description The campaign you made to play again. Null before you have. */
+            again: {
+                id: string;
+                name: string;
+            } | null;
+        };
         TableToRun: {
             id: string;
             circleId: string;
@@ -12287,6 +12634,12 @@ export type components = {
                 askedAt: number;
                 /** @description What they said as they asked. */
                 message: string | null;
+            }[];
+            /** @description Whom its GM invited by name, and who isn’t in it. */
+            invited: {
+                person: components["schemas"]["Person"];
+                /** @description They said not this time. */
+                declined: boolean;
             }[];
             /** @description Every seat is taken. */
             full: boolean;
