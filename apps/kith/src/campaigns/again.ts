@@ -186,6 +186,8 @@ export async function playAgain(
         timezone: same ? from.timezone : await campaignZone(env, from),
         quorum: from.quorum,
         capacity: from.capacity,
+        maxSessions: from.maxSessions,
+        colour: from.colour,
         dayOfHour:
           same || from.dayOfHour !== null ? from.dayOfHour : await circleHour(env, circleOf(from)),
         playerDms: from.playerDms === 1,
