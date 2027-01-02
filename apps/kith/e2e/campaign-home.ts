@@ -32,6 +32,7 @@ export const CAMPAIGN_HOME = {
   next: null,
   upcoming: [],
   past: [],
+  after: null,
   roster: [
     { person: { id: 'gm-1', name: 'Rowan', avatarUrl: null }, role: 'gm', character: null },
     { person: PERSON, role: 'player', character: null, mine: true }

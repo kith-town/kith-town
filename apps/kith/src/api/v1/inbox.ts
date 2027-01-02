@@ -1,5 +1,5 @@
 import type { PersonId } from '../../people.ts'
-import { and, eq, gte, inArray, isNull, not, lte, max, or } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, not, lte, max, or } from 'drizzle-orm'
 import { dayOfClock } from '../../attendance/day-of.ts'
 import type { z } from '@hono/zod-openapi'
 import type { Env } from '../../env.ts'
@@ -17,6 +17,7 @@ import { quorumOf } from '../../attendance/quorum.ts'
 import { gmAnswered } from '../../sessions/gm-answered.ts'
 import { isResting, sessionTitle, type ProjectionTarget } from '../../projection/target.ts'
 import { waitingInvites } from '../../hub/server-invite.ts'
+import { AFTER_DAYS, dateless, dateUrl } from '../../hub/after.ts'
 import { alertPlace } from '../../hub/alert-place.ts'
 import { isLineNote } from '../../hub/line-note.ts'
 import { hasLines } from '../../hub/lines.ts'
@@ -37,7 +38,7 @@ import { recapsToRead } from '../../logs/unread-recap.ts'
 type Item = z.infer<typeof InboxItem>
 
 /** How far back a played session still asks for its recap, and a stop sign stays in view. */
-export const RECAP_DAYS = 14
+export const RECAP_DAYS = AFTER_DAYS
 export const STOP_SIGN_DAYS = 14
 
 /**
@@ -416,7 +417,11 @@ async function recapsDue(env: Env, userId: PersonId, seconds: number): Promise<I
   const d = db(env)
   const since = seconds - RECAP_DAYS * 86_400
   const rows = await d
-    .select({ session: schema.sessions, campaign: schema.campaigns })
+    .select({
+      session: schema.sessions,
+      campaign: schema.campaigns,
+      dateless: dateless(seconds)
+    })
     .from(schema.sessions)
     .innerJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
     .innerJoin(
@@ -440,12 +445,13 @@ async function recapsDue(env: Env, userId: PersonId, seconds: number): Promise<I
         not(recapWaived())
       )
     )
+    .orderBy(desc(schema.sessions.startsAt))
     .all()
   // A campaign with two GMs has one who writes it up.
   const ids = [...new Set(rows.map(row => row.campaign.id))]
   const may = await Promise.all(ids.map(id => isGm(env, id, userId)))
   const theirs = rows.filter(row => may[ids.indexOf(row.campaign.id)])
-  return theirs.map(target => ({
+  return theirs.map((target, i) => ({
     kind: 'recap' as const,
     id: `recap:${target.session.id}`,
     at: target.session.endsAt,
@@ -455,7 +461,12 @@ async function recapsDue(env: Env, userId: PersonId, seconds: number): Promise<I
       id: target.session.id,
       title: sessionTitle(target as ProjectionTarget),
       startsAt: target.session.startsAt
-    }
+    },
+    // With the newest alone: a campaign has one next date.
+    dateUrl:
+      target.dateless && theirs.findIndex(one => one.campaign.id === target.campaign.id) === i
+        ? dateUrl(`/campaigns/${encodeURIComponent(target.campaign.id)}`, target.campaign.state)
+        : null
   }))
 }
 

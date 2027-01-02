@@ -1,7 +1,7 @@
 // A campaign the site already keeps, put on Kith by its GM's press (see ./index.ts).
 import { kithKnows } from './accounts'
 import type { CampaignParts } from './campaigns'
-import type { KithSideOf } from './connect'
+import type { KithSideOf } from './read'
 import type { CampaignRefusal, CampaignRefusalCode } from './refusal'
 import type { CampaignSite, KithCaller } from './site'
 import { rowOf } from './site'

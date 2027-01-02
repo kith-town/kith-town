@@ -1,4 +1,4 @@
-import type { AgendaEntry, KithClient, PastSession } from './index'
+import type { AfterSession, AgendaEntry, KithClient, PastSession } from './index'
 import { KITH_SITE } from './origin'
 
 /** A Discord channel, as a game site's bot posts to it. */
@@ -65,6 +65,11 @@ export interface ManagedTable {
    * unless the person sits at it or runs its circle).
    */
   readonly recent: readonly PastSession[]
+  /**
+   * The last session, for two weeks or until another is being played: for its GM what is left to
+   * do after it (`writeUrl`, `dateUrl`), for anybody in it its recap and the next date.
+   */
+  readonly after?: AfterSession
 }
 
 /** Why there is no table to show: Kith can't be asked just now, or it won't show this person one. */
@@ -124,7 +129,8 @@ export async function readManagedTable(
     // Kith's past holds everything begun, the one being played with it.
     recent: sessions.past
       .filter(session => session.sessionId !== sessions.underway?.sessionId)
-      .slice(0, MANAGED_RECENT)
+      .slice(0, MANAGED_RECENT),
+    ...(sessions.after ? { after: sessions.after } : {})
   }
 }
 

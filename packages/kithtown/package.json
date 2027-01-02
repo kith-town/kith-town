@@ -889,6 +889,30 @@
         "default": "./dist/ui/kith/react/hand-over.js"
       }
     },
+    "./kith/ui/after-session": {
+      "import": {
+        "types": "./dist/ui/kith/after-session.d.ts",
+        "default": "./dist/ui/kith/after-session.js"
+      }
+    },
+    "./kith/ui/react/after-session": {
+      "import": {
+        "types": "./dist/ui/kith/react/after-session.d.ts",
+        "default": "./dist/ui/kith/react/after-session.js"
+      }
+    },
+    "./kith/ui/next-step": {
+      "import": {
+        "types": "./dist/ui/kith/next-step.d.ts",
+        "default": "./dist/ui/kith/next-step.js"
+      }
+    },
+    "./kith/ui/react/next-step": {
+      "import": {
+        "types": "./dist/ui/kith/react/next-step.d.ts",
+        "default": "./dist/ui/kith/react/next-step.js"
+      }
+    },
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",

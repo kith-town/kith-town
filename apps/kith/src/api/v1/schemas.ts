@@ -289,6 +289,28 @@ export type Poll = z.infer<typeof Poll>
  * nothing anybody sees.
  */
 
+export const AfterSession = z
+  .object({
+    sessionId: z.string(),
+    number: z.number().int().nullable(),
+    title: z.string().nullable(),
+    startsAt: z.number().int(),
+    recap: z
+      .object({ author: Person, body: z.string() })
+      .nullable()
+      .openapi({ description: 'Its GM’s, or a player’s where there is none.' }),
+    url: z.string().openapi({ description: 'Where to read every recap of it.' }),
+    writeUrl: z.string().nullable().openapi({
+      description: 'Where its GM writes the recap. Null for anybody else, and once there is one.'
+    }),
+    dateUrl: z.string().nullable().openapi({
+      description:
+        'Where its GM finds the next date. Null for anybody else, and once there is one or the group is being asked.'
+    }),
+    next: z.number().int().nullable().openapi({ description: 'When the next one is.' })
+  })
+  .openapi('AfterSession')
+
 const CampaignHome = z
   .object({
     kind: z.literal('campaign'),
@@ -299,6 +321,7 @@ const CampaignHome = z
     roster: z.array(Seat),
     upcoming: z.array(AgendaEntry),
     past: z.array(PastSession),
+    after: z.union([AfterSession, z.null()]),
     canName: z.boolean(),
     calendarUrl: z.string().nullable(),
     links: z.array(TableLink),

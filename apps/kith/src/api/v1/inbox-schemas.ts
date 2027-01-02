@@ -113,7 +113,15 @@ export const InboxItem = z
         description:
           'Players have joined a campaign you GM, and it has never had a session or a date poll. Offered once.'
       }),
-    z.object({ kind: z.literal('recap'), ...inboxBase, session: InboxSession }),
+    z.object({
+      kind: z.literal('recap'),
+      ...inboxBase,
+      session: InboxSession,
+      dateUrl: z.string().nullable().openapi({
+        description:
+          'Where on Kith to find the campaign’s next date. Null with one on the calendar or being asked about.'
+      })
+    }),
     z
       .object({
         kind: z.literal('new-recap'),

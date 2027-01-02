@@ -1085,6 +1085,16 @@
             "items": {
               "$ref": "#/components/schemas/PastSession"
             }
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AfterSession"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1166,6 +1176,84 @@
           "writtenAt",
           "byPlayer",
           "mine"
+        ]
+      },
+      "AfterSession": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startsAt": {
+            "type": "integer"
+          },
+          "recap": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "author": {
+                "$ref": "#/components/schemas/Person"
+              },
+              "body": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "author",
+              "body"
+            ],
+            "description": "Its GM’s, or a player’s where there is none."
+          },
+          "url": {
+            "type": "string",
+            "description": "Where to read every recap of it."
+          },
+          "writeUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where its GM writes the recap. Null for anybody else, and once there is one."
+          },
+          "dateUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where its GM finds the next date. Null for anybody else, and once there is one or the group is being asked."
+          },
+          "next": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "When the next one is."
+          }
+        },
+        "required": [
+          "sessionId",
+          "number",
+          "title",
+          "startsAt",
+          "recap",
+          "url",
+          "writeUrl",
+          "dateUrl",
+          "next"
         ]
       },
       "CampaignTable": {
@@ -2047,6 +2135,13 @@
                   "title",
                   "startsAt"
                 ]
+              },
+              "dateUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Where on Kith to find the campaign’s next date. Null with one on the calendar or being asked about."
               }
             },
             "required": [
@@ -2055,7 +2150,8 @@
               "at",
               "circleId",
               "table",
-              "session"
+              "session",
+              "dateUrl"
             ]
           },
           {
@@ -5684,6 +5780,16 @@
               "$ref": "#/components/schemas/PastSession"
             }
           },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AfterSession"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "canName": {
             "type": "boolean"
           },
@@ -5715,6 +5821,7 @@
           "roster",
           "upcoming",
           "past",
+          "after",
           "canName",
           "calendarUrl",
           "links",
@@ -6102,6 +6209,46 @@
               "change"
             ]
           }
+        ]
+      },
+      "SitePlayedAnswer": {
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "boolean",
+            "description": "Kith wrote it down as a session. False when it was one on the calendar, or told of before."
+          }
+        },
+        "required": [
+          "recorded"
+        ]
+      },
+      "SitePlayed": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "integer",
+            "description": "When they began, unix seconds."
+          },
+          "endsAt": {
+            "type": "integer",
+            "description": "When they stopped, unix seconds."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "Who the site saw play, each by the `person` its copy has them as."
+          }
+        },
+        "required": [
+          "startsAt",
+          "endsAt",
+          "people"
         ]
       }
     },
@@ -18869,6 +19016,66 @@
           },
           "409": {
             "description": "It can’t be done, in words for them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site-campaigns/{id}/played": {
+      "post": {
+        "summary": "Say a linked campaign’s group has played",
+        "description": "A game site’s Worker only, through its KithGateway binding. Said once they have stopped, and by the site, so it names nobody as the viewer. Kith writes down a session nobody had scheduled, and its GM is asked for a recap as after any other. Asking again after no answer is safe.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "A copy’s `link`."
+            },
+            "required": true,
+            "description": "A copy’s `link`.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SitePlayed"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kith has it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SitePlayedAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a session that has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No longer linked: the campaign is the site’s own",
             "content": {
               "application/json": {
                 "schema": {

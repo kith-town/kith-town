@@ -31,6 +31,11 @@ export type CampaignPerson = Schemas['CampaignPerson']
 /** What a site asks Kith to change about a linked campaign. */
 export type CampaignChange = Schemas['CampaignChange']
 export type CampaignChanged = Schemas['CampaignChanged']
+/** A sitting a site saw, as it tells Kith of it (`campaignPlayed`). */
+export type SitePlayed = Schemas['SitePlayed']
+export type SitePlayedAnswer = Schemas['SitePlayedAnswer']
+/** A campaign's last session, until the next. */
+export type AfterSession = Schemas['AfterSession']
 /** What `KithSite.link` is asked, and answers. */
 export type SiteLinkAsk = Schemas['SiteLinkAsk']
 export type SiteLinkAnswer = Schemas['SiteLinkAnswer']
@@ -228,6 +233,11 @@ export interface KithClient {
    * it answers. `askKithChange` (`kithtown/worker/kith`) puts every way it can fail into words.
    */
   changeCampaign(link: string, change: CampaignChange): Promise<CampaignChanged>
+  /**
+   * Gateway only, as the site itself: a linked campaign's group has played, by its copy's
+   * `link`. Ask again after no answer: the same play is written down once.
+   */
+  campaignPlayed(link: string, played: SitePlayed): Promise<SitePlayedAnswer>
 }
 
 /** Where a page of a campaign's wiki is, once it is saved. */
@@ -412,7 +422,8 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     siteCampaignChanged: change => call('POST', '/site-campaign-changed', change),
     campaignCopy: (link, holds) =>
       call('GET', `/site-campaigns/${id(link)}${holds === undefined ? '' : `?holds=${holds}`}`),
-    changeCampaign: (link, change) => call('POST', `/site-campaigns/${id(link)}/changes`, change)
+    changeCampaign: (link, change) => call('POST', `/site-campaigns/${id(link)}/changes`, change),
+    campaignPlayed: (link, played) => call('POST', `/site-campaigns/${id(link)}/played`, played)
   }
 }
 

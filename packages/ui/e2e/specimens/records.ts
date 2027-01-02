@@ -1,6 +1,7 @@
 // What a campaign, a table and a reference page show. Lanternfall is an invented game.
 import type { CampaignSafety } from '../../src/kith/safety'
 import { html, nothing } from 'lit'
+import type { SessionAfter } from '../../src/kith/after-session'
 import type { CampaignCardData } from '../../src/kith/campaign-card'
 import type { KithSide } from '../../src/kith/side'
 import { KithSideReader } from '../../src/kith/side'
@@ -11,6 +12,16 @@ import type { Specimens } from './specimen'
 
 const HOUR = 3_600_000
 const NEXT = Date.UTC(2099, 0, 16, 19)
+
+const AFTER: SessionAfter = {
+  sessionId: 's11',
+  startsAt: Date.UTC(2099, 0, 9, 19) / 1000,
+  recap: null,
+  url: 'https://example.test/recaps',
+  writeUrl: 'https://example.test/write',
+  dateUrl: 'https://example.test/dates',
+  next: null
+}
 
 const CAMPAIGN: CampaignCardData = {
   slug: 'drowned-lantern',
@@ -323,6 +334,34 @@ export const RECORDS: Specimens = {
     {
       state: 'email, with no address to send it to',
       markup: html`<st-hear-how .send=${() => Promise.resolve({ ...HEARING, by: 'email' })}></st-hear-how>`
+    }
+  ],
+  'st-after-session': [
+    {
+      state: 'nothing done yet, for its GM',
+      markup: html`<st-after-session .session=${AFTER}></st-after-session>`
+    },
+    {
+      state: 'the recap is written, for its GM',
+      markup: html`<st-after-session .session=${{ ...AFTER, writeUrl: null }}></st-after-session>`
+    },
+    {
+      state: 'for its players',
+      markup: html`<st-after-session .session=${{ ...AFTER, writeUrl: null, dateUrl: null, recap: { body: 'We won.' }, next: NEXT / 1000 }}></st-after-session>`
+    }
+  ],
+  'st-next-step': [
+    {
+      state: 'a character in no campaign',
+      markup: html`<st-next-step start="#start" join="#join/"></st-next-step>`
+    },
+    {
+      state: 'giving an invite link',
+      markup: html`<st-next-step start="#start" join="#join/" .asking=${true} .failed=${'That isn’t an invite link.'}></st-next-step>`
+    },
+    {
+      state: 'a campaign of one',
+      markup: html`<st-next-step invite="https://lantern.example/campaigns/join/ab12cd34/"></st-next-step>`
     }
   ],
   'st-roll-list': [
