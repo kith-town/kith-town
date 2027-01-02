@@ -8,8 +8,9 @@ const KEY =
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/this-one'
 
 /**
- * A push service for this browser, which a test one has none of. Its worker and its asking are
- * real. As text: these specs are checked without the browser's own types.
+ * A push service for this browser, which a test one has none of, and a yes to notifications, which
+ * CI's headless browser always refuses. Its worker is real. As text: these specs are checked
+ * without the browser's own types.
  */
 const PUSH_SERVICE = `(() => {
   const made = {
@@ -24,6 +25,8 @@ const PUSH_SERVICE = `(() => {
   let now = null
   PushManager.prototype.getSubscription = async () => now
   PushManager.prototype.subscribe = async () => (now = made)
+  Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' })
+  Notification.requestPermission = async () => 'granted'
 })()`
 
 interface Kept {
@@ -77,11 +80,7 @@ async function kith(page: Page, kept: Kept): Promise<void> {
 test.use({ serviceWorkers: 'allow' })
 test.beforeEach(({ page }) => page.addInitScript({ content: PUSH_SERVICE }))
 
-test('joining a campaign offers them, and picking them ends the question', async ({
-  page,
-  context
-}) => {
-  await context.grantPermissions(['notifications'])
+test('joining a campaign offers them, and picking them ends the question', async ({ page }) => {
   const kept: Kept = { on: false, devices: [], put: null }
   await kith(page, kept)
   await page.goto('/invite/abcdefghijklmnop')
@@ -93,8 +92,7 @@ test('joining a campaign offers them, and picking them ends the question', async
   expect(kept.put).toEqual({ endpoint: ENDPOINT, p256dh: 'their-key', auth: 'their-secret' })
 })
 
-test('Account adds this device to another, and takes it off again', async ({ page, context }) => {
-  await context.grantPermissions(['notifications'])
+test('Account adds this device to another, and takes it off again', async ({ page }) => {
   await kith(page, { on: true, devices: ['another'], put: null })
   await page.goto('/account')
   const hear = page.locator('#hear')
