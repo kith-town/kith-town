@@ -79,7 +79,7 @@ async function around(env: Env, home: CampaignHome, userId: PersonId | undefined
   if (!userId) return {}
   const { id, state } = home.listing
   if (state === 'CONCLUDED')
-    return (await isItsGm(env, id, userId)) && !(await againOf(env, id))
+    return (await isItsGm(env, id, userId)) && !(await againOf(env, id, userId))
       ? { again: true as const }
       : {}
   const follows = await followsOf(env, id, userId)

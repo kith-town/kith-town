@@ -64,17 +64,18 @@ export async function groupOf(env: Env, campaignId: string, asking: PersonId): P
   return rows.map(({ user }) => personFrom(user))
 }
 
-/** The campaign its GM made to play again, by the concluded one. */
+/** The campaign this GM of a concluded one made to play again. Another GM's is theirs to speak of. */
 export async function againOf(
   env: Env,
-  fromId: string
+  fromId: string,
+  madeBy: PersonId
 ): Promise<{ id: string; name: string } | null> {
   const { campaigns } = schema
   const row = await db(env)
     .select({ id: campaigns.id, name: campaigns.name })
     .from(playedAgain)
     .innerJoin(campaigns, eq(campaigns.id, playedAgain.campaignId))
-    .where(eq(playedAgain.fromId, fromId))
+    .where(and(eq(playedAgain.fromId, fromId), eq(playedAgain.madeBy, madeBy)))
     .get()
   return row ?? null
 }
@@ -128,7 +129,7 @@ export async function playAgain(
   gm: PersonId,
   { name, people }: { name: string; people: readonly string[] }
 ): Promise<{ id: string; already: boolean }> {
-  const before = await againOf(env, from.id)
+  const before = await againOf(env, from.id, gm)
   if (before) return { id: before.id, already: true }
 
   // A circle they don't run is its own GM's to add campaigns to. Its channels stay with it.
@@ -140,8 +141,8 @@ export async function playAgain(
   const d = db(env)
   // All of it with the campaign, or none: one that invites nobody would hold its name for good.
   const withIt = (id: string) => [
-    // One for each concluded campaign: pressed twice at once, the second makes none.
-    d.insert(playedAgain).values({ fromId: from.id, campaignId: id }),
+    // One for each GM of it: pressed twice at once, the second makes none.
+    d.insert(playedAgain).values({ fromId: from.id, madeBy: gm, campaignId: id }),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: gm,
@@ -191,7 +192,7 @@ export async function playAgain(
     )
   } catch (error) {
     // The other press has the name, or the place.
-    const made = await againOf(env, from.id)
+    const made = await againOf(env, from.id, gm)
     if (made) return { id: made.id, already: true }
     throw error
   }

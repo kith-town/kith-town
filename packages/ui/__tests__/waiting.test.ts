@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import type { StWaiting, Waiting } from '../src/kith/waiting'
+import { KITH_ANSWERED } from '../src/kith/side'
 import '../src/kith/waiting'
 
 const TOLD: Waiting = {
@@ -92,6 +93,14 @@ test('a page opened signed out forgets what the tab kept; one that does not know
   expect(sessionStorage.length).toBe(1)
   await waiting({ account: '' })
   expect(sessionStorage.length).toBe(0)
+})
+
+test('something answered on the page is counted no more', async () => {
+  const element = await waiting()
+  told = { items: [], edits: [] }
+  window.dispatchEvent(new Event(KITH_ANSWERED))
+  await settled(element)
+  expect(count(element)).toBeNull()
 })
 
 test('an edit seen on the page is counted no more', async () => {

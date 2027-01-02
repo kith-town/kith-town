@@ -10,9 +10,12 @@ CREATE TABLE `named_invites` (
 --> statement-breakpoint
 CREATE INDEX `named_invites_user` ON `named_invites` (`user_id`);--> statement-breakpoint
 CREATE TABLE `played_again` (
-	`from_id` text PRIMARY KEY NOT NULL,
+	`from_id` text NOT NULL,
+	`made_by` text NOT NULL,
 	`campaign_id` text NOT NULL,
+	PRIMARY KEY(`from_id`, `made_by`),
 	FOREIGN KEY (`from_id`) REFERENCES `campaigns`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`made_by`) REFERENCES `users`(`person_id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`campaign_id`) REFERENCES `campaigns`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint

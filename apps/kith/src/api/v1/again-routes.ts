@@ -122,7 +122,7 @@ export function againRoutes(v1: OpenAPIHono<V1Env>): void {
     if (!from) return refuse(c, 'not_found', NOT_YOURS)
     const [people, again] = await Promise.all([
       groupOf(c.env, from.id, userId),
-      againOf(c.env, from.id)
+      againOf(c.env, from.id, userId)
     ])
     return c.json({ name: nextName(from.name), people, again }, 200)
   })

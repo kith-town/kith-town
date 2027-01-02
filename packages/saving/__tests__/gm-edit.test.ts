@@ -237,7 +237,9 @@ it('an account’s items its GM edited lately, by their newest edit', async () =
   expect(await gmEdited(db, 'ana', clock)).toEqual([])
   const seq = mine.items?.[0]?.updatedAt ?? null
   const gm = await post('/gm/', [op({ play: { hp: 2 } }, seq)])
-  await post('/gm/', [op({ play: { hp: 3 } }, gm.items?.[0]?.updatedAt ?? null)])
+  const next = await post('/gm/', [op({ play: { hp: 3 } }, gm.items?.[0]?.updatedAt ?? null)])
+  const kept = await post('/gm/', [op({ updatedAt: 5 }, next.items?.[0]?.updatedAt ?? null)])
+  expect(kept.items).toHaveLength(1)
   const [last] = await readGmEdits('/api/items/', 'item-a')
   expect(await gmEdited(db, 'ana', clock)).toEqual([{ list: 'items', id: 'item-a', at: last!.ts }])
   expect(await gmEdited(db, 'bo', clock)).toEqual([])

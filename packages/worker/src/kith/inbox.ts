@@ -4,7 +4,7 @@ import type { KithBinding, ManagedTable } from '@kithtown/client'
 import type { WaitingItem } from '@kithtown/core/kith'
 import { siteGateway } from './gateway'
 import { passOn } from './refusal'
-import type { CampaignSite } from './site'
+import { type CampaignSite, linkedTo } from './site'
 
 /** Their Inbox's waiting items; none while Kith is away, and for somebody it has never met. */
 export async function kithInbox(
@@ -27,9 +27,6 @@ export async function siteFollows(
   { follows }: ManagedTable
 ): Promise<{ follows?: string }> {
   if (!follows) return {}
-  const before = await sql.first<{ id: string }>(
-    'select id from kith_campaigns where kith_campaign_id = ?',
-    follows.id
-  )
-  return before ? { follows: before.id } : {}
+  const [before] = await linkedTo(sql, follows.id)
+  return before === undefined ? {} : { follows: before }
 }

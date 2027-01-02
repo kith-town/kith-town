@@ -3,18 +3,25 @@ import { person } from './people-tables.ts'
 import { campaigns, users } from './schema.ts'
 
 /**
- * A concluded campaign and the one its GM made to play again with its group
- * (`src/campaigns/again.ts`). One each way: pressed twice, it makes one.
+ * A concluded campaign and the one a GM of it made to play again with its group
+ * (`src/campaigns/again.ts`). One for each GM: pressed twice, it makes one.
  */
-export const playedAgain = sqliteTable('played_again', {
-  fromId: text('from_id')
-    .primaryKey()
-    .references(() => campaigns.id, { onDelete: 'cascade' }),
-  campaignId: text('campaign_id')
-    .notNull()
-    .unique()
-    .references(() => campaigns.id, { onDelete: 'cascade' })
-})
+export const playedAgain = sqliteTable(
+  'played_again',
+  {
+    fromId: text('from_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    madeBy: person('made_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    campaignId: text('campaign_id')
+      .notNull()
+      .unique()
+      .references(() => campaigns.id, { onDelete: 'cascade' })
+  },
+  t => [primaryKey({ columns: [t.fromId, t.madeBy] })]
+)
 
 /**
  * Somebody a campaign's GM invited by name, until they join or the campaign is over. It holds no

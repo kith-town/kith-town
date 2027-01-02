@@ -1,5 +1,5 @@
 import { personAvailability } from '../db/availability-table.ts'
-import { namedInvites as invitesTable } from '../db/again-tables.ts'
+import { namedInvites as invitesTable, playedAgain } from '../db/again-tables.ts'
 import { unreadNews as newsTable, unreadRecaps as recapsTable } from '../db/news-table.ts'
 import { pushDevices } from '../db/push-table.ts'
 import { wikiEdits, wikiPages } from '../db/wiki-tables.ts'
@@ -213,6 +213,7 @@ export async function exportUserData(
     siteLinks,
     unreadNews,
     unreadRecaps,
+    playedAgain: await d.select().from(playedAgain).where(eq(playedAgain.madeBy, person)).all(),
     // Without one a block stands in the way of, which their Inbox keeps from them too.
     namedInvites: namedInvites.filter(invite => !apart.has(invite.campaignId)),
     feedback,

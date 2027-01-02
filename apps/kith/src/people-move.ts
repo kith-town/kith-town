@@ -47,6 +47,7 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['unread_recaps', 'user_id'],
   ['push_devices', 'user_id'],
   ['named_invites', 'user_id'],
+  ['played_again', 'made_by'],
   ['feed_aliases', 'user_id'],
   ['person_ids', 'user_id']
 ]

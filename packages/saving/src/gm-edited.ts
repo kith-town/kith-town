@@ -9,7 +9,10 @@ export interface GmEdited {
   readonly at: number
 }
 
-/** Every item of an account its GMs edited in the last 30 days: the site leaves out any deleted since. */
+/**
+ * Every item of an account its GMs edited in the last 30 days: the site leaves out any deleted
+ * since. An edit its log has no line for (`isBookkeeping`) is none.
+ */
 export async function gmEdited(
   db: D1Like,
   accountId: string,
@@ -19,6 +22,8 @@ export async function gmEdited(
     .prepare(
       `select list, unit_id as id, max(at) as at from saved_ops
        where account_id = ? and source = ? and author <> account_id and at > ?
+         and (unset is not null
+           or exists (select 1 from json_each(saved_ops.patch) where key <> 'updatedAt'))
        group by list, unit_id order by at desc`
     )
     .bind(accountId, GM_EDIT, now - 30 * 24 * 60 * 60_000)

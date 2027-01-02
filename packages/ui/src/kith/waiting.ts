@@ -8,7 +8,7 @@
 // `src` answers a `Waiting` (`answerCampaigns`). `account` is who is signed in: without one it
 // asks nothing and draws nothing; `account=""` says nobody is, and forgets what it kept. What it was told is kept in the tab for
 // five minutes, so a page opened meanwhile has the count at once, and it asks again as somebody
-// comes back to the page. With nothing waiting it draws nothing.
+// comes back to the page or answers on it (`KITH_ANSWERED` of ./side). With nothing waiting it draws nothing.
 //
 // `unseen` says which edits are news to this browser (`kithtown/saving/browser`): each is, without it.
 // The count drops as the page says one is seen. `runner` is what the site calls a GM.
@@ -20,6 +20,8 @@ import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResu
 import '../popover'
 import { StElement, define } from '../internal/element'
 import { control, tokens } from '../internal/styles'
+
+import { KITH_ANSWERED } from './side'
 
 export type { Waiting, WaitingEdit, WaitingItem } from '@kithtown/core/kith'
 
@@ -154,6 +156,7 @@ export class StWaiting extends StElement {
     document.addEventListener('visibilitychange', this.#back)
     window.addEventListener(EDITS_SEEN, this.#seen)
     window.addEventListener('storage', this.#seen)
+    window.addEventListener(KITH_ANSWERED, this.#answered)
   }
 
   override disconnectedCallback(): void {
@@ -161,9 +164,13 @@ export class StWaiting extends StElement {
     document.removeEventListener('visibilitychange', this.#back)
     window.removeEventListener(EDITS_SEEN, this.#seen)
     window.removeEventListener('storage', this.#seen)
+    window.removeEventListener(KITH_ANSWERED, this.#answered)
   }
 
   readonly #seen = (): void => this.requestUpdate()
+
+  /** Answered on this page: one fewer waits. */
+  readonly #answered = (): void => void this.#ask()
 
   readonly #back = (): void => {
     if (document.visibilityState === 'visible' && Date.now() - this.#asked > BACK_MS)

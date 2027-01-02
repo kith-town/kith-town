@@ -169,6 +169,10 @@ describe('playing again', () => {
     const res = await again([GM], 'Ember 2', ORGANIZER)
     expect(res.status).toBe(201)
     expect(await waits(GM)).toMatchObject([{ campaign: 'Ember 2' }])
+    // Each has their own, and hears nothing of the other's.
+    expect(await (await group()).json()).toMatchObject({ again: null })
+    expect((await again([], 'Ember Two')).status).toBe(201)
+    expect(await (await group()).json()).toMatchObject({ again: { name: 'Ember Two' } })
   })
 
   it('in another circle, keeps the clock the old circle gave it', async () => {
