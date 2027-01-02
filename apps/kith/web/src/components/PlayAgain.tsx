@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type Person } from '../api.ts'
+import { ApiError, api, type Person } from '../api.ts'
 import type { AlsoMade } from '../make-on.ts'
 import { Face } from './Face.tsx'
 import { Failed, Unloaded } from './Notice.tsx'
@@ -23,7 +23,7 @@ export function PlayAgain({ id }: { id: string }) {
   const group = useQuery({
     queryKey: ['play-again', id],
     queryFn: () => api<Group>(path),
-    // Refused to its circle's GM, who wasn't this group's.
+    // Not found for its circle's GM, who wasn't this group's.
     retry: false
   })
   const make = useMutation({
@@ -34,7 +34,10 @@ export function PlayAgain({ id }: { id: string }) {
   const [typed, setTyped] = useState<string>()
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set())
   const { data } = group
-  if (!data) return group.isError ? null : <Unloaded what="Its group" query={group} />
+  if (!data) {
+    const notTheirs = group.error instanceof ApiError && group.error.status === 404
+    return notTheirs ? null : <Unloaded what="Its group" query={group} />
+  }
   const { people, again } = data
   const name = typed ?? data.name
   const invited = people.filter(person => !left.has(person.id))

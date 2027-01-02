@@ -218,6 +218,13 @@ describe('playing again', () => {
     expect(copy?.namedInvites).toEqual([])
   })
 
+  it('never offers a GM somebody they blocked', async () => {
+    await api('PUT', `/me/blocks/${BO}`, await as(GM), {})
+    const { people } = (await (await group()).json()) as { people: { id: string }[] }
+    expect(people.map(({ id }) => id)).toEqual([ADA])
+    expect(await invited(await made([ADA, BO]))).toEqual([[ADA, false]])
+  })
+
   it('tells each of them once by DM, and nobody who answered', async () => {
     const id = await made([ADA, BO])
     // She doesn't run the circle of the old one, so it is in a circle of her own.

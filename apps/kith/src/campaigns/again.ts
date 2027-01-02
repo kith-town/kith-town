@@ -41,7 +41,7 @@ export async function isItsGm(env: Env, campaignId: string, userId: PersonId): P
   return seat?.role === 'gm'
 }
 
-/** Everybody in a concluded campaign but the GM asking, who may invite them to the next. */
+/** Who a concluded campaign's GM may invite to the next: everybody else in it they haven't blocked. */
 export async function groupOf(env: Env, campaignId: string, asking: PersonId): Promise<Person[]> {
   const { campaignMembers, users } = schema
   const rows = await db(env)
@@ -53,7 +53,10 @@ export async function groupOf(env: Env, campaignId: string, asking: PersonId): P
         eq(campaignMembers.campaignId, campaignId),
         ne(campaignMembers.userId, asking),
         notGhost,
-        isNull(users.offAt)
+        isNull(users.offAt),
+        // Whom they blocked would never see it. Who blocked them is not theirs to know.
+        sql`NOT EXISTS (SELECT 1 FROM blocks b
+          WHERE b.user_id = ${asking} AND b.blocked_id = ${users.id})`
       )
     )
     .orderBy(asc(campaignMembers.joinedAt))

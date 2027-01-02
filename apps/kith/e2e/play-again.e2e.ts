@@ -1,6 +1,6 @@
 import { expect, test, type Route } from '@playwright/test'
 import { CAMPAIGN_HOME } from './campaign-home.ts'
-import { SIGNED_IN, standIn } from './stand-in.ts'
+import { failed, SIGNED_IN, standIn } from './stand-in.ts'
 
 /** Playing again with a concluded campaign's group, and the invite one of its players answers. */
 const person = (id: string, name: string) => ({ id, name, avatarUrl: null })
@@ -11,6 +11,7 @@ const GM = { ...person('gm-1', 'Rowan'), organiser: false }
 test('its GM picks who to invite, and is shown the way to the new campaign', async ({ page }) => {
   const sent: unknown[] = []
   let again: object | null = null
+  let down = true
   await standIn(page, {
     'GET /session': { ...SIGNED_IN, user: GM },
     'GET /me': GM,
@@ -24,7 +25,9 @@ test('its GM picks who to invite, and is shown the way to the new campaign', asy
       }
     },
     'GET /campaigns/lantern-road/again': (route: Route) =>
-      route.fulfill({ json: { name: 'The Lantern Road 2', people: [ADA, BO], again } }),
+      down
+        ? failed(route)
+        : route.fulfill({ json: { name: 'The Lantern Road 2', people: [ADA, BO], again } }),
     'POST /campaigns/lantern-road/again': (route: Route) => {
       sent.push(route.request().postDataJSON())
       again = { id: 'next', name: 'The Lantern Road 2' }
@@ -32,6 +35,10 @@ test('its GM picks who to invite, and is shown the way to the new campaign', asy
     }
   })
   await page.goto('/campaigns/lantern-road')
+  // Not loaded, it says so and can be asked again.
+  await expect(page.getByText('Its group didn’t load.')).toBeVisible()
+  down = false
+  await page.getByRole('button', { name: 'Try again' }).click()
   const panel = page.locator('#again')
   await expect(panel.getByLabel('Name')).toHaveValue('The Lantern Road 2')
   await panel.getByRole('checkbox', { name: 'Bo' }).uncheck()
