@@ -7,7 +7,8 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
-import type { PersonId } from '../src/people.ts'
+import { mergePeople } from '../src/people-move.ts'
+import type { DiscordId, PersonId } from '../src/people.ts'
 import { exportUserData } from '../src/privacy/export.ts'
 import { waitsIn } from '../src/api/v1/inbox-heading.ts'
 import { waitingOn } from '../src/api/v1/waiting.ts'
@@ -204,6 +205,17 @@ describe('playing again', () => {
     })
     expect(seat?.role).toBe('gm')
     expect(await (await api('GET', `/campaigns/${id}`, await as(ADA))).json()).toMatchObject({
+      follows: { id: OLD }
+    })
+  })
+
+  it('one person with two accounts, both of whom played again: each still follows the old one', async () => {
+    await addMember(OLD, ORGANIZER, { role: 'gm' })
+    await made([])
+    const other = (await (await again([ADA], 'Ember Two', ORGANIZER)).json()) as { id: string }
+    await mergePeople(env, ORGANIZER as PersonId, GM as PersonId, ORGANIZER as DiscordId)
+    await answer(ADA, other.id, 'join')
+    expect(await (await api('GET', `/campaigns/${other.id}`, await as(ADA))).json()).toMatchObject({
       follows: { id: OLD }
     })
   })

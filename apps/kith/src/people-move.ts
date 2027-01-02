@@ -125,6 +125,10 @@ export async function mergePeople(
        WHERE person_id = ?1`
     ).bind(to, from)
   )
+  // Both played the same one again: the second campaign still follows it, by nobody (`played_again`).
+  statements.push(
+    env.DB.prepare('UPDATE played_again SET made_by = NULL WHERE made_by = ?').bind(from)
+  )
   // What could not move (a seat or answer `to` already had) goes with `from`'s own row.
   for (const [table, column] of PERSON_COLUMNS)
     statements.push(env.DB.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).bind(from))

@@ -130,7 +130,7 @@ async function answered(
         return []
       })
     ])
-    return json({ items, edits: edits ?? [] } satisfies Waiting)
+    return json({ account: me.accountId, items, edits: edits ?? [] } satisfies Waiting)
   }
   if (ask === 'GET start ') return json(await campaigns.look(me))
   if (ask === 'POST start ') {

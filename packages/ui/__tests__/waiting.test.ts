@@ -5,6 +5,7 @@ import { KITH_ANSWERED } from '../src/kith/side'
 import '../src/kith/waiting'
 
 const TOLD: Waiting = {
+  account: 'a1',
   items: [
     {
       id: 'a',
@@ -67,7 +68,7 @@ test('counts what waits, and lists each where it is answered', async () => {
 })
 
 test('draws nothing with nothing waiting, and asks nothing for nobody', async () => {
-  told = { items: [], edits: [] }
+  told = { account: 'a1', items: [], edits: [] }
   const element = await waiting()
   expect([count(element), element.hasAttribute('empty')]).toEqual([null, true])
   asked = []
@@ -79,7 +80,7 @@ test('the next page has the count without asking; another account never does', a
   await waiting()
   expect(count(await waiting())).toBe('3')
   expect(asked).toEqual(['/waiting/'])
-  told = { items: [], edits: [] }
+  told = { account: 'a1', items: [], edits: [] }
   const other = await waiting({ account: 'a2' })
   expect(count(other)).toBeNull()
   expect(asked).toHaveLength(2)
@@ -117,7 +118,7 @@ test('a session that is over shows nothing of whose it was', async () => {
 
 test('something answered on the page is counted no more', async () => {
   const element = await waiting()
-  told = { items: [], edits: [] }
+  told = { account: 'a1', items: [], edits: [] }
   window.dispatchEvent(new Event(KITH_ANSWERED))
   await settled(element)
   expect(count(element)).toBeNull()
@@ -147,9 +148,16 @@ test('back from another tab soon after asking, it asks once a little later', asy
   expect(asked).toHaveLength(1)
   expect(later).toHaveLength(1)
   expect(later[0]![1]).toBeLessThanOrEqual(15_000)
-  told = { items: [], edits: [] }
+  told = { account: 'a1', items: [], edits: [] }
   later[0]![0]()
   await settled(element)
   expect(asked).toHaveLength(2)
   expect(count(element)).toBeNull()
+})
+
+test('signed in as somebody else in another tab, this page shows nothing of theirs', async () => {
+  told = { ...TOLD, account: 'b2' }
+  const element = await waiting()
+  expect(count(element)).toBeNull()
+  expect(sessionStorage.getItem('st-waiting')).toBeNull()
 })

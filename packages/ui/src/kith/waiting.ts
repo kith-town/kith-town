@@ -35,11 +35,10 @@ const BACK_MS = 15_000
 const EDITS_SEEN = 'st-gm-edits-seen'
 
 interface Kept extends Waiting {
-  readonly account: string
   readonly asked: number
 }
 
-const NONE: Waiting = { items: [], edits: [] }
+const NONE: Waiting = { account: '', items: [], edits: [] }
 
 function keptFor(account: string): Kept | null {
   try {
@@ -224,11 +223,13 @@ export class StWaiting extends StElement {
       const res = await fetch(src, { credentials: 'same-origin', cache: 'no-store' })
       if (res.status === 401 && this.#asked === asked) this.#forget()
       if (!res.ok) return
-      const { items, edits } = (await res.json()) as Waiting
+      const told = (await res.json()) as Waiting
       // Somebody else by now, or asked again since.
       if (this.account !== account || this.#asked !== asked) return
-      this.told = { items, edits }
-      keep({ account, asked, items, edits })
+      // Signed in as somebody else in another tab since this page was drawn.
+      if (told.account !== account) return this.#forget()
+      this.told = told
+      keep({ ...told, asked })
     } catch {
       // Offline, say: what was told stands, and it is asked again later.
     }

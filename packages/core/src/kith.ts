@@ -159,6 +159,8 @@ export interface WaitingEdit {
 
 /** What waits on somebody signed in to a game site, for the count in its header. */
 export interface Waiting {
+  /** Whose it is, by the site's own id: a page drawn for somebody else shows none of it. */
+  readonly account: string
   /** Newest first. */
   readonly items: readonly WaitingItem[]
   readonly edits: readonly WaitingEdit[]
