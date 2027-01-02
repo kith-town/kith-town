@@ -10,6 +10,7 @@ import { dmOnce } from '../discord/admin-dm.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
 import type { Env } from '../env.ts'
 import { personFrom } from '../hub/people.ts'
+import { NotYet } from '../jobs/not-yet.ts'
 import type { PersonId } from '../people.ts'
 import { DM_NEVER } from './dm-choice.ts'
 import { sendClaimed, SITE } from './email-reminders.ts'
@@ -67,7 +68,7 @@ export async function dmInvited(env: Env, invited: Invited): Promise<void> {
     .where(eq(schema.users.id, to))
     .get()
   if (!user || user.botDms === DM_NEVER || user.dmState === 'closed') return
-  await dmOnce(env, {
+  const sent = await dmOnce(env, {
     to,
     ...about(invite),
     circleId: await dmCircle(env, invite),
@@ -78,6 +79,8 @@ export async function dmInvited(env: Env, invited: Invited): Promise<void> {
       allowed_mentions: { parse: [], roles: [] }
     }
   })
+  if (sent.outcome === 'already' && !sent.sent)
+    throw new NotYet(60, `invite to ${invite.campaignId}: a DM is under way`)
 }
 
 /** The same by email. */

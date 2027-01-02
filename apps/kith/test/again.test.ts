@@ -2,6 +2,8 @@ import { env } from 'cloudflare:test'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { nextName } from '../src/campaigns/again.ts'
+import { putMember, removeMember } from '../src/campaigns/roster-write.ts'
+import { roleJob } from '../src/hub/game-role.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
@@ -186,6 +188,10 @@ describe('playing again', () => {
       where: (row, { and, eq }) => and(eq(row.campaignId, id), eq(row.userId, GM as never))
     })
     expect(seat?.role).toBe('gm')
+    const armed = (await db(env).select({ id: schema.jobs.id }).from(schema.jobs)).map(j => j.id)
+    expect(armed).toEqual(
+      expect.arrayContaining([`campaign.place:${GM}:${id}`, roleJob(GM as PersonId, id).id])
+    )
     expect(await waits(GM)).toEqual([])
     expect(await removeIfEmpty(env, id, ORGANIZER as PersonId, {})).toBe(false)
     // Each has their own, and hears nothing of the other's.
@@ -218,6 +224,14 @@ describe('playing again', () => {
     expect(await (await api('GET', `/campaigns/${other.id}`, await as(ADA))).json()).toMatchObject({
       follows: { id: OLD }
     })
+  })
+
+  it('added by hand and taken off again, their invite is gone', async () => {
+    const id = await made([ADA])
+    await putMember(env, id, { userId: ADA as PersonId }, GM as PersonId)
+    await removeMember(env, id, ADA as PersonId, GM as PersonId)
+    expect(await waits(ADA)).toEqual([])
+    expect((await answer(ADA, id, 'join')).status).toBe(404)
   })
 
   it('in another circle, keeps the clock the old circle gave it', async () => {

@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { namedInvites } from '../db/again-tables.ts'
-import { db, schema } from '../db/index.ts'
+import { type Db, db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
 
@@ -23,7 +23,11 @@ export async function joinedAnyway(
 
 /** In the campaign, whichever way: an invite by name isn't there to answer again, should they leave. */
 export async function inviteUsed(env: Env, campaignId: string, userId: PersonId): Promise<void> {
-  await db(env)
+  await forgetInvite(db(env), campaignId, userId)
+}
+
+/** The same, for a batch: their GM adding them or taking them off answers it too. */
+export const forgetInvite = (d: Db, campaignId: string, userId: PersonId) =>
+  d
     .delete(namedInvites)
     .where(and(eq(namedInvites.campaignId, campaignId), eq(namedInvites.userId, userId)))
-}

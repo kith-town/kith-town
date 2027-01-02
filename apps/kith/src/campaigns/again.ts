@@ -6,10 +6,12 @@ import { gameWordsOf, putGameWords } from '../cms/game-words.ts'
 import { namedInvites, playedAgain } from '../db/again-tables.ts'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
+import { roleJob } from '../hub/game-role.ts'
 import { keptApart } from '../hub/kept-apart.ts'
 import { type Person, personFrom } from '../hub/people.ts'
 import { canAct } from '../hub/visibility.ts'
-import { rearmStatements } from '../jobs/arm.ts'
+import { rearm, rearmStatements } from '../jobs/arm.ts'
+import { placeJob } from '../jobs/place.ts'
 import { newsStatement } from '../notify/news-job.ts'
 import type { PersonId } from '../people.ts'
 import type { Site } from '../sites/index.ts'
@@ -322,6 +324,8 @@ export async function answerInvite(
   if (from && (await isItsGm(env, from.fromId, userId))) {
     await putMember(env, campaignId, { userId, role: 'gm' }, from.madeBy ?? userId)
     await joinedAnyway(env, campaignId, userId, 'in')
+    // Its Discord server and role are theirs too, as a player's who joins.
+    await rearm(db(env), [placeJob(userId, campaignId), roleJob(userId, campaignId)])
     return { ok: true, campaignId, outcome: 'seated' }
   }
   return joinAsPlayer(env, { campaignId, state: invite.state }, userId)
