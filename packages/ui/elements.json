@@ -1322,7 +1322,7 @@
       { "name": "src", "type": "string" },
       { "name": "account", "type": "string" },
       { "name": "runner", "type": "string" },
-      { "name": "unseen", "type": "(edit: WaitingEdit) => boolean" }
+      { "name": "unseen", "type": "(edit: WaitingEdit) => boolean", "astro": false }
     ],
     "events": []
   },
